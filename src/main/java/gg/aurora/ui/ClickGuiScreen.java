@@ -306,10 +306,15 @@ public class ClickGuiScreen extends Screen {
     }
 
     private void setLive(boolean on) {
+        setLive(on, true);
+    }
+
+    /** wake: turn the module on if it is off (the explicit button); opening a module just shows it as it is. */
+    private void setLive(boolean on, boolean wake) {
         if (on == live) return;
         live = on;
         liveDrag = false;
-        if (on && selected != null && !selected.enabled) {
+        if (on && wake && selected != null && !selected.enabled) {
             selected.toggle(); // nothing to look at while it is off
             Config.save();
         }
@@ -1136,6 +1141,11 @@ public class ClickGuiScreen extends Screen {
                     click(on ? 1.4f : 0.8f);
                 } else {
                     select(m == selected ? null : m, true);
+                    // visual modules open on their live preview; the module stays as it was (on or off)
+                    if (selected == m && canLive(m)) {
+                        setLive(true, false);
+                        select(m, false);
+                    }
                 }
                 break;
             }

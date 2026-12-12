@@ -187,7 +187,8 @@ public final class Config {
 
     private static Iterable<Field> settingFields() {
         java.util.List<Field> out = new java.util.ArrayList<>();
-        for (Field f : Settings.class.getFields()) if (Modifier.isStatic(f.getModifiers())) out.add(f);
+        // transient: never written to disk, and ignored if an old or imported file still has it
+        for (Field f : Settings.class.getFields()) if (Modifier.isStatic(f.getModifiers()) && !Modifier.isTransient(f.getModifiers())) out.add(f);
         return out;
     }
 

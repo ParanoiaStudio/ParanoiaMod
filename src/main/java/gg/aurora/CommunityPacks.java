@@ -84,6 +84,20 @@ public final class CommunityPacks {
         list = out;
     }
 
+    /** The newest community packs, read now (call off the game thread). */
+    static List<Entry> fetchNewest() throws Exception {
+        HttpResponse<String> r = HTTP.send(request("/v2/packs?sort=new").GET().build(), HttpResponse.BodyHandlers.ofString());
+        List<Entry> out = new ArrayList<>();
+        if (r.statusCode() != 200) return out;
+        for (JsonElement e : GSON.fromJson(r.body(), JsonObject.class).getAsJsonArray("packs")) out.add(new Entry(e.getAsJsonObject()));
+        return out;
+    }
+
+    /** The name the server keeps for a pack file (same cleaning as the server). */
+    static String serverName(String file) {
+        return file.replaceAll("§.", "").replaceAll("(?i)\\.zip$", "").replaceAll("[\\x00-\\x1f]", "").trim();
+    }
+
     public static void refresh(boolean newest) {
         if (loading) return;
         loading = true;
@@ -223,6 +237,9 @@ public final class CommunityPacks {
                 HttpResponse<String> r = HTTP.send(request("/v2/packs").header("x-pack-name", name).header("content-type", "application/zip")
                         .POST(HttpRequest.BodyPublishers.ofFile(file)).build(), HttpResponse.BodyHandlers.ofString());
                 if (r.statusCode() == 200) {
+                    // folders shared later point to this id, so friends can download the pack
+                    JsonObject o = GSON.fromJson(r.body(), JsonObject.class);
+                    if (o != null && o.has("id")) PackProfiles.remember(fileName, o.get("id").getAsString());
                     Minecraft.getInstance().execute(() -> {
                         Toasts.push(Icons.CHECK, "Pack published", fileName, false);
                         done.run();

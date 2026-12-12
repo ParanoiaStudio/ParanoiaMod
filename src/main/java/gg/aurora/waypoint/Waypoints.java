@@ -930,6 +930,8 @@ public final class Waypoints {
     private record Label(Waypoint w, float sx, float sy, double dist, boolean edge, float angle) {}
 
     private static final List<Label> LABELS = new ArrayList<>();
+    /** Drawn label → number of labels hidden under it (identity keys: records with equal fields stay distinct). */
+    private static final Map<Label, Integer> MERGED = new java.util.IdentityHashMap<>();
     private static final Map<String, ItemStack> ICONS = new HashMap<>();
     private static final java.util.Set<String> AIMED = new java.util.HashSet<>();
 
@@ -943,7 +945,7 @@ public final class Waypoints {
         LABELS.clear();
         float[] s = new float[3];
         for (Waypoint w : LIST) {
-            if (!shown(w) || !w.dim.equals(dim)) continue;
+            if (!shown(w) || !w.dim.equals(dim) || w.preset == Waypoint.NONE) continue;
             double x = (w.minX() + w.maxX() + 1) / 2.0, y = w.maxY() + 1.15, z = (w.minZ() + w.maxZ() + 1) / 2.0;
             double dx = x - Projector.camX(), dy = y - Projector.camY(), dz = z - Projector.camZ();
             double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -962,8 +964,25 @@ public final class Waypoints {
             int c = Double.compare(b.dist(), a.dist());
             return c != 0 ? c : a.w().id.compareTo(b.w().id);
         });
+        // labels stacked on screen: only the nearest is drawn, with the count of the hidden ones
+        MERGED.clear();
+        for (int i = LABELS.size() - 1; i >= 0; i--) {
+            Label l = LABELS.get(i);
+            Label into = null;
+            for (Label k : MERGED.keySet()) {
+                if (k.edge() == l.edge() && Math.abs(k.sx() - l.sx()) < 36 && Math.abs(k.sy() - l.sy()) < 16) {
+                    into = k;
+                    break;
+                }
+            }
+            if (into != null) MERGED.merge(into, 1, Integer::sum);
+            else MERGED.put(l, 0);
+        }
+        LABELS.removeIf(l -> !MERGED.containsKey(l));
         float cxs = gw / 2f, cys = gh / 2f;
         for (Label l : LABELS) {
+            int more = MERGED.get(l);
+            if (more > 0) shadowText(g, "+" + more, l.sx() + 7, l.sy() - 3, 0.7f, 0xF0FFFFFF);
             if (l.edge()) {
                 drawEdge(g, l.w(), l.sx(), l.sy(), l.angle(), l.dist());
                 continue;
@@ -1040,6 +1059,7 @@ public final class Waypoints {
         }
         boolean far = Settings.wpDotDistance > 0 && dist > Settings.wpDotDistance;
         boolean name = Settings.wpNames == 0 || Settings.wpNames == 1 && aimed;
+        if (w.preset == Waypoint.NONE) return;
         if (far && !aimed) drawDot(g, w, x, y, alpha);
         else drawLabel(g, font, w, x, y, dist, Settings.wpLabelScale * (aimed ? Math.max(k, 0.9f) : k), name, alpha);
     }
@@ -1136,6 +1156,8 @@ public final class Waypoints {
                 Draw.text(g, w.name, -pw / 2 + 6, y0 + 3, ts, Draw.withAlpha(fg, a));
                 if (showD) Draw.text(g, d, -pw / 2 + 6 + tw + 6, y0 + 3.8f, ds, Draw.withAlpha(fg, 0.7f * a));
                 anchor(g, w.color, a);
+            }
+            case Waypoint.NONE -> { // nothing on screen
             }
             case 4 -> { // simple: dot + distance
                 Draw.rrect(g, -4, -8, 8, 8, 4, Draw.withAlpha(0x000000, 0.7f * a));

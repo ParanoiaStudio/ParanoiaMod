@@ -254,10 +254,10 @@ public final class WaypointRows {
         return w;
     }
 
-    /** Style cards bound to the default style of new waypoints. */
+    /** Style cards: the picked style becomes the default and applies to every existing waypoint. */
     public static class DefaultStyle extends Presets {
         public DefaultStyle() {
-            super(sample(), "Style of new waypoints");
+            super(sample(), "Label style");
         }
 
         @Override
@@ -269,7 +269,11 @@ public final class WaypointRows {
         @Override
         public boolean click(Rows.Host h, double mx, double my, float x, float y, float width) {
             boolean r = super.click(h, mx, my, x, y, width);
-            if (r) gg.aurora.Settings.wpDefaultPreset = w.preset;
+            if (r) {
+                gg.aurora.Settings.wpDefaultPreset = w.preset;
+                for (Waypoint o : Waypoints.LIST) o.preset = w.preset;
+                Waypoints.save();
+            }
             return r;
         }
     }

@@ -27,7 +27,7 @@ public final class PerfModules {
             new Rows.Slider("Target FPS", null, 60, 400, 10, () -> PerfModules.ADAPTIVE.opt("target", 144),
                     v -> PerfModules.ADAPTIVE.set("target", v), v -> Math.round(v) + " FPS"),
             new Rows.Toggle("Pause heavy effects", "Mirror floor, motion blur, sky, filters, hologram",
-                    () -> PerfModules.ADAPTIVE.flag("heavy", true), v -> PerfModules.ADAPTIVE.set("heavy", v)),
+                    () -> PerfModules.ADAPTIVE.flag("heavy", false), v -> PerfModules.ADAPTIVE.set("heavy", v)),
             new Rows.Info("Status", PerfModules::adaptiveStatus)));
 
     public static final Module HUD_CACHE = Modules.register(new Module("hud_cache", "HUD cache", Category.MISC, Icons.GAUGE, true))
@@ -83,8 +83,9 @@ public final class PerfModules {
     }
 
     public static void tick(Minecraft mc) {
-        // Boost Fort ou plus : cosmétiques légers et effets lourds en pause, même sans le mode adaptatif
-        int floor = mc.level != null && gg.aurora.Boost.active && gg.aurora.Boost.appliedLevel >= 1 ? 2 : 0;
+        // Boost Fort ou plus : cosmétiques légers. Les effets activés par le joueur (ciel, filtres…) restent :
+        // seul le mode adaptatif peut les mettre en pause, si le joueur l'a demandé
+        int floor = mc.level != null && gg.aurora.Boost.active && gg.aurora.Boost.appliedLevel >= 1 ? 1 : 0;
         while (step < floor) stepUp();
         if (!ADAPTIVE.enabled || mc.level == null) {
             while (step > floor) stepDown();
@@ -99,7 +100,7 @@ public final class PerfModules {
         if (fps < target * 0.9f) {
             highSince = 0;
             if (lowSince == 0) lowSince = now;
-            else if (now - lowSince > 2500 && step < (ADAPTIVE.flag("heavy", true) ? 2 : 1)) {
+            else if (now - lowSince > 2500 && step < (ADAPTIVE.flag("heavy", false) ? 2 : 1)) {
                 lowSince = now;
                 stepUp();
             }
@@ -127,13 +128,17 @@ public final class PerfModules {
             savedQuality = Settings.cosmeticQuality;
             Settings.cosmeticQuality = 2;
         } else if (step == 2) {
+            List<String> names = new ArrayList<>();
             for (String id : HEAVY) {
                 Module m = Modules.byId(id);
                 if (m != null && m.enabled) {
                     m.enabled = false;
                     paused.add(m);
+                    names.add(m.name);
                 }
             }
+            // never silent: the player must know why an effect went away
+            if (!names.isEmpty()) gg.aurora.ui.Toasts.push(Icons.GAUGE, "Adaptive mode", "Low FPS: " + String.join(", ", names) + " paused", false);
         }
     }
 

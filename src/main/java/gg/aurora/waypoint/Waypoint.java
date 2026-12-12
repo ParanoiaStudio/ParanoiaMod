@@ -4,8 +4,9 @@ import java.util.UUID;
 
 /** Un waypoint : position, apparence de l'étiquette, affichage du bloc. Sérialisé tel quel en JSON. */
 public class Waypoint {
-    /** Styles d'étiquette (comme les préréglages de wWaypoints). */
-    public static final String[] PRESETS = {"Text", "Icon", "Colored icon", "Colored text", "Simple"};
+    /** Styles d'étiquette (comme les préréglages de wWaypoints). NONE : rien à l'écran, le bloc reste surligné. */
+    public static final int NONE = 5;
+    public static final String[] PRESETS = {"Text", "Icon", "Colored icon", "Colored text", "Simple", "None"};
 
     public String id = UUID.randomUUID().toString().substring(0, 8);
     public String name = "Waypoint";

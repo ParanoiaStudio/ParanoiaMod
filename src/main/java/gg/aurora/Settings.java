@@ -181,8 +181,11 @@ public final class Settings {
     public static boolean shareServer = true;
     public static boolean notifyRequests = true;
     public static boolean notifyMessages = true;
-    /** Jeton de session du serveur social (obtenu après vérification Mojang). */
-    public static String socialToken = "";
+    /**
+     * Jeton de session du serveur social (obtenu après vérification Mojang). En mémoire seulement : écrit dans
+     * aurora.json, il partait avec l'instance et donnait à qui la copiait les messages et le compte du joueur.
+     */
+    public static transient String socialToken = "";
     /** Dernier message privé déjà vu (pour annoncer ceux reçus hors ligne). */
     public static String socialLastMessage = "0";
 }
