@@ -1165,6 +1165,7 @@ public class WaypointsScreen extends Screen {
             g.enableScissor((int) tx + 1, (int) y + 1, (int) (tx + tw - 1), (int) (y + th - 1));
             w.preset = i;
             Waypoints.drawLabel(g, font, w, tx + tw / 2, y + th / 2 + 7, 24, L(0.5f, 0.6f));
+            if (i == Waypoint.NONE) Draw.centered(g, "None", tx + tw / 2, y + th / 2 - 3, 0.6f, Draw.withAlpha(Theme.TEXT_DIM, a));
             g.disableScissor();
             if (hv) tooltip(g, Waypoint.PRESETS[i], tx + tw / 2, y - 11, a);
             final int k = i;

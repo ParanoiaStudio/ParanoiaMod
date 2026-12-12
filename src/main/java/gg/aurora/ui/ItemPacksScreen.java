@@ -697,12 +697,17 @@ public class ItemPacksScreen extends SubScreen {
             chip(g, mx, my, a, label, bx, py + ch - 19, bw, on, () -> {
                 if (on) return;
                 click(1.05f);
-                if (!e.have) gg.aurora.CommunityPacks.download(e, this::reloadPacks);
-                else {
+                Runnable turnOn = () -> {
                     List<String> next = new ArrayList<>(gg.aurora.PackProfiles.current());
                     next.add(pid); // on top: it wins over the packs already on
                     gg.aurora.PackProfiles.apply(next);
-                }
+                };
+                // downloading means wanting it: turned on right away, no second click
+                if (!e.have) gg.aurora.CommunityPacks.download(e, () -> {
+                    reloadPacks();
+                    turnOn.run();
+                });
+                else turnOn.run();
             });
             String small = e.mine ? "Delete" : "Report";
             float rw = Draw.width(small, 0.68f) + 2, rx = px + cw - rw - 7;

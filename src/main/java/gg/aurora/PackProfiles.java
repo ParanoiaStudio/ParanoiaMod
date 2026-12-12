@@ -290,6 +290,10 @@ public final class PackProfiles {
         if (missing > 0) Toasts.push(Icons.INFO, "Pack folder", missing + (missing == 1 ? " pack is missing" : " packs are missing") + ", skipped", false);
     }
 
+    private static String movedName(String id) {
+        return id.toLowerCase(Locale.ROOT).endsWith(".zip") ? id.substring(0, id.length() - 4) : id + ".zip";
+    }
+
     /** Same pack after it was unzipped or zipped again ("file/X.zip" <-> "file/X"), or null. */
     private static String moved(String id, java.util.Collection<String> available) {
         if (!id.startsWith("file/")) return null;
@@ -344,8 +348,12 @@ public final class PackProfiles {
         if (profiles == null) load();
         String id = known.get(file);
         if (id != null) return id;
-        for (CommunityPacks.Entry e : CommunityPacks.list) {
-            if (CommunityPacks.fileFor(e).getFileName().toString().equals(file) || e.mine && (e.name + ".zip").equals(file)) return e.id;
+        return match(file, CommunityPacks.list);
+    }
+
+    private static String match(String file, List<CommunityPacks.Entry> list) {
+        for (CommunityPacks.Entry e : list) {
+            if (CommunityPacks.fileFor(e).getFileName().toString().equals(file) || e.mine && e.name.equals(CommunityPacks.serverName(file))) return e.id;
         }
         return null;
     }
@@ -383,6 +391,7 @@ public final class PackProfiles {
         JsonObject body = new JsonObject();
         body.addProperty("name", p.name());
         JsonArray packs = new JsonArray();
+        List<JsonObject> noId = new ArrayList<>();
         int local = 0;
         // vanilla and the mods' packs are on for everyone: only the chosen ones travel
         for (String id : p.packs()) {
@@ -391,7 +400,10 @@ public final class PackProfiles {
             j.addProperty("name", id);
             String cid = communityId(id);
             if (cid != null) j.addProperty("id", cid);
-            else if (id.startsWith("file/")) local++;
+            else if (id.startsWith("file/")) {
+                local++;
+                noId.add(j);
+            }
             packs.add(j);
         }
         body.add("packs", packs);
@@ -404,7 +416,10 @@ public final class PackProfiles {
                 j.addProperty("name", file);
                 String cid = communityId("file/" + file);
                 if (cid != null) j.addProperty("id", cid);
-                else if (!p.packs().contains("file/" + file)) local++;
+                else if (!p.packs().contains("file/" + file)) {
+                    local++;
+                    noId.add(j);
+                }
                 used.add(j);
             }
             items.add("packs", used);
@@ -414,10 +429,24 @@ public final class PackProfiles {
             toast("Folder not shared", "It is empty: add packs or item styles first");
             return;
         }
-        int onlyHere = local;
+        int localCount = local;
         busy = true;
         CompletableFuture.runAsync(() -> {
             try {
+                // packs I published but never seen in the list this session: look their id up, or friends could not download them
+                int onlyHere = localCount;
+                if (!noId.isEmpty()) {
+                    List<CommunityPacks.Entry> mine = CommunityPacks.fetchNewest();
+                    for (JsonObject j : noId) {
+                        String n = j.get("name").getAsString(), file = n.startsWith("file/") ? n.substring(5) : n;
+                        String cid = match(file, mine);
+                        if (cid == null) continue;
+                        j.addProperty("id", cid);
+                        remember(file, cid);
+                        onlyHere--;
+                    }
+                }
+                int left = onlyHere;
                 HttpResponse<String> r = HTTP.send(request("/v2/packs/profiles").header("content-type", "application/json")
                         .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(body))).build(), HttpResponse.BodyHandlers.ofString());
                 if (r.statusCode() != 200) {
@@ -425,8 +454,8 @@ public final class PackProfiles {
                     return;
                 }
                 Minecraft.getInstance().execute(() -> {
-                    Toasts.push(Icons.CHECK, "Folder shared", onlyHere == 0 ? p.name()
-                            : onlyHere + (onlyHere == 1 ? " pack is" : " packs are") + " not in Community: others need them already", false);
+                    Toasts.push(Icons.CHECK, "Folder shared", left == 0 ? p.name()
+                            : left + (left == 1 ? " pack is" : " packs are") + " not in Community: publish them so friends get them", false);
                     done.run();
                 });
             } catch (IllegalStateException e) {
@@ -458,7 +487,13 @@ public final class PackProfiles {
             int f = failed;
             Minecraft.getInstance().execute(() -> {
                 turnOn(keep(s));
-                Toasts.push(Icons.CHECK, "Folder turned on", f == 0 ? s.name : s.name + " (" + f + " pack" + (f == 1 ? "" : "s") + " could not be downloaded)", false);
+                // packs the author never published: nothing to download, say which ones instead of a silent skip
+                List<String> missing = new ArrayList<>();
+                for (String[] p : s.packs) if (p[0].startsWith("file/") && !present(p[0]) && !present(movedName(p[0]))) missing.add(title(p[0]));
+                for (String[] p : s.itemPacks) if (!here(p[0]) && !missing.contains(title("file/" + p[0]))) missing.add(title("file/" + p[0]));
+                if (!missing.isEmpty()) Toasts.push(Icons.INFO, "Folder turned on, packs missing",
+                        String.join(", ", missing) + ": not in Community, ask " + s.author + " to publish " + (missing.size() == 1 ? "it" : "them"), false);
+                else Toasts.push(Icons.CHECK, "Folder turned on", f == 0 ? s.name : s.name + " (" + f + " pack" + (f == 1 ? "" : "s") + " could not be downloaded)", false);
                 done.run();
             });
         });

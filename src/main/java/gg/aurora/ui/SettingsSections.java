@@ -126,11 +126,6 @@ public final class SettingsSections {
                 new WaypointRows.LabelPreview(),
                 new WaypointRows.Header("Label", Icons.PENCIL),
                 new WaypointRows.DefaultStyle(),
-                new Rows.Button("Use this style everywhere", "Applies it to the waypoints you already have", Icons.CHECK, () -> {
-                    for (gg.aurora.waypoint.Waypoint w : gg.aurora.waypoint.Waypoints.LIST) w.preset = Settings.wpDefaultPreset;
-                    gg.aurora.waypoint.Waypoints.save();
-                    Toasts.push(Icons.PIN, "Waypoints", "Style applied to " + gg.aurora.waypoint.Waypoints.LIST.size() + " waypoints", false);
-                }),
                 new Rows.Slider("Size", null, 0.5, 2, 0.1, () -> Settings.wpLabelScale, v -> Settings.wpLabelScale = (float) v,
                         v -> String.format(Locale.ROOT, "%.1fx", v)),
                 new Rows.Choice("Show names", new String[]{"Always", "When aimed at", "Never"}, () -> Settings.wpNames, i -> Settings.wpNames = i),
