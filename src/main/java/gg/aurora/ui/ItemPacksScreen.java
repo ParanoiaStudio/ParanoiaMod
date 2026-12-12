@@ -698,6 +698,7 @@ public class ItemPacksScreen extends SubScreen {
                 if (on) return;
                 click(1.05f);
                 Runnable turnOn = () -> {
+                    gg.aurora.PackFix.fix(gg.aurora.CommunityPacks.fileFor(e)); // downloaded broken by an older version
                     List<String> next = new ArrayList<>(gg.aurora.PackProfiles.current());
                     next.add(pid); // on top: it wins over the packs already on
                     gg.aurora.PackProfiles.apply(next);
