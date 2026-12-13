@@ -121,6 +121,10 @@ public final class Settings {
     public static String skinFavorites = "", skinRecent = "";
     /** Mon skin Paranoia est envoyé au serveur pour que les autres joueurs du mod le voient. */
     public static boolean shareSkin = true;
+    /** Mon skin Paranoia est aussi mis sur mon compte Minecraft (hors serveur), pour que tout le monde le voie. */
+    public static boolean skinMojang = true;
+    /** Dernier skin mis sur le compte Minecraft : « nom|modèle|date du fichier », vide = jamais. */
+    public static String skinMojangApplied = "";
     /** Skins Paranoia des autres joueurs : 0 tous, 1 amis seulement, 2 personne. */
     public static int otherSkins = 0;
     /** Mini skin (familier) : pseudo Minecraft dont on affiche le skin. */

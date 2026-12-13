@@ -220,6 +220,8 @@ public final class SettingsSections {
                             Settings.shareSkin = v;
                             NametagSync.markDirty();
                         }),
+                new Rows.Toggle("Apply my skin to my Minecraft account", "When you leave a server: everyone sees it, even without the mod",
+                        () -> Settings.skinMojang, v -> Settings.skinMojang = v),
                 group("Server"),
                 new Rows.TextField("Nametag server", "Official server (leave empty)", 120,
                         () -> Settings.apiUrl, v -> {

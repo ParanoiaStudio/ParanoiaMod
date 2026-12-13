@@ -404,7 +404,11 @@ public class SkinScreen extends SubScreen {
             }
             fy += 22;
         }
-        String sub = !paranoia ? "Your account skin, seen by everyone" : Settings.shareSkin ? "Seen by players with the mod" : "Sharing is off (Settings › Social)";
+        String sub = !paranoia ? "Your account skin, seen by everyone"
+                : Settings.skinMojang && Skins.onAccount() ? "On your Minecraft account: seen by everyone"
+                : Settings.skinMojang ? (minecraft.getConnection() != null && !minecraft.isLocalServer()
+                        ? "Everyone sees it after you leave this server" : "Sending to your Minecraft account…")
+                : Settings.shareSkin ? "Seen by players with the mod" : "Sharing is off (Settings › Social)";
         Draw.centered(g, sub, x + w / 2, fy + 2, 0.72f, Draw.withAlpha(Theme.TEXT_DIM, a));
     }
 
