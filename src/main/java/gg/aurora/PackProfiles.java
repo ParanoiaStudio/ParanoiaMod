@@ -142,6 +142,11 @@ public final class PackProfiles {
 
     /** Turns a folder on in place of the one before: its packs in its order and its item styles (none when it has none). */
     public static void turnOn(Profile p) {
+        warnMissing(turnOnQuiet(p));
+    }
+
+    /** {@link #turnOn} without the toast: returns the names of its packs that are not here. */
+    private static List<String> turnOnQuiet(Profile p) {
         boolean items = !p.items().equals(Settings.itemPacks);
         // item styles read the zips directly: one zipped inside a folder would give nothing
         for (String file : new java.util.LinkedHashSet<>(ItemPacks.mapping(p.items()).values())) if (safeFile(file)) items |= PackFix.fix(ItemPacks.packDir().resolve(file));
@@ -149,8 +154,9 @@ public final class PackProfiles {
         Settings.activeFolder = p.name();
         Config.save();
         List<String> before = current();
-        apply(p.packs());
+        List<String> missing = applyQuiet(p.packs());
         if (items && current().equals(before)) Minecraft.getInstance().reloadResourcePacks(); // apply() only reloads when the pack list changed
+        return missing;
     }
 
     /** Saves the enabled packs under this name (replaces a profile of the same name). */
@@ -274,8 +280,23 @@ public final class PackProfiles {
         }
     }
 
-    /** Enables these packs in this order and reloads the resources (only when something changed). Missing packs are skipped. */
+    /** Enables these packs in this order and reloads the resources (only when something changed). Missing packs are skipped and named. */
     public static void apply(List<String> ids) {
+        warnMissing(applyQuiet(ids));
+    }
+
+    /** « 2 packs missing, skipped: A, B », or nothing. */
+    private static void warnMissing(List<String> names) {
+        if (names.isEmpty()) return;
+        Toasts.push(Icons.INFO, names.size() + (names.size() == 1 ? " pack missing, skipped" : " packs missing, skipped"),
+                String.join(", ", names) + ": not in your resourcepacks folder, or Minecraft cannot read " + (names.size() == 1 ? "it" : "them"), false);
+    }
+
+    /**
+     * {@link #apply} without the toast: returns the titles of the resourcepacks files that are not here (or unreadable).
+     * Packs of mods that are not installed are skipped without a word: the folder was saved with mods this game lacks.
+     */
+    private static List<String> applyQuiet(List<String> ids) {
         Minecraft mc = Minecraft.getInstance();
         PackRepository repo = mc.getResourcePackRepository();
         repo.reload();
@@ -291,16 +312,16 @@ public final class PackProfiles {
             repo.reload();
             available = repo.getAvailableIds();
         }
-        List<String> keep = new ArrayList<>();
-        int missing = 0;
+        List<String> keep = new ArrayList<>(), missing = new ArrayList<>();
         for (String id : ids) {
             String found = available.contains(id) ? id : moved(id, available);
             if (found != null && !keep.contains(found)) keep.add(found);
-            else if (found == null) missing++;
+            else if (found == null && id.startsWith("file/")) missing.add(title(id));
         }
         repo.setSelected(keep);
         mc.options.updateResourcePacks(repo);
-        if (missing > 0) Toasts.push(Icons.INFO, "Pack folder", missing + (missing == 1 ? " pack is missing" : " packs are missing") + ", skipped", false);
+        if (!missing.isEmpty()) Aurora.LOGGER.warn("Packs missing, skipped: {}", missing);
+        return missing;
     }
 
     private static String movedName(String id) {
@@ -535,13 +556,13 @@ public final class PackProfiles {
             }
             int f = failed;
             Minecraft.getInstance().execute(() -> {
-                turnOn(keep(s));
-                // packs the author never published: nothing to download, say which ones instead of a silent skip
+                turnOnQuiet(keep(s)); // the packs it misses are named just below
+                // packs the author never sent: nothing to download, say which ones instead of a silent skip
                 List<String> missing = new ArrayList<>();
                 for (String[] p : s.packs) if (p[0].startsWith("file/") && !present(p[0]) && !present(movedName(p[0]))) missing.add(title(p[0]));
                 for (String[] p : s.itemPacks) if (!here(p[0]) && !missing.contains(title("file/" + p[0]))) missing.add(title("file/" + p[0]));
                 if (!missing.isEmpty()) Toasts.push(Icons.INFO, "Folder turned on, packs missing",
-                        String.join(", ", missing) + ": not in Community, ask " + s.author + " to publish " + (missing.size() == 1 ? "it" : "them"), false);
+                        String.join(", ", missing) + ": not sent with this folder, ask " + s.author + " to share it again (its packs now go with it)", false);
                 else Toasts.push(Icons.CHECK, "Folder turned on", f == 0 ? s.name : s.name + " (" + f + " pack" + (f == 1 ? "" : "s") + " could not be downloaded)", false);
                 done.run();
             });
