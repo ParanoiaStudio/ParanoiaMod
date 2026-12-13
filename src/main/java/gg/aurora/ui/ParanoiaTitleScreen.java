@@ -8,6 +8,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.FaviconTexture;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
@@ -18,12 +19,15 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.ServerList;
+import net.minecraft.client.multiplayer.ServerStatusPinger;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.network.EventLoopGroupHolder;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.level.storage.LevelSummary;
@@ -34,9 +38,12 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.function.Supplier;
 
 /**
@@ -61,11 +68,20 @@ public class ParanoiaTitleScreen extends Screen {
     private int modCount;
 
     /** Une entrée « récente » : monde ou serveur, avec sa date de dernière partie (0 = inconnue) et sa clé LastPlace. */
-    private record Recent(String name, String detail, long at, Runnable action, String key) {
-        Recent(String name, String detail, long at, Runnable action) {
-            this(name, detail, at, action, null);
+    private record Recent(String name, String detail, long at, Runnable action, String key, ServerData server, LevelSummary world) {
+        Recent(String name, String detail, long at, Runnable action, String key) {
+            this(name, detail, at, action, key, null, null);
         }
     }
+
+    // ---- statut des serveurs et icônes des récents (comme la liste Multijoueur)
+    private final ServerStatusPinger pinger = new ServerStatusPinger();
+    /** Dernier serveur joué quand il n'est pas dans servers.dat : pingé quand même. */
+    private ServerData lastServerData;
+    private final Map<String, FaviconTexture> icons = new HashMap<>();
+    /** Source de la dernière icône chargée par clé (octets du serveur ou résumé du monde) : on recharge si elle change. */
+    private final Map<String, Object> iconSrc = new HashMap<>();
+    private final Set<String> iconOk = new HashSet<>();
 
     /** Apparition de la capture du dernier endroit dans la carte héros (0..1). */
     private float placeFade;
@@ -149,6 +165,7 @@ public class ParanoiaTitleScreen extends Screen {
     private void loadData() {
         modCount = FabricLoader.getInstance().getAllMods().size();
         servers.clear();
+        lastServerData = null;
         try {
             ServerList list = new ServerList(minecraft);
             list.load();
@@ -192,10 +209,82 @@ public class ParanoiaTitleScreen extends Screen {
     }
 
     private void joinServer(String name, String ip) {
-        ServerData data = null;
-        for (ServerData d : servers) if (d.ip.equals(ip)) data = d;
-        if (data == null) data = new ServerData(name, ip, ServerData.Type.OTHER);
-        ConnectScreen.startConnecting(this, minecraft, ServerAddress.parseString(ip), data, false, null);
+        ConnectScreen.startConnecting(this, minecraft, ServerAddress.parseString(ip), serverFor(name, ip), false, null);
+    }
+
+    /** Fiche du serveur dans servers.dat, sinon une fiche gardée pour le dernier serveur joué. */
+    private ServerData serverFor(String name, String ip) {
+        for (ServerData d : servers) if (d.ip.equals(ip)) return d;
+        if (lastServerData == null || !lastServerData.ip.equals(ip)) lastServerData = new ServerData(name, ip, ServerData.Type.OTHER);
+        return lastServerData;
+    }
+
+    /** Lance le ping d'un serveur une seule fois (même déroulé que la liste Multijoueur vanilla). */
+    private void ping(ServerData d) {
+        if (d.state() != ServerData.State.INITIAL) return;
+        d.setState(ServerData.State.PINGING);
+        d.motd = Component.empty();
+        d.status = Component.empty();
+        Thread.ofVirtual().name("Paranoia server ping").start(() -> {
+            try {
+                pinger.pingServer(d, () -> {}, () -> d.setState(d.protocol == SharedConstants.getCurrentVersion().protocolVersion()
+                        ? ServerData.State.SUCCESSFUL : ServerData.State.INCOMPATIBLE), EventLoopGroupHolder.remote(minecraft.options.useNativeTransport()));
+            } catch (java.net.UnknownHostException e) {
+                d.setState(ServerData.State.UNREACHABLE);
+                d.motd = Component.translatable("multiplayer.status.cannot_resolve");
+            } catch (Exception e) {
+                d.setState(ServerData.State.UNREACHABLE);
+                d.motd = Component.translatable("multiplayer.status.cannot_connect");
+            }
+        });
+    }
+
+    @Override
+    public void tick() {
+        pinger.tick();
+    }
+
+    @Override
+    public void removed() {
+        pinger.removeAll();
+        icons.values().forEach(FaviconTexture::close);
+        icons.clear();
+        iconSrc.clear();
+        iconOk.clear();
+    }
+
+    /** Icône 64×64 d'un serveur ou d'un monde, rechargée quand sa source change ; null si absente ou invalide. */
+    private Identifier icon(String id, Object src, boolean server, Callable<byte[]> bytes) {
+        if (src == null) return null;
+        String key = (server ? "server:" : "world:") + id;
+        if (iconSrc.get(key) != src) {
+            iconSrc.put(key, src);
+            iconOk.remove(key);
+            try {
+                byte[] b = bytes.call();
+                if (b != null) {
+                    var tm = minecraft.getTextureManager();
+                    FaviconTexture t = icons.computeIfAbsent(key, k -> server ? FaviconTexture.forServer(tm, id) : FaviconTexture.forWorld(tm, id));
+                    var img = com.mojang.blaze3d.platform.NativeImage.read(b);
+                    try {
+                        t.upload(img);
+                        iconOk.add(key);
+                    } catch (RuntimeException e) {
+                        img.close(); // pas en 64×64 : refusée, pastille à l'initiale
+                    }
+                }
+            } catch (Exception ignored) {
+                // icône illisible : pastille à l'initiale
+            }
+        }
+        return iconOk.contains(key) ? icons.get(key).textureLocation() : null;
+    }
+
+    private Identifier icon(Recent rc) {
+        if (rc.server() != null) return icon(rc.server().ip, rc.server().getIconBytes(), true, rc.server()::getIconBytes);
+        LevelSummary w = rc.world();
+        if (w == null) return null;
+        return icon(w.getLevelId(), w, false, () -> java.nio.file.Files.isRegularFile(w.getIcon()) ? java.nio.file.Files.readAllBytes(w.getIcon()) : null);
     }
 
     private void openSingleplayer() {
@@ -223,16 +312,17 @@ public class ParanoiaTitleScreen extends Screen {
         List<Recent> out = new ArrayList<>();
         if (!Settings.lastServerIp.isEmpty()) {
             String name = Settings.lastServerName.isEmpty() ? Settings.lastServerIp : Settings.lastServerName;
-            out.add(new Recent(name, "Server · " + Settings.lastServerIp, Settings.lastServerAt, () -> joinServer(name, Settings.lastServerIp)));
+            out.add(new Recent(name, "Server · " + Settings.lastServerIp, Settings.lastServerAt, () -> joinServer(name, Settings.lastServerIp), null,
+                    serverFor(name, Settings.lastServerIp), null));
         }
         if (worlds != null) for (LevelSummary w : worlds) {
             if (out.size() >= 3) break;
-            out.add(new Recent(w.getLevelName(), "World", w.getLastPlayed(), () -> openWorld(w)));
+            out.add(new Recent(w.getLevelName(), "World", w.getLastPlayed(), () -> openWorld(w), null, null, w));
         }
         for (ServerData d : servers) {
             if (out.size() >= 3) break;
             if (d.ip.equals(Settings.lastServerIp)) continue;
-            out.add(new Recent(d.name, "Server · " + d.ip, 0, () -> joinServer(d.name, d.ip)));
+            out.add(new Recent(d.name, "Server · " + d.ip, 0, () -> joinServer(d.name, d.ip), null, d, null));
         }
         out.sort(Comparator.comparingLong(Recent::at).reversed());
         return out.size() > 3 ? out.subList(0, 3) : out;
@@ -686,12 +776,113 @@ public class ParanoiaTitleScreen extends Screen {
                     worldsError != null ? "Open Singleplayer to check them" : "Create a world to start playing", mx, my, a, this::openSingleplayer);
             return;
         }
-        float rowH = Math.max(30, Math.min(40, (room - 2 * 4) / 3));
+        float rowH = Math.max(30, Math.min(44, (room - 2 * 4) / 3));
         for (int i = 0; i < rec.size() && ly + rowH <= y + h - 8; i++, ly += rowH + 4) {
-            Recent rc = rec.get(i);
-            String sub = rc.detail() + (rc.at() > 0 ? "  ·  " + ago(rc.at()) : "");
-            card(g, "recent" + i, x + 10, ly, inner, rowH, rc.name().substring(0, 1).toUpperCase(), rc.name(), sub, mx, my, a, rc.action());
+            recentRow(g, "recent" + i, x + 10, ly, inner, rowH, rec.get(i), mx, my, a);
         }
+    }
+
+    /**
+     * Ligne « récente » façon liste Multijoueur : icône du serveur ou du monde, nom, MOTD ou description du monde ;
+     * à droite joueurs + signal et ping (serveur) ou date de dernière partie (monde).
+     */
+    private void recentRow(GuiGraphics g, String key, float x, float y, float w, float h, Recent rc, int mx, int my, float a) {
+        boolean on = entered && enterT >= 1 && mx >= x && mx <= x + w && my >= y && my <= y + h;
+        float e = hv(key, on);
+        int bg = Draw.lerpColor(Theme.ROW, Theme.ROW_HOVER, e);
+        Draw.rrect(g, x, y, w, h, 10, Draw.withAlpha(bg, a));
+        Draw.ring(g, x, y, w, h, 10, Draw.withAlpha(0xFFFFFF, 0.45f * e * a));
+        ServerData d = rc.server();
+        if (d != null) ping(d);
+
+        // icône carrée, rayon concentrique à celui de la ligne
+        float s = h - 8, ix = x + 4, iy = y + 4;
+        Identifier tex = icon(rc);
+        if (tex != null) {
+            Draw.image(g, tex, ix, iy, s, s, 64, 64, 0, 0, 64, 64, Draw.withAlpha(0xFFFFFF, a));
+            Draw.cornerMask(g, ix, iy, s, s, 6, Draw.withAlpha(bg, a));
+        } else {
+            Draw.rrect(g, ix, iy, s, s, 6, Draw.withAlpha(0x333333, a));
+            Draw.centered(g, Draw.title(rc.name().substring(0, 1).toUpperCase()), ix + s / 2, y + h / 2 - CAP * 0.36f / 2 + CAP_ABOVE * 0.36f, 0.36f, Draw.withAlpha(Theme.TEXT, a));
+        }
+
+        // police pixel du jeu à un multiple entier de pixels réels : les MOTD sont dessinés pour elle
+        float k = (float) minecraft.getWindow().getGuiScale() * zoom, ms = Math.max(1, Math.round(0.85f * k)) / k, pitch = 9 * ms;
+        int lines = Math.max(1, Math.min(2, (int) ((h - 22) / pitch)));
+        float tx = ix + s + 8, right = x + w - 8, ty = y + (h - (10 + lines * pitch)) / 2 + 0.5f, dy = ty + 11;
+
+        // colonne de droite
+        float rw1 = 0, rw2 = 0;
+        if (d != null) {
+            var st = d.state();
+            boolean up = st == ServerData.State.SUCCESSFUL || st == ServerData.State.INCOMPATIBLE;
+            int level = !up ? 0 : d.ping < 150 ? 5 : d.ping < 300 ? 4 : d.ping < 600 ? 3 : d.ping < 1000 ? 2 : 1;
+            for (int b = 0; b < 5; b++) {
+                float bh = 2 + b * 1.5f;
+                Draw.rect(g, right - 11.5f + b * 2.5f, ty + 7.5f - bh, 1.5f, bh, Draw.withAlpha(b < level ? Theme.TEXT : 0x3A3A3A, a));
+            }
+            rw1 = 15;
+            String count = st == ServerData.State.SUCCESSFUL && d.players != null ? d.players.online() + " / " + d.players.max()
+                    : st == ServerData.State.INCOMPATIBLE && d.version != null ? d.version.getString()
+                    : st == ServerData.State.UNREACHABLE ? "Offline" : "";
+            if (!count.isEmpty()) {
+                count = fit(count, 0.9f, w * 0.35f);
+                float cw = Draw.width(count, 0.9f);
+                Draw.text(g, count, right - 15 - cw, ty + 0.5f, 0.9f, Draw.withAlpha(Theme.TEXT_DIM, a));
+                rw1 += cw + 6;
+            }
+            if (up && d.ping >= 0) {
+                String pingText = d.ping + " ms";
+                rw2 = Draw.width(pingText, 0.85f) + 6;
+                Draw.text(g, pingText, right - rw2 + 6, dy, 0.85f, Draw.withAlpha(Theme.TEXT_MUTED, a));
+            }
+        } else if (rc.at() > 0) {
+            String when = ago(rc.at());
+            rw1 = Draw.width(when, 0.9f) + 6;
+            Draw.text(g, when, right - rw1 + 6, ty + 0.5f, 0.9f, Draw.withAlpha(Theme.TEXT_MUTED, a));
+        }
+
+        Draw.text(g, fit(rc.name(), 1f, right - rw1 - tx), tx, ty, 1f, Draw.withAlpha(Theme.TEXT, a));
+        float dw = right - rw2 - tx;
+        boolean motd = d != null && (d.state() == ServerData.State.SUCCESSFUL || d.state() == ServerData.State.INCOMPATIBLE)
+                && d.motd != null && !d.motd.getString().isBlank();
+        if (motd) {
+            // vrai MOTD : ses couleurs et sa mise en page, dans la police pour laquelle il a été écrit
+            List<FormattedCharSequence> split = minecraft.font.split(d.motd, Math.max(1, (int) (dw / ms)));
+            for (int i = 0; i < Math.min(lines, split.size()); i++) pixelText(g, trimLeft(split.get(i)), tx, dy + i * pitch, ms, k, Draw.withAlpha(Theme.TEXT_DIM, a));
+        } else if (d != null) {
+            var st = d.state();
+            String msg = st == ServerData.State.INITIAL || st == ServerData.State.PINGING ? "Pinging…"
+                    : st == ServerData.State.UNREACHABLE && d.motd != null && !d.motd.getString().isBlank() ? d.motd.getString() : d.ip;
+            Draw.text(g, fit(msg, 0.9f, dw), tx, dy, 0.9f, Draw.withAlpha(Theme.TEXT_DIM, a));
+        } else {
+            String info = rc.world() != null ? rc.world().getInfo().getString() : rc.detail();
+            Draw.text(g, fit(info, 0.9f, dw), tx, dy, 0.9f, Draw.withAlpha(Theme.TEXT_DIM, a));
+        }
+        focusRing(g, key, x, y, w, h, 10, a);
+        addHit(key, x, y, w, h, rc.action());
+    }
+
+    /** Sans les espaces de tête : les MOTD se centrent avec des espaces pour la liste vanilla, ici tout est aligné à gauche. */
+    private static FormattedCharSequence trimLeft(FormattedCharSequence seq) {
+        return sink -> {
+            boolean[] lead = {true};
+            return seq.accept((i, style, cp) -> {
+                if (lead[0] && Character.isWhitespace(cp)) return true;
+                lead[0] = false;
+                return sink.accept(i, style, cp);
+            });
+        };
+    }
+
+    /** Texte déjà mis en forme (MOTD) dans la police du jeu, calé sur les pixels réels. */
+    private void pixelText(GuiGraphics g, FormattedCharSequence seq, float x, float y, float scale, float k, int argb) {
+        if ((argb >>> 24) < 4) return;
+        g.pose().pushMatrix();
+        g.pose().translate(Math.round(x * k) / k, Math.round(y * k) / k);
+        g.pose().scale(scale, scale);
+        g.drawString(minecraft.font, seq, 0, 0, argb, false);
+        g.pose().popMatrix();
     }
 
     /** Ligne « récente » : pastille à l'initiale, nom, détail ; liseré clair au survol (comme le launcher). */
