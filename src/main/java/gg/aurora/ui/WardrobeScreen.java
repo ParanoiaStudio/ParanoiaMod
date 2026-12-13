@@ -4,8 +4,6 @@ import gg.aurora.Capes;
 import gg.aurora.cosmetic.Cosmetics;
 import gg.aurora.Config;
 import gg.aurora.Settings;
-import gg.aurora.nametag.NameStyler;
-import gg.aurora.nametag.NametagStyle;
 import gg.aurora.nametag.NametagSync;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
@@ -13,13 +11,6 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.world.entity.EntityType;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -37,46 +28,34 @@ public class WardrobeScreen extends SubScreen {
     private static final String[][] CATEGORIES = {
             {"Capes", Icons.CAPE}, {"Nametag", Icons.SPARKLES}, {"Wings", Icons.WAND},
             {"Auras", Icons.GEM}, {"Head", Icons.SUN}, {"Back", Icons.SWORD}, {"Pets", Icons.HEART}, {"Shields", Icons.SHIELD}};
-    /** Cosmetic type per category (null = capes / nametag) and its singular label. */
+    /** Cosmetic type per category (null = capes / tagEditor.nametag) and its singular label. */
     private static final Cosmetics.Type[] TYPES = {null, null, Cosmetics.Type.WINGS, Cosmetics.Type.AURA, Cosmetics.Type.HALO,
             Cosmetics.Type.BACK, Cosmetics.Type.PET, Cosmetics.Type.SHIELD};
     private static final String[] LABELS = {"Cape", "Cape", "Wings", "Aura", "Head", "Back", "Pet", "Shield"};
-    private static final String[] MODE_SHORT = {"Fixed", "Scroll", "Pulse", "Wave"};
+    static final String[] MODE_SHORT = {"Fixed", "Scroll", "Pulse", "Wave"};
     /** Pages below the categories (tab 1 and 2). */
     private static final String[][] EXTRA = {{"Store", Icons.BAG}, {"Rewards", Icons.GIFT}};
     /** Column header height, outer padding, gap between columns. */
     private static final float HH = 22, PAD = 6, GAP = 6;
 
-    private int category;
+    int category;
     private float catTop, catX, catW, catRow = 21;
     private final float[] profileCard = new float[4], backRect = new float[4];
     private final float[][] extraRects = new float[2][4];
 
-    // éditeur de nametag
-    private final ColorPicker picker = new ColorPicker();
-    private int stop;
-    private final RowPanel nameRows;
-    private final List<float[]> presetRects = new ArrayList<>();
-    private final List<float[]> chipRects = new ArrayList<>();
-    private float addX = -1, addY, delX = -1, delY;
-    private final Spring stopSlide = Motion.slide(0);
-
-    private int tab;
+    int tab;
     private long tabShownAt = System.nanoTime();
 
-    private final Spring yaw = new Spring(152, 90, 0.9f);
+    final Spring yaw = new Spring(152, 90, 0.9f);
     private final Spring zoom = new Spring(1, 160, 0.9f);
     /** Framing: height looked at (blocks), where it sits in the panel (0..1, -1 = feet on the floor line), camera pitch, side shift. */
-    private final Spring focusH = new Spring(0, 120, 1f), focusF = new Spring(-1, 120, 1f), pitch = new Spring(8, 120, 1f),
+    final Spring focusH = new Spring(0, 120, 1f), focusF = new Spring(-1, 120, 1f), pitch = new Spring(8, 120, 1f),
             shift = new Spring(0, 120, 1f);
     private boolean draggingPreview;
     private final Spring scroll = new Spring(0, 260, 1f);
     private float scrollTarget;
     private String query = "";
     private boolean searchFocused;
-    /** Hex code being typed for the selected nametag color, or null. */
-    private String hexDraft;
-    private final float[] hexRect = new float[4];
     private final Spring searchOpen = Motion.slide(0);
     private final Spring catSlide = Motion.slide(0);
 
@@ -85,7 +64,7 @@ public class WardrobeScreen extends SubScreen {
     private final Map<String, Spring> rowHover = new HashMap<>();
 
     // zones (calculées au rendu)
-    private float px, py, pw, ph;       // aperçu (zone du joueur)
+    float px, py, pw, ph;       // aperçu (zone du joueur)
     private float gx, gy, gw, gh;       // grille
     private float sbx, sby, sbw;        // recherche
     private final List<float[]> cardRects = new ArrayList<>();
@@ -107,32 +86,15 @@ public class WardrobeScreen extends SubScreen {
     private float toastAt = -10;
     private String toast;
 
+    /** Right column on the Nametag page: presets, colors, settings, color picker, hex input. */
+    final NametagEditor tagEditor = new NametagEditor(this);
+    /** The player (or the account skin outside a world) drawn in the preview. */
+    final WardrobeModel model = new WardrobeModel(this);
+
     public WardrobeScreen(net.minecraft.client.gui.screens.Screen parent) {
         super(parent, "Wardrobe");
         Capes.scanImported();
         gg.aurora.Shields.scan();
-        nameRows = new RowPanel(() -> dt, new RowPanel.Callbacks() {
-            public void pointer() {
-                pointer = true;
-            }
-
-            public void sound(float pitch) {
-                click(pitch);
-            }
-
-            public void changed() {
-                styleChanged();
-            }
-        });
-        nameRows.gap = 3;
-        nameRows.setRows(List.of(
-                new Rows.Choice("", MODE_SHORT, () -> NametagStyle.own().modeIndex(),
-                        i -> Settings.nametagMode = NametagStyle.MODES[i]),
-                new Rows.Slider("Speed", null, 0.1, 4.0, 0.1, () -> Settings.nametagSpeed, v -> Settings.nametagSpeed = (float) v,
-                        v -> String.format(Locale.ROOT, "%.1fx", v)),
-                new Rows.Toggle("Logo", null, () -> Settings.nametagLogo, v -> Settings.nametagLogo = v),
-                new Rows.Toggle("On", null, () -> Settings.nametagEnabled, v -> Settings.nametagEnabled = v)));
-        picker.setColor(colors()[0]);
     }
 
     @Override
@@ -182,26 +144,6 @@ public class WardrobeScreen extends SubScreen {
 
     private String categoryLabel() {
         return LABELS[category];
-    }
-
-    private int[] colors() {
-        return NametagStyle.parseColors(Settings.nametagColors);
-    }
-
-    private void setColors(int[] c) {
-        Settings.nametagColors = NametagStyle.toCsv(c);
-        styleChanged();
-    }
-
-    private void styleChanged() {
-        Config.save();
-        NametagSync.markDirty();
-    }
-
-    private void selectStop(int i) {
-        int[] c = colors();
-        stop = Math.max(0, Math.min(c.length - 1, i));
-        picker.setColor(c[stop]);
     }
 
     /** Changement de catégorie : seule la grille se renouvelle (le reste ne bouge pas). */
@@ -264,7 +206,7 @@ public class WardrobeScreen extends SubScreen {
                 py = top + slide + HH + 4;
                 pw = rw - 12;
                 ph = bottom - py - 4;
-                nametag(g, cmx, cmy, ca, t, top + slide + HH + 4, bottom, cx0, cw);
+                tagEditor.draw(g, cmx, cmy, ca, t, top + slide + HH + 4, bottom, cx0, cw);
             } else {
                 grid(g, cx0, top + slide, cw, bottom - top, cmx, cmy, ca, t);
                 preview(g, rx, top + slide, rw, bottom - top, cmx, cmy, ca);
@@ -572,7 +514,7 @@ public class WardrobeScreen extends SubScreen {
     }
 
     /** 1px square outline. */
-    private static void frame(GuiGraphics g, float x, float y, float w, float h, int argb) {
+    static void frame(GuiGraphics g, float x, float y, float w, float h, int argb) {
         Draw.rect(g, x, y, w, 1, argb);
         Draw.rect(g, x, y + h - 1, w, 1, argb);
         Draw.rect(g, x, y + 1, 1, h - 2, argb);
@@ -818,13 +760,13 @@ public class WardrobeScreen extends SubScreen {
         gg.aurora.cosmetic.CosmeticsLayer.wardrobeExtras = category != 0 && category != 4 && category != 7;
         gg.aurora.cosmetic.CosmeticsLayer.wardrobeWings = category != 0;
         LocalPlayer player = minecraft.player;
-        if (player != null) renderPlayer(g, player, bx0, by0, bx1, by1, scale, yaw.value, pitch.value);
-        else renderAvatar(g, bx0, by0, bx1, by1, scale, yaw.value, pitch.value);
+        if (player != null) model.renderPlayer(g, player, bx0, by0, bx1, by1, scale, yaw.value, pitch.value);
+        else model.renderAvatar(g, bx0, by0, bx1, by1, scale, yaw.value, pitch.value);
         // mini skin pet: a small player standing beside, turning with you
         Cosmetics.Item pet = shownItem(Cosmetics.Type.PET);
         if (pet != null && pet.id().equals("mini_skin") && minecraft.level != null) {
             gg.aurora.cosmetic.MiniSkinPet.Mini mini = gg.aurora.cosmetic.MiniSkinPet.preview();
-            if (mini != null) renderMini(g, mini, cx + 1.0f * scale, feetY, scale);
+            if (mini != null) model.renderMini(g, mini, cx + 1.0f * scale, feetY, scale);
         }
         g.disableScissor();
 
@@ -844,7 +786,7 @@ public class WardrobeScreen extends SubScreen {
     }
 
     /** Item worn in a slot that the game draws in the world, shown here as a flat image, or null. */
-    private static Cosmetics.Item shownItem(Cosmetics.Type t) {
+    static Cosmetics.Item shownItem(Cosmetics.Type t) {
         return Cosmetics.shown(t) ? Cosmetics.find(t, Cosmetics.selected(t)) : null;
     }
 
@@ -889,262 +831,9 @@ public class WardrobeScreen extends SubScreen {
         equip(ids.get(n));
     }
 
-    private void nametag(GuiGraphics g, int mx, int my, float a, float t, float top, float bottom, float rx, float rw) {
-        NametagStyle style = NametagStyle.own();
-        int[] cols = colors();
-        if (stop >= cols.length) selectStop(cols.length - 1);
-        if (picker.dragging()) {
-            int c = picker.color();
-            if (c != cols[stop]) {
-                cols[stop] = c;
-                Settings.nametagColors = NametagStyle.toCsv(cols);
-            }
-        }
-
-        // ---- droite : aperçu + sélecteur de couleur
-        String name = minecraft.getUser().getName();
-        var comp = net.minecraft.network.chat.Component.empty();
-        if (Settings.nametagLogo) comp.append(NameStyler.logo());
-        comp.append(Settings.nametagEnabled
-                ? NameStyler.gradient(name, style, net.minecraft.network.chat.Style.EMPTY, NameStyler.time())
-                : net.minecraft.network.chat.Component.literal(name));
-        float sc = Math.min(2f, (pw - 24) / Math.max(1, Draw.width(comp, 1f)));
-        float nw = Draw.width(comp, sc), nh = 9 * sc;
-        float ncx = px + pw / 2, ncy = py + 14;
-        Draw.glow(g, ncx - nw / 2, ncy - nh / 2, nw, nh, 14, Draw.withAlpha(style.colorAt(0.5f, NameStyler.time()), 0.18f * a));
-        Draw.rect(g, ncx - nw / 2 - 5, ncy - nh / 2 - 3, nw + 10, nh + 4, Draw.withAlpha(0x000000, 0.35f * a));
-        Draw.text(g, comp, ncx - nw / 2, ncy - nh / 2, sc, Draw.withAlpha(0xFFFFFF, a));
-
-        float pkY = py + 32, pkH = ph - 32 - 24;
-        picker.render(g, px + 10, pkY, pw - 20, pkH, a);
-        float ib = py + ph - 16;
-        Draw.rect(g, px + 10, ib, 14, 14, Draw.withAlpha(cols[stop], a));
-        String lead = "Color " + (stop + 1) + "  ";
-        Draw.text(g, lead, px + 30, ib + 3.5f, 0.85f, Draw.withAlpha(Theme.TEXT, a));
-        // the code can be typed: click it, type #RRGGBB, Enter
-        String hx = hexDraft != null ? hexDraft : picker.hex();
-        float hxX = px + 30 + Draw.width(lead, 0.85f) - 3, hxW = Math.max(Draw.width("#DDDDDD", 0.85f), Draw.width(hx, 0.85f)) + 6;
-        hexRect[0] = hxX; hexRect[1] = ib; hexRect[2] = hxW; hexRect[3] = 14;
-        boolean hxHv = inside(mx, my, hxX, ib, hxW, 14);
-        if (hxHv) pointer = true;
-        if (hexDraft != null || hxHv) {
-            Draw.glass(g, hxX, ib, hxW, 14, 4, Draw.withAlpha(0x000000, 0.3f * a), Draw.withAlpha(0xFFFFFF, (hexDraft != null ? 0.7f : 0.25f) * a));
-        }
-        boolean bad = hexDraft != null && !hexDraft.isEmpty() && Rows.ColorRow.parseHex(hexDraft) == null;
-        if (hexDraft != null && hexDraft.isEmpty()) Draw.text(g, "#RRGGBB", hxX + 3, ib + 3.5f, 0.85f, Draw.withAlpha(Theme.TEXT_MUTED, a));
-        else Draw.text(g, hx, hxX + 3, ib + 3.5f, 0.85f, Draw.withAlpha(bad ? 0xFF8A80 : Theme.TEXT, a));
-        if (hexDraft != null && (System.currentTimeMillis() / 530) % 2 == 0) {
-            Draw.rect(g, hxX + 3.5f + Draw.width(hx, 0.85f), ib + 2.5f, 0.8f, 9, Draw.withAlpha(0xFFFFFF, a));
-        }
-        if (inside(mx, my, px + 8, pkY - 2, pw - 16, pkH + 4)) pointer = true;
-
-        // ---- centre : préréglages, couleurs, réglages
-        Draw.text(g, "Presets", rx + 8, top + 2, 0.8f, Draw.withAlpha(Theme.TEXT_DIM, a));
-        presetRects.clear();
-        float pwid = (rw - 15) / 2, phei = 15;
-        for (int i = 0; i < NametagStyle.PRESETS.length; i++) {
-            NametagStyle.Preset pr = NametagStyle.PRESETS[i];
-            float x = rx + 5 + (i % 2) * (pwid + 5), y = top + 12 + (i / 2) * (phei + 3);
-            boolean hv = inside(mx, my, x, y, pwid, phei);
-            boolean cur = pr.colors().equalsIgnoreCase(Settings.nametagColors);
-            if (hv) pointer = true;
-            int[] pc = NametagStyle.parseColors(pr.colors());
-            NametagStyle ps = new NametagStyle(pc, "static", 1, false);
-            Draw.rect(g, x, y, pwid, phei, Draw.withAlpha(cur || hv ? Theme.ROW_HOVER : Theme.ROW, 0.95f * a));
-            // barre de dégradé
-            int seg = 14;
-            float bx = x + 4, bw = 22, by = y + 4.5f;
-            for (int k = 0; k < seg; k++) {
-                g.fill(Math.round(bx + bw * k / seg), Math.round(by), Math.round(bx + bw * (k + 1) / seg), Math.round(by + 6),
-                        Draw.withAlpha(ps.sample(k / (float) (seg - 1)), a));
-            }
-            Draw.text(g, pr.name(), x + 30, y + 4.2f, 0.72f, Draw.withAlpha(cur ? Theme.TEXT : Theme.TEXT_DIM, a));
-            if (cur) frame(g, x, y, pwid, phei, Draw.withAlpha(0xFFFFFF, 0.85f * a));
-            presetRects.add(new float[]{x, y, pwid, phei});
-        }
-
-        float cy = top + 12 + 4 * (phei + 3) + 6;
-        Draw.text(g, "Colors", rx + 8, cy, 0.8f, Draw.withAlpha(Theme.TEXT_DIM, a));
-        cy += 10;
-        chipRects.clear();
-        float cs = 18;
-        stopSlide.update(dt, stop);
-        for (int i = 0; i < cols.length; i++) {
-            float x = rx + 8 + i * (cs + 6);
-            boolean hv = inside(mx, my, x, cy, cs, cs);
-            if (hv) pointer = true;
-            Draw.rect(g, x, cy, cs, cs, Draw.withAlpha(cols[i], a));
-            chipRects.add(new float[]{x, cy, cs, cs});
-        }
-        float selX = rx + 8 + stopSlide.value * (cs + 6);
-        frame(g, selX - 2.5f, cy - 2.5f, cs + 5, cs + 5, Draw.withAlpha(0xFFFFFF, 0.95f * a));
-        float bx = rx + 8 + cols.length * (cs + 6);
-        addX = delX = -1;
-        if (cols.length < 4) {
-            addX = bx;
-            addY = cy;
-            boolean hv = inside(mx, my, bx, cy, cs, cs);
-            if (hv) pointer = true;
-            Draw.rect(g, bx, cy, cs, cs, Draw.withAlpha(hv ? Theme.ROW_HOVER : Theme.ROW, 0.95f * a));
-            Draw.centered(g, "+", bx + cs / 2, cy + 3.5f, 1.1f, Draw.withAlpha(Theme.TEXT, a));
-            bx += cs + 6;
-        }
-        if (cols.length > 1) {
-            delX = bx;
-            delY = cy;
-            boolean hv = inside(mx, my, bx, cy, cs, cs);
-            if (hv) pointer = true;
-            Draw.rect(g, bx, cy, cs, cs, Draw.withAlpha(hv ? Theme.ROW_HOVER : Theme.ROW, 0.95f * a));
-            Draw.centered(g, "\u2212", bx + cs / 2, cy + 3.5f, 1.1f, Draw.withAlpha(Theme.TEXT, a));
-        }
-        cy += cs + 6;
-        nameRows.render(g, rx, cy, rw, bottom - cy, mx, my, a);
-    }
-
-    private final AvatarRenderState avatar = new AvatarRenderState();
-    private java.util.function.Supplier<net.minecraft.world.entity.player.PlayerSkin> skin;
-
-    private net.minecraft.world.entity.player.PlayerSkin capeBase, capeSkin;
-    private Capes.Cape capeFor;
-
-    /** The account skin wearing the cape picked here (in game the player mixin does this). */
-    private net.minecraft.world.entity.player.PlayerSkin withCape(net.minecraft.world.entity.player.PlayerSkin s) {
-        Capes.Cape c = Capes.selected();
-        if (!Settings.showCapes || s == null || c == null || !c.ready()) return s;
-        if (s != capeBase || c != capeFor) {
-            capeBase = s;
-            capeFor = c;
-            capeSkin = new net.minecraft.world.entity.player.PlayerSkin(s.body(), c.asset(), s.elytra(), s.model(), s.secure());
-        }
-        return capeSkin;
-    }
-
-    /** Elytra folded on the back, as when standing (the render state leaves them at 0: spread flat). */
-    private static void foldElytra(net.minecraft.client.renderer.entity.state.HumanoidRenderState s) {
-        s.elytraRotX = 0.2617994f;
-        s.elytraRotY = 0;
-        s.elytraRotZ = -0.2617994f;
-    }
-
-    /** Hors partie : le personnage du compte (skin du profil), même cadrage que le joueur en jeu. */
-    private void renderAvatar(GuiGraphics g, int x0, int y0, int x1, int y1, float scale, float yawDeg, float pitchDeg) {
-        var gp = minecraft.getGameProfile();
-        if (skin == null) skin = minecraft.getSkinManager().createLookup(gp, false);
-        AvatarRenderState s = avatar;
-        s.skin = withCape(skin.get());
-        // Cape / Elytra toggle, as on the in-game player
-        s.chestEquipment = category == 0 && Settings.elytraCape
-                ? new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ELYTRA) : net.minecraft.world.item.ItemStack.EMPTY;
-        foldElytra(s);
-        s.entityType = EntityType.PLAYER;
-        s.id = gg.aurora.cosmetic.CosmeticsLayer.WARDROBE_ID;
-        holdShield(s, true);
-        s.showHat = s.showJacket = s.showLeftPants = s.showRightPants = s.showLeftSleeve = s.showRightSleeve = true;
-        s.showCape = true;
-        s.capeFlap = 0.15f;
-        s.capeLean = 4f;
-        s.ageInTicks = time() * 20;
-        s.scale = 1;
-        s.ageScale = 1;
-        s.boundingBoxWidth = 0.6f;
-        s.boundingBoxHeight = 1.8f;
-        s.eyeHeight = 1.62f;
-        s.lightCoords = 15728880;
-        s.outlineColor = 0;
-        s.nameTag = null;
-        s.bodyRot = 180f + yawDeg;
-        s.yRot = 0;
-        s.xRot = 0;
-        Quaternionf rot = new Quaternionf().rotateZ((float) Math.PI);
-        Quaternionf cam = new Quaternionf().rotateX((float) Math.toRadians(pitchDeg));
-        rot.mul(cam);
-        Draw.entity3d(g, s, scale, new Vector3f(0, 0.9f + 0.0625f, 0), rot, cam, x0, y0, x1, y1);
-    }
-
-    /** Shields page: a shield in the off hand, raised to block. Elsewhere the hands stay as they are. */
-    private void holdShield(net.minecraft.client.renderer.entity.state.HumanoidRenderState s, boolean clear) {
-        boolean on = category == 7 && tab == 0 && shownItem(Cosmetics.Type.SHIELD) != null;
-        if (!on && !clear) return;
-        var stack = on ? new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD) : net.minecraft.world.item.ItemStack.EMPTY;
-        s.mainArm = net.minecraft.world.entity.HumanoidArm.RIGHT;
-        s.leftHandItemStack = stack;
-        // raised as when right-clicking: the item model takes its blocking variant
-        gg.aurora.module.ShieldModules.previewBlocking = on;
-        try {
-            minecraft.getItemModelResolver().updateForTopItem(s.leftHandItemState, stack,
-                    net.minecraft.world.item.ItemDisplayContext.THIRD_PERSON_LEFT_HAND, minecraft.level, null, 0);
-        } finally {
-            gg.aurora.module.ShieldModules.previewBlocking = false;
-        }
-        s.ticksUsingItem = on ? 20 : 0;
-        s.leftArmPose = on ? net.minecraft.client.model.HumanoidModel.ArmPose.BLOCK : net.minecraft.client.model.HumanoidModel.ArmPose.EMPTY;
-        s.isUsingItem = on;
-        s.useItemHand = net.minecraft.world.InteractionHand.OFF_HAND;
-    }
-
-    /** Mini skin pet beside the player, feet on the same floor line. */
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    private void renderMini(GuiGraphics g, gg.aurora.cosmetic.MiniSkinPet.Mini mini, float cx, float feetY, float scale) {
-        EntityRenderer renderer = minecraft.getEntityRenderDispatcher().getRenderer(mini.entity());
-        EntityRenderState state = renderer.createRenderState(mini.entity(), 1f);
-        state.lightCoords = 15728880;
-        state.shadowPieces.clear();
-        state.outlineColor = 0;
-        state.nameTag = null;
-        state.distanceToCameraSq = 0;
-        float tall = 1.8f;
-        if (state instanceof AvatarRenderState as) {
-            as.bodyRot = 180f + yaw.value;
-            as.yRot = 0;
-            as.xRot = 0;
-            as.scoreText = null;
-            as.ageInTicks = time() * 20;
-            as.walkAnimationSpeed = 0;
-            tall = (1.8f + 0.5f * ((float) Settings.miniHead - 1)) * as.scale;
-        }
-        Quaternionf rot = new Quaternionf().rotateZ((float) Math.PI);
-        Quaternionf cam = new Quaternionf().rotateX((float) Math.toRadians(pitch.value));
-        rot.mul(cam);
-        float t = tall / 2f + 0.0625f, mid = feetY - t * 0.966f * scale, hh = (t + 0.6f) * scale, hw = 0.7f * scale;
-        Draw.entity3d(g, state, scale, new Vector3f(0, t, 0), rot, cam, cx - hw, mid - hh, cx + hw, mid + hh);
-    }
-
-    /** Joueur en 3D avec rotation libre (même principe que l'inventaire, sans suivre la souris). */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private void renderPlayer(GuiGraphics g, LocalPlayer player, int x0, int y0, int x1, int y1, float scale, float yawDeg, float pitchDeg) {
-        EntityRenderer renderer = minecraft.getEntityRenderDispatcher().getRenderer(player);
-        EntityRenderState state = renderer.createRenderState(player, 1f);
-        state.lightCoords = 15728880;
-        state.shadowPieces.clear();
-        state.outlineColor = 0;
-        if (category == 0 && Settings.elytraCape && state instanceof net.minecraft.client.renderer.entity.state.HumanoidRenderState hs) {
-            hs.chestEquipment = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ELYTRA);
-            foldElytra(hs);
-        }
-        if (state instanceof AvatarRenderState as) {
-            // cosmetics drawn from the wardrobe's picks, aura and pet included
-            as.id = gg.aurora.cosmetic.CosmeticsLayer.WARDROBE_ID;
-            as.nameTag = null;
-            holdShield(as, false);
-        }
-        if (state instanceof LivingEntityRenderState ls) {
-            ls.bodyRot = 180f + yawDeg;
-            ls.yRot = 0;
-            ls.xRot = 0;
-            ls.boundingBoxWidth /= ls.scale;
-            ls.boundingBoxHeight /= ls.scale;
-            ls.scale = 1f;
-        }
-        Quaternionf rot = new Quaternionf().rotateZ((float) Math.PI);
-        Quaternionf cam = new Quaternionf().rotateX((float) Math.toRadians(pitchDeg));
-        rot.mul(cam);
-        Vector3f translation = new Vector3f(0, state.boundingBoxHeight / 2f + 0.0625f, 0);
-        Draw.entity3d(g, state, scale, translation, rot, cam, x0, y0, x1, y1);
-    }
-
     @Override
     protected boolean clickPage(double mx, double my) {
-        if (category != 1 || tab != 0) hexDraft = null;
+        if (category != 1 || tab != 0) tagEditor.hexDraft = null;
         if (backRect[2] > 0 && inside(mx, my, backRect[0], backRect[1], backRect[2], backRect[3])) {
             leave();
             return true;
@@ -1178,7 +867,7 @@ public class WardrobeScreen extends SubScreen {
         // the open sidebar lies over the grid: a click there stays in the sidebar
         if (inside(mx, my, catX - PAD, wy, catW + PAD, wh)) return true;
         if (tab != 0) return false;
-        if (category == 1) return clickNametag(mx, my);
+        if (category == 1) return tagEditor.click(mx, my);
         for (int i = 0; i < 2; i++) {
             float[] r = viewRects[i];
             if (r[2] > 0 && inside(mx, my, r[0], r[1], r[2], r[3])) {
@@ -1292,80 +981,20 @@ public class WardrobeScreen extends SubScreen {
         return true;
     }
 
-    private boolean clickNametag(double mx, double my) {
-        if (inside(mx, my, hexRect[0], hexRect[1], hexRect[2], hexRect[3])) {
-            hexDraft = "";
-            click(1.1f);
-            return true;
-        }
-        hexDraft = null;
-        if (picker.click(mx, my)) return true;
-        for (int i = 0; i < presetRects.size(); i++) {
-            float[] r = presetRects.get(i);
-            if (inside(mx, my, r[0], r[1], r[2], r[3])) {
-                click(1.15f);
-                setColors(NametagStyle.parseColors(NametagStyle.PRESETS[i].colors()));
-                selectStop(0);
-                return true;
-            }
-        }
-        for (int i = 0; i < chipRects.size(); i++) {
-            float[] r = chipRects.get(i);
-            if (inside(mx, my, r[0], r[1], r[2], r[3])) {
-                click(1.05f);
-                selectStop(i);
-                return true;
-            }
-        }
-        int[] cols = colors();
-        if (addX >= 0 && inside(mx, my, addX, addY, 18, 18)) {
-            int[] n = java.util.Arrays.copyOf(cols, cols.length + 1);
-            n[n.length - 1] = cols[cols.length - 1];
-            click(1.2f);
-            setColors(n);
-            selectStop(n.length - 1);
-            return true;
-        }
-        if (delX >= 0 && inside(mx, my, delX, delY, 18, 18)) {
-            int[] n = new int[cols.length - 1];
-            for (int i = 0, k = 0; i < cols.length; i++) if (i != stop) n[k++] = cols[i];
-            click(0.85f);
-            setColors(n);
-            selectStop(Math.min(stop, n.length - 1));
-            return true;
-        }
-        return nameRows.click(mx, my);
-    }
-
     @Override
     public boolean typing() {
-        return searchFocused || hexDraft != null;
+        return searchFocused || tagEditor.hexDraft != null;
     }
 
     @Override
     public boolean consumesEscape() {
-        return searchFocused || hexDraft != null;
-    }
-
-    /** Typed hex code: applied to the selected nametag color as soon as it is valid. */
-    private void typeHex(String add) {
-        String v = (hexDraft == null ? "" : hexDraft) + add;
-        if (v.length() > 7) return;
-        hexDraft = v;
-        Integer rgb = Rows.ColorRow.parseHex(v);
-        if (rgb == null) return;
-        int[] cols = colors();
-        if (stop < cols.length) {
-            cols[stop] = rgb;
-            picker.setColor(rgb);
-            setColors(cols);
-        }
+        return searchFocused || tagEditor.hexDraft != null;
     }
 
     @Override
     protected boolean onDragged(MouseButtonEvent event, double dx, double dy) {
-        if (category == 1 && picker.drag(event.x(), event.y())) return true;
-        if (category == 1 && nameRows.drag(event.x(), event.y())) return true;
+        if (category == 1 && tagEditor.picker.drag(event.x(), event.y())) return true;
+        if (category == 1 && tagEditor.nameRows.drag(event.x(), event.y())) return true;
         if (draggingPreview) {
             yaw.target += (float) dx * 2.2f;
             return true;
@@ -1375,18 +1004,18 @@ public class WardrobeScreen extends SubScreen {
 
     @Override
     protected boolean onReleased(MouseButtonEvent event) {
-        if (picker.dragging()) {
-            picker.release();
-            styleChanged();
+        if (tagEditor.picker.dragging()) {
+            tagEditor.picker.release();
+            tagEditor.styleChanged();
         }
-        nameRows.release();
+        tagEditor.nameRows.release();
         draggingPreview = false;
         return super.onReleased(event);
     }
 
     @Override
     protected boolean onScrolled(double mx, double my, double sx, double sy) {
-        if (category == 1) return nameRows.scroll(mx, my, sy);
+        if (category == 1) return tagEditor.nameRows.scroll(mx, my, sy);
         if (tab == 0 && inside(mx, my, px, py, pw, ph)) {
             zoom.target = Math.max(0.5f, Math.min(3.5f, zoom.target + (float) sy * 0.12f));
             return true;
@@ -1397,8 +1026,8 @@ public class WardrobeScreen extends SubScreen {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
-        if (hexDraft != null) {
-            if (event.isAllowedChatCharacter()) typeHex(event.codepointAsString());
+        if (tagEditor.hexDraft != null) {
+            if (event.isAllowedChatCharacter()) tagEditor.typeHex(event.codepointAsString());
             return true;
         }
         if (searchFocused && event.isAllowedChatCharacter() && query.length() < 24) {
@@ -1411,18 +1040,18 @@ public class WardrobeScreen extends SubScreen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (hexDraft != null) {
+        if (tagEditor.hexDraft != null) {
             int k = event.key();
             if (k == GLFW.GLFW_KEY_BACKSPACE) {
-                if (!hexDraft.isEmpty()) hexDraft = (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0 ? "" : hexDraft.substring(0, hexDraft.length() - 1);
+                if (!tagEditor.hexDraft.isEmpty()) tagEditor.hexDraft = (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0 ? "" : tagEditor.hexDraft.substring(0, tagEditor.hexDraft.length() - 1);
             } else if (k == GLFW.GLFW_KEY_V && (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0) {
                 String clip = minecraft.keyboardHandler.getClipboard();
                 if (clip != null) {
-                    hexDraft = "";
-                    typeHex(clip.replaceAll("\\s", ""));
+                    tagEditor.hexDraft = "";
+                    tagEditor.typeHex(clip.replaceAll("\\s", ""));
                 }
             } else if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_KP_ENTER || k == GLFW.GLFW_KEY_ESCAPE) {
-                hexDraft = null;
+                tagEditor.hexDraft = null;
             }
             return true;
         }

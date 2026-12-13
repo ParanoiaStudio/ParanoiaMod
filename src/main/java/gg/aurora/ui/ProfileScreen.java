@@ -1,6 +1,7 @@
 package gg.aurora.ui;
 
 import static gg.aurora.ui.Draw.fit;
+import static gg.aurora.ui.ProfileEditRows.*;
 import gg.aurora.Config;
 import gg.aurora.PlayerPages;
 import gg.aurora.PlayerPages.Anim;
@@ -8,22 +9,13 @@ import gg.aurora.PlayerPages.Badge;
 import gg.aurora.PlayerPages.Look;
 import gg.aurora.PlayerPages.Page;
 import gg.aurora.cosmetic.Cosmetics;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.entity.ClientMannequin;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.PlayerSkin;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
 import java.time.Instant;
@@ -42,7 +34,7 @@ import java.util.UUID;
  * poses, statistiques, badges, Discord). Sa propre page s'édite dans un tiroir avec aperçu en direct.
  */
 public class ProfileScreen extends SubScreen {
-    private static final float DRAWER_W = 206;
+    static final float DRAWER_W = 206;
     private static final DateTimeFormatter SINCE = DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH);
 
     private final String key;
@@ -75,7 +67,7 @@ public class ProfileScreen extends SubScreen {
     }
     private final Map<String, String> links = new LinkedHashMap<>();
     private final RowPanel editPanel;
-    private Poser poser;
+    private final SkinPreview skinPreview = new SkinPreview();
 
     public ProfileScreen(Screen parent, String userKey) {
         super(parent, "Profile");
@@ -146,114 +138,6 @@ public class ProfileScreen extends SubScreen {
         return new Look(PlayerPages.BG_TYPES[bgType], bg1, bg2, page.look() == null ? null : page.look().background(),
                 PlayerPages.FRAMES[frame], title, status, new LinkedHashMap<>(links), privateMode, showcase, accent, cardStyle, cardAlpha, radius,
                 nameColor, layout);
-    }
-
-    // ======================================================================= skin 3D
-
-    /** Modèle joueur hors du monde, avec le skin voulu et une pose figée. */
-    private static final class Poser extends ClientMannequin {
-        PlayerSkin skin;
-
-        Poser(net.minecraft.world.level.Level level) {
-            super(level, Minecraft.getInstance().playerSkinRenderCache());
-        }
-
-        @Override
-        public PlayerSkin getSkin() {
-            return skin;
-        }
-
-        @Override
-        public Component belowNameDisplay() {
-            return null;
-        }
-
-        @Override
-        public boolean isPickable() {
-            return false;
-        }
-    }
-
-    private final AvatarRenderState offline = new AvatarRenderState();
-
-    private void renderSkin(GuiGraphics g, float x0, float y0, float x1, float y1) {
-        if (shownSkin == null) return;
-        EntityRenderState state;
-        if (minecraft.level == null) {
-            // hors du monde : pas d'entité, on remplit l'état de rendu à la main
-            AvatarRenderState s = offline;
-            s.entityType = EntityType.PLAYER;
-            s.showHat = s.showJacket = s.showLeftPants = s.showRightPants = s.showLeftSleeve = s.showRightSleeve = true;
-            s.scale = 1;
-            s.ageScale = 1;
-            s.boundingBoxWidth = 0.6f;
-            s.boundingBoxHeight = 1.8f;
-            s.eyeHeight = 1.62f;
-            s.isCrouching = false;
-            s.isFallFlying = false;
-            s.walkAnimationPos = 0;
-            //? if >=26.3 {
-            /*s.swingAnimation = 0;
-            *///?} else {
-            s.attackTime = 0;
-            //?}
-            state = s;
-        } else {
-            if (poser == null || poser.level() != minecraft.level) {
-                poser = new Poser(minecraft.level);
-                // le rendu des objets tenus lit l'id de l'entité : un id négatif, hors de ceux du monde
-                poser.setId(-4242);
-            }
-            poser.skin = shownSkin;
-            poser.tickCount++;
-            poser.avatarState().tick(poser.position(), net.minecraft.world.phys.Vec3.ZERO);
-            var renderer = minecraft.getEntityRenderDispatcher().getRenderer(poser);
-            state = renderer.createRenderState(poser, 1f);
-        }
-        state.lightCoords = 15728880;
-        if (state.shadowPieces != null) state.shadowPieces.clear();
-        state.outlineColor = 0;
-        state.nameTag = null;
-        state.distanceToCameraSq = 0;
-        float t = time() * 20;
-        if (state instanceof AvatarRenderState as) {
-            as.bodyRot = 180f + yaw.value;
-            as.yRot = 0;
-            as.xRot = 0;
-            as.scoreText = null;
-            as.ageInTicks = t;
-            as.walkAnimationSpeed = 0;
-            as.skin = shownSkin;
-            as.showCape = false;
-            switch (pose) {
-                case 1 -> {
-                    as.walkAnimationSpeed = 1f;
-                    as.walkAnimationPos = t * 0.6f;
-                }
-                case 2 -> as.isCrouching = true;
-                case 3 -> {
-                    //? if >=26.3 {
-                    /*as.swingAnimation = (t / 8f) % 1f;
-                    *///?} else {
-                    as.attackArm = HumanoidArm.RIGHT;
-                    as.attackTime = (t / 8f) % 1f;
-                    //?}
-                }
-                case 4 -> {
-                    as.isFallFlying = true;
-                    as.fallFlyingTimeInTicks = 20;
-                    as.xRot = -70;
-                }
-                default -> {
-                }
-            }
-        }
-        Quaternionf rot = new Quaternionf().rotateZ((float) Math.PI);
-        Quaternionf cam = new Quaternionf().rotateX((float) Math.toRadians(6));
-        rot.mul(cam);
-        float tall = pose == 2 ? 1.5f : pose == 4 ? 1.2f : 1.85f;
-        float scale = (y1 - y0) / (tall * 1.35f);
-        Draw.entity3d(g, state, scale, new Vector3f(0, tall / 2f + 0.0625f, 0), rot, cam, Math.round(x0), Math.round(y0), Math.round(x1), Math.round(y1));
     }
 
     // ======================================================================= rendu
@@ -656,7 +540,7 @@ public class ProfileScreen extends SubScreen {
         skinW = w;
         skinH = py - y;
         g.enableScissor((int) x, (int) y, (int) (x + w), (int) py);
-        renderSkin(g, x + 6, y + 8, x + w - 6, py - 8);
+        skinPreview.draw(g, shownSkin, yaw.value, pose, time() * 20, x + 6, y + 8, x + w - 6, py - 8);
         g.disableScissor();
         boolean overSkin = inside(mx, my, x, y, w, py - y);
         pointer |= overSkin;
@@ -1257,227 +1141,9 @@ public class ProfileScreen extends SubScreen {
     }
 
     /** Ligne de la liste du panneau survolée : sa zone s'allume sur l'aperçu (image suivante). */
-    private String navHover, navShown, pendingSelect;
+    String navHover, navShown, pendingSelect;
     /** Bas de la bannière : le panneau commence là, à côté de l'identité, pour avoir plus de hauteur. */
     private float bannerBottom;
-
-    /** Entrée de la liste : icône, nom, valeur actuelle, chevron. */
-    private final class Nav extends Rows.Row {
-        final String key, icon;
-        final java.util.function.Supplier<String> value;
-
-        Nav(String key, String icon, java.util.function.Supplier<String> value) {
-            super(targetName(key), null);
-            this.key = key;
-            this.icon = icon;
-            this.value = value;
-        }
-
-        @Override
-        public float height() {
-            return 24;
-        }
-
-        @Override
-        public void draw(Rows.Host h, GuiGraphics g, float x, float y, float w, int mx, int my, float a) {
-            boolean on = Rows.inside(mx, my, x, y, w, 24) && h.inView(my);
-            hover.update(h.dt(), on ? 1 : 0);
-            if (on) {
-                h.pointer();
-                navHover = key;
-            }
-            float k = hover.value;
-            Draw.rrect(g, x, y, w, 24, 6, Draw.withAlpha(Draw.lerpColor(Theme.ROW, Theme.ROW_HOVER, k), 0.9f * a));
-            Draw.icon(g, icon, x + 12, y + 12, 9, Draw.withAlpha(Draw.lerpColor(Theme.TEXT_DIM, Theme.TEXT, k), a));
-            Draw.text(g, label, x + 24, y + 8, 0.95f, Draw.withAlpha(Theme.TEXT, a));
-            String v = value == null ? null : value.get();
-            float vr = x + w - 16 + 2 * k;
-            Draw.text(g, "›", vr + 4, y + 7, 1f, Draw.withAlpha(Theme.TEXT_DIM, a));
-            if (v != null && !v.isEmpty()) {
-                float room = vr - (x + 30 + Draw.width(label, 0.95f)) - 4;
-                String fv = fit(v, 0.78f, room);
-                Draw.text(g, fv, vr - Draw.width(fv, 0.78f), y + 8.6f, 0.78f, Draw.withAlpha(Theme.TEXT_MUTED, a));
-            }
-        }
-
-        @Override
-        public boolean click(Rows.Host h, double mx, double my, float x, float y, float w) {
-            pendingSelect = key;
-            return true;
-        }
-    }
-
-    /** Titre de groupe dans la liste. */
-    private static final class Group extends Rows.Row {
-        Group(String label) {
-            super(label, null);
-        }
-
-        @Override
-        public float height() {
-            return 14;
-        }
-
-        @Override
-        public void draw(Rows.Host h, GuiGraphics g, float x, float y, float w, int mx, int my, float a) {
-            hover.update(h.dt(), 0);
-            Draw.text(g, label, x + 2, y + 5, 0.78f, Draw.withAlpha(Theme.TEXT_MUTED, a));
-        }
-    }
-
-    /** Dessin d'une vignette de choix. */
-    private interface Paint {
-        void at(GuiGraphics g, int i, float x, float y, float w, float h, float a);
-    }
-
-    /**
-     * Choix visuel : une grille de vignettes qui montrent le résultat (cadre, style de carte, thème…), au lieu d'une
-     * liste de noms à faire défiler.
-     */
-    private static final class Tiles extends Rows.Row {
-        final String[] names;
-        final java.util.function.IntSupplier get;
-        final java.util.function.IntConsumer set;
-        final float minW, th;
-        final Paint paint;
-        final Spring[] hovers;
-        float lastW = DRAWER_W - 16;
-
-        Tiles(String label, String[] names, float minW, float th, java.util.function.IntSupplier get, java.util.function.IntConsumer set, Paint paint) {
-            super(label, null);
-            this.names = names;
-            this.minW = minW;
-            this.th = th;
-            this.get = get;
-            this.set = set;
-            this.paint = paint;
-            hovers = new Spring[names.length];
-            for (int i = 0; i < hovers.length; i++) hovers[i] = Motion.hover(0);
-        }
-
-        int cols(float w) {
-            return Math.max(1, Math.min(names.length, (int) ((w + 6) / (minW + 6))));
-        }
-
-        @Override
-        public float height() {
-            int c = cols(lastW), r = (names.length + c - 1) / c;
-            return 18 + r * (th + 6);
-        }
-
-        private float[] cell(int i, float x, float y, float w) {
-            int c = cols(w);
-            float tw = (w - (c - 1) * 6) / c;
-            return new float[]{x + (i % c) * (tw + 6), y + 18 + (i / c) * (th + 6), tw};
-        }
-
-        @Override
-        public void draw(Rows.Host h, GuiGraphics g, float x, float y, float w, int mx, int my, float a) {
-            lastW = w;
-            hover.update(h.dt(), 0);
-            Draw.text(g, label, x + 2, y + 5, 0.78f, Draw.withAlpha(Theme.TEXT_MUTED, a));
-            int sel = get.getAsInt();
-            for (int i = 0; i < names.length; i++) {
-                float[] c = cell(i, x, y, w);
-                float cx = c[0], cy = c[1], tw = c[2];
-                boolean on = Rows.inside(mx, my, cx, cy, tw, th) && h.inView(my);
-                if (on) h.pointer();
-                hovers[i].update(h.dt(), on ? 1 : 0);
-                float k = hovers[i].value;
-                boolean s = i == sel;
-                Draw.rrect(g, cx, cy, tw, th, 7, Draw.withAlpha(Draw.lerpColor(Theme.ROW, Theme.ROW_HOVER, k), 0.95f * a));
-                float ph = th - 15;
-                g.enableScissor((int) cx + 1, (int) cy + 1, (int) (cx + tw - 1), (int) (cy + ph));
-                paint.at(g, i, cx + 3, cy + 3, tw - 6, ph - 4, a);
-                g.disableScissor();
-                String n = fit(names[i], 0.75f, tw - 6);
-                Draw.centered(g, n, cx + tw / 2, cy + th - 11, 0.75f, Draw.withAlpha(s ? Theme.TEXT : Theme.TEXT_DIM, a));
-                Draw.ring(g, cx, cy, tw, th, 7, Draw.withAlpha(0xFFFFFF, (s ? 0.9f : 0.06f + 0.14f * k) * a));
-            }
-        }
-
-        @Override
-        public boolean click(Rows.Host h, double mx, double my, float x, float y, float w) {
-            for (int i = 0; i < names.length; i++) {
-                float[] c = cell(i, x, y, w);
-                if (Rows.inside(mx, my, c[0], c[1], c[2], th)) {
-                    set.accept(i);
-                    h.sound(1.1f);
-                    h.changed();
-                    return true;
-                }
-            }
-            return false;
-        }
-    }
-
-    /** Pastilles de couleur prêtes à l'emploi ; -1 = couleur par défaut. Le réglage fin reste dans « Custom ». */
-    private static final class Palette extends Rows.Row {
-        final int[] colors;
-        final java.util.function.IntSupplier get;
-        final java.util.function.IntConsumer set;
-        final Spring[] grow;
-        float lastW = DRAWER_W - 16;
-        static final float S = 16, G = 7;
-
-        Palette(String label, int[] colors, java.util.function.IntSupplier get, java.util.function.IntConsumer set) {
-            super(label, null);
-            this.colors = colors;
-            this.get = get;
-            this.set = set;
-            grow = new Spring[colors.length];
-            for (int i = 0; i < grow.length; i++) grow[i] = Motion.knob(0);
-        }
-
-        int cols(float w) {
-            return Math.max(1, (int) ((w - 4 + G) / (S + G)));
-        }
-
-        @Override
-        public float height() {
-            int c = cols(lastW);
-            return 18 + ((colors.length + c - 1) / c) * (S + G);
-        }
-
-        @Override
-        public void draw(Rows.Host h, GuiGraphics g, float x, float y, float w, int mx, int my, float a) {
-            lastW = w;
-            hover.update(h.dt(), 0);
-            Draw.text(g, label, x + 2, y + 5, 0.78f, Draw.withAlpha(Theme.TEXT_MUTED, a));
-            int cur = get.getAsInt(), c = cols(w);
-            for (int i = 0; i < colors.length; i++) {
-                float gx = x + 4 + (i % c) * (S + G), gy = y + 20 + (i / c) * (S + G);
-                boolean on = Rows.inside(mx, my, gx - 2, gy - 2, S + 4, S + 4) && h.inView(my);
-                if (on) h.pointer();
-                boolean sel = colors[i] == cur || colors[i] < 0 && cur < 0;
-                grow[i].update(h.dt(), sel ? 1 : on ? 0.5f : 0);
-                float e = grow[i].value, ss = S + 2 * e, ox = gx + S / 2 - ss / 2, oy = gy + S / 2 - ss / 2;
-                if (colors[i] < 0) {
-                    // « par défaut » : pastille vide barrée
-                    Draw.ring(g, ox, oy, ss, ss, ss / 2, Draw.withAlpha(0xFFFFFF, 0.5f * a));
-                    Draw.centered(g, "/", gx + S / 2, gy + 4, 0.9f, Draw.withAlpha(Theme.TEXT_DIM, a));
-                } else {
-                    Draw.rrect(g, ox, oy, ss, ss, ss / 2, Draw.withAlpha(colors[i], a));
-                }
-                if (sel) Draw.ring(g, ox - 2.5f, oy - 2.5f, ss + 5, ss + 5, (ss + 5) / 2, Draw.withAlpha(0xFFFFFF, 0.9f * a));
-            }
-        }
-
-        @Override
-        public boolean click(Rows.Host h, double mx, double my, float x, float y, float w) {
-            int c = cols(w);
-            for (int i = 0; i < colors.length; i++) {
-                float gx = x + 4 + (i % c) * (S + G), gy = y + 20 + (i / c) * (S + G);
-                if (Rows.inside(mx, my, gx - 2, gy - 2, S + 4, S + 4)) {
-                    set.accept(colors[i]);
-                    h.sound(1.15f);
-                    h.changed();
-                    return true;
-                }
-            }
-            return false;
-        }
-    }
 
     // ---- mode édition : on clique ce qu'on veut changer, puis on enregistre
 
@@ -1588,7 +1254,7 @@ public class ProfileScreen extends SubScreen {
         click(1.1f);
     }
 
-    private static String targetName(String key) {
+    static String targetName(String key) {
         return switch (key == null ? "" : key) {
             case "banner" -> "Banner";
             case "avatar" -> "Avatar frame";
@@ -1677,27 +1343,27 @@ public class ProfileScreen extends SubScreen {
     private List<Rows.Row> homeRows() {
         List<Rows.Row> rows = new ArrayList<>();
         rows.add(new Group("Profile"));
-        rows.add(new Nav("banner", Icons.IMAGE, () -> page.banner() != null ? "Image" : "Color"));
-        rows.add(new Nav("avatar", Icons.PERSON, () -> PlayerPages.FRAME_NAMES[frame]));
-        rows.add(new Nav("name", Icons.PENCIL, () -> titleIdx > 0 && titleIdx <= page.badges().size() ? page.badges().get(titleIdx - 1).name() : "No title"));
-        rows.add(new Nav("status", Icons.CLOCK, () -> status.isBlank() ? "Empty" : status));
-        rows.add(new Nav("about", Icons.INFO, () -> bio.isBlank() ? "Empty" : bio));
-        rows.add(new Nav("connections", Icons.GLOBE, () -> links.size() + (page.discord() != null && showDiscord ? 1 : 0) + " linked"));
-        rows.add(new Nav("picture", Icons.IMAGE, () -> page.visual() != null ? "Image" : "None"));
+        rows.add(new Nav(this, "banner", Icons.IMAGE, () -> page.banner() != null ? "Image" : "Color"));
+        rows.add(new Nav(this, "avatar", Icons.PERSON, () -> PlayerPages.FRAME_NAMES[frame]));
+        rows.add(new Nav(this, "name", Icons.PENCIL, () -> titleIdx > 0 && titleIdx <= page.badges().size() ? page.badges().get(titleIdx - 1).name() : "No title"));
+        rows.add(new Nav(this, "status", Icons.CLOCK, () -> status.isBlank() ? "Empty" : status));
+        rows.add(new Nav(this, "about", Icons.INFO, () -> bio.isBlank() ? "Empty" : bio));
+        rows.add(new Nav(this, "connections", Icons.GLOBE, () -> links.size() + (page.discord() != null && showDiscord ? 1 : 0) + " linked"));
+        rows.add(new Nav(this, "picture", Icons.IMAGE, () -> page.visual() != null ? "Image" : "None"));
         rows.add(new Group("Showcase"));
-        rows.add(new Nav("skin", Icons.CAPE, () -> PlayerPages.POSE_NAMES[pose] + ", " + (layout == 1 ? "right" : "left")));
-        rows.add(new Nav("skins", Icons.LAYERS, () -> (showcase & Look.SHOW_SKINS) != 0 ? "Shown" : "Hidden"));
-        rows.add(new Nav("cosmetics", Icons.SPARKLES, () -> (showcase & Look.SHOW_COSMETICS) != 0 ? "Shown" : "Hidden"));
-        rows.add(new Nav("badges", Icons.STAR, () -> (showcase & Look.SHOW_BADGES) != 0 ? "Shown" : "Hidden"));
-        rows.add(new Nav("stats", Icons.GAUGE, () -> (showcase & Look.SHOW_STATS) != 0 ? "Shown" : "Hidden"));
+        rows.add(new Nav(this, "skin", Icons.CAPE, () -> PlayerPages.POSE_NAMES[pose] + ", " + (layout == 1 ? "right" : "left")));
+        rows.add(new Nav(this, "skins", Icons.LAYERS, () -> (showcase & Look.SHOW_SKINS) != 0 ? "Shown" : "Hidden"));
+        rows.add(new Nav(this, "cosmetics", Icons.SPARKLES, () -> (showcase & Look.SHOW_COSMETICS) != 0 ? "Shown" : "Hidden"));
+        rows.add(new Nav(this, "badges", Icons.STAR, () -> (showcase & Look.SHOW_BADGES) != 0 ? "Shown" : "Hidden"));
+        rows.add(new Nav(this, "stats", Icons.GAUGE, () -> (showcase & Look.SHOW_STATS) != 0 ? "Shown" : "Hidden"));
         rows.add(new Group("Style"));
-        rows.add(new Nav("theme", Icons.PALETTE, () -> {
+        rows.add(new Nav(this, "theme", Icons.PALETTE, () -> {
             int i = presetIndex();
             return i < 0 ? "Custom" : PRESETS[i].name();
         }));
-        rows.add(new Nav("background", Icons.MONITOR, () -> bgIndex() == 0 ? "Default" : new String[]{"", "Color", "Gradient", "Image"}[bgIndex()]));
-        rows.add(new Nav("cards", Icons.GRID_M, () -> Look.CARD_STYLES[cardStyle] + ", " + Look.RADII[radius]));
-        rows.add(new Nav("privacy", Icons.LOCK, () -> privateMode ? "Friends" : "Everyone"));
+        rows.add(new Nav(this, "background", Icons.MONITOR, () -> bgIndex() == 0 ? "Default" : new String[]{"", "Color", "Gradient", "Image"}[bgIndex()]));
+        rows.add(new Nav(this, "cards", Icons.GRID_M, () -> Look.CARD_STYLES[cardStyle] + ", " + Look.RADII[radius]));
+        rows.add(new Nav(this, "privacy", Icons.LOCK, () -> privateMode ? "Friends" : "Everyone"));
         return rows;
     }
 
