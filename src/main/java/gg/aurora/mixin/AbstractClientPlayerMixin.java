@@ -31,13 +31,15 @@ public class AbstractClientPlayerMixin {
         if (self == Minecraft.getInstance().player) {
             cape = Capes.selected();
         } else {
+            Capes.Cape bought = Capes.byId(gg.aurora.Shop.capeOf(self.getUUID()));
+            if (bought != null) return bought.ready() ? aurora$with(s, bought.asset()) : s;
             var p = gg.aurora.nametag.NametagSync.profile(self.getUUID());
             if (p != null && p.cape() != null && p.cape().startsWith("u_")) {
                 // cape importée par ce joueur : téléchargée du serveur Paranoia, selon mon réglage (tous / amis / personne)
                 var remote = gg.aurora.Media.remoteCape(self.getUUID(), p.cape());
                 return remote == null ? s : aurora$with(s, remote);
             }
-            cape = p == null ? null : Capes.byId(p.cape());
+            cape = p == null ? null : Capes.free(p.cape());
         }
         if (cape == null || !cape.ready()) return s;
         return aurora$with(s, cape.asset());

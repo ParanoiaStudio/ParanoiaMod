@@ -215,8 +215,8 @@ public final class MiniSkinPet {
         PlayerSkin base = skin(owner, Cosmetics.miniSkinName(owner));
         var pr = m.mine ? null : gg.aurora.nametag.NametagSync.profile(owner.getUUID());
         String capeKey = !Settings.showCapes ? "" : m.mine ? Settings.miniCape : pr != null && pr.mini() != null && pr.mini().cape() != null ? pr.mini().cape() : "";
-        Capes.Cape cape = capeKey.isEmpty() ? null : Capes.byId(capeKey);
-        if (cape != null && !cape.ready()) capeKey = "";
+        Capes.Cape cape = capeKey.isEmpty() ? null : Capes.free(capeKey);
+        if (cape == null || !cape.ready()) capeKey = "";
         if (base != m.skinBase || !capeKey.equals(m.capeKey)) {
             m.skinBase = base;
             m.capeKey = capeKey;
