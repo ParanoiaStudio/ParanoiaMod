@@ -1,6 +1,6 @@
 // Test local du module media.js avec un faux KV et une fausse base (aucun déploiement) :
 //   node server/test/media_test.mjs
-import { media } from "../src/media.js";
+import { media, MEDIA_PREFIXES } from "../src/media.js";
 import zlib from "node:zlib";
 
 const store = new Map();
@@ -62,6 +62,11 @@ function png(w, h) {
 const req = (method, path, body, headers = {}) => new Request("https://x" + path, { method, body, headers });
 let ok = 0, bad = 0;
 async function expect(label, user, method, path, body, headers, status) {
+  // social.js only hands these prefixes to media(): a route outside them is a 404 in production
+  if (!MEDIA_PREFIXES.some((p) => path.startsWith(p))) {
+    bad++;
+    console.log(`ECHEC ${label} : ${path} n'est pas routé par social.js (MEDIA_PREFIXES)`);
+  }
   const r = await media(req(method, path, body, headers), env, user, path);
   const s = r ? r.status : "null";
   if (s === status) ok++;
