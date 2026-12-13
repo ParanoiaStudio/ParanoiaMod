@@ -131,7 +131,7 @@ public final class NametagSync {
         JsonObject body = new JsonObject();
         body.add("style", NametagStyle.own().toJson());
         // imported capes stay on this PC
-        body.addProperty("cape", Settings.cape.startsWith("imported_") ? gg.aurora.Media.sharedCode(gg.aurora.Capes.selected()) : Settings.cape);
+        body.addProperty("cape", Settings.cape.startsWith("imported_") ? gg.aurora.Media.sharedCode(gg.aurora.Capes.byId(Settings.cape)) : Settings.cape);
         body.addProperty("wings", Settings.wings);
         body.addProperty("aura", Settings.aura);
         body.addProperty("halo", Settings.halo);

@@ -74,7 +74,7 @@ public class MiniSkinScreen extends SubScreen {
                 new Rows.Slider("Size", null, 0.25, 0.7, 0.05, () -> Settings.miniSize, v -> Settings.miniSize = v,
                         v -> Math.round(v * 100) + " %")));
         List<String[]> capes = new ArrayList<>();
-        for (Capes.Cape c : Capes.ALL) capes.add(new String[]{c.id(), c.name()});
+        for (Capes.Cape c : Capes.ALL) if (!c.shop()) capes.add(new String[]{c.id(), c.name()});
         cycles.add(new Cycle("Cape", capes, () -> Settings.miniCape, v -> Settings.miniCape = v));
         cycles.add(new Cycle("Wings", of(Cosmetics.WINGS), () -> Settings.miniWings, v -> Settings.miniWings = v));
         cycles.add(new Cycle("Head", of(Cosmetics.HALOS), () -> Settings.miniHalo, v -> Settings.miniHalo = v));

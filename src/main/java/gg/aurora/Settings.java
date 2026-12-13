@@ -61,6 +61,10 @@ public final class Settings {
 
     // Wardrobe
     public static String cape = "";          // "" = aucune
+    /** Cape du mod portée sur le compte Paranoia au dernier échange (« mod_… »), pour suivre les choix du launcher. */
+    public static String shopWorn = "";
+    public static String shopSlots = "";     // what the game and the shop last agreed on, see ShopData.sync
+    public static volatile String shopPending = ""; // free cape not yet taken by the API, see ShopData.pendingCape
     public static String wings = "";
     public static String aura = "";
     public static String halo = "";

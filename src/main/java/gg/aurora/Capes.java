@@ -41,7 +41,12 @@ public final class Capes {
      */
     public record Cape(String id, String name, Rarity rarity, String hash) {
         public boolean official() {
-            return hash != null && !imported();
+            return hash != null && !imported() && !shop();
+        }
+
+        /** Sold by the launcher shop, hash holds the image URL. */
+        public boolean shop() {
+            return id.startsWith(SHOP_PREFIX);
         }
 
         /** PNG added by the player: seen only by them, hash holds the file name. */
@@ -51,6 +56,7 @@ public final class Capes {
 
         public Identifier texture() {
             if (imported()) return Identifier.fromNamespaceAndPath("aurora", "imported_cape/" + id.substring(IMPORTED_PREFIX.length()));
+            if (shop()) return Identifier.fromNamespaceAndPath("aurora", "shop_cape/" + id.substring(SHOP_PREFIX.length()));
             return official()
                     ? Identifier.fromNamespaceAndPath("aurora", "official_cape/" + hash)
                     : Identifier.fromNamespaceAndPath("aurora", "textures/cape/" + id + ".png");
@@ -63,18 +69,18 @@ public final class Capes {
 
         /** Taille de la texture : 64x32 pour les officielles, 512x256 (HD) pour celles du mod, 1024x512 pour les images. */
         public int texW() {
-            if (imported()) return SIZES.getOrDefault(id, new int[]{64, 32})[0];
+            if (imported() || shop()) return SIZES.getOrDefault(id, new int[]{64, 32})[0];
             return official() ? 64 : photo() ? 1024 : 512;
         }
 
         public int texH() {
-            if (imported()) return SIZES.getOrDefault(id, new int[]{64, 32})[1];
+            if (imported() || shop()) return SIZES.getOrDefault(id, new int[]{64, 32})[1];
             return official() ? 32 : photo() ? 512 : 256;
         }
 
         public ClientAsset.Texture asset() {
             // asked for every player on every frame
-            return ASSETS.computeIfAbsent(id, k -> official() || imported() ? new ClientAsset.ResourceTexture(texture(), texture())
+            return ASSETS.computeIfAbsent(id, k -> official() || imported() || shop() ? new ClientAsset.ResourceTexture(texture(), texture())
                     : new ClientAsset.ResourceTexture(Identifier.fromNamespaceAndPath("aurora", "cape/" + id)));
         }
 
@@ -86,7 +92,7 @@ public final class Capes {
                 if (a != null) a.update();
                 return true;
             }
-            if (!official()) return true;
+            if (!official() && !shop()) return true;
             if (LOADED.contains(hash)) return true;
             request(this);
             return false;
@@ -572,10 +578,27 @@ public final class Capes {
             LOADED_IMPORTS.remove(id + "#tried");
             ASSETS.remove(id);
             scanImported();
+            Shop.wear("");
             Settings.cape = id;
             Config.save();
             gg.aurora.ui.Toasts.push(gg.aurora.ui.Icons.CHECK, "Cape imported", Settings.shareImportedCape ? "Other players will see it in a moment" : "Only you can see it (sharing is off)", false);
         }));
+    }
+
+    public static final String SHOP_PREFIX = "shop_";
+
+    /** Game thread: the capes of the shop catalogue replace the previous ones. */
+    public static void setShop(List<ShopData.Item> capes) {
+        ALL.removeIf(Cape::shop);
+        for (ShopData.Item i : capes) {
+            if (i.id().startsWith(Shop.MOD)) continue; // already in the list
+            Rarity rarity = switch (i.rarity()) {
+                case "legendary" -> Rarity.LEGENDARY;
+                case "epic" -> Rarity.EPIC;
+                default -> Rarity.RARE;
+            };
+            ALL.add(new Cape(SHOP_PREFIX + i.id(), i.name(), rarity, i.url()));
+        }
     }
 
     private static final Set<String> LOADED = ConcurrentHashMap.newKeySet();
@@ -584,17 +607,27 @@ public final class Capes {
 
     private static void request(Cape c) {
         if (!REQUESTED.add(c.hash())) return;
-        HttpRequest req = HttpRequest.newBuilder(URI.create("https://textures.minecraft.net/texture/" + c.hash()))
+        HttpRequest req = HttpRequest.newBuilder(URI.create(c.shop() ? c.hash() : "https://textures.minecraft.net/texture/" + c.hash()))
                 .timeout(Duration.ofSeconds(15)).GET().build();
         HTTP.sendAsync(req, HttpResponse.BodyHandlers.ofByteArray()).whenComplete((res, err) -> {
             if (err != null || res.statusCode() != 200) {
-                REQUESTED.remove(c.hash()); // nouvel essai plus tard
+                // nouvel essai dans une minute, pas à la frame suivante
+                java.util.concurrent.CompletableFuture.delayedExecutor(60, java.util.concurrent.TimeUnit.SECONDS)
+                        .execute(() -> REQUESTED.remove(c.hash()));
                 return;
             }
             Minecraft mc = Minecraft.getInstance();
             mc.execute(() -> {
                 try {
                     NativeImage img = NativeImage.read(res.body());
+                    if (c.shop()) {
+                        int w = img.getWidth(), h = img.getHeight();
+                        if (w != h * 2 || w < 64 || w > 2048 || w % 64 != 0) {
+                            img.close();
+                            throw new IllegalStateException("not a cape layout: " + w + "x" + h);
+                        }
+                        SIZES.put(c.id(), new int[]{w, h});
+                    }
                     mc.getTextureManager().register(c.texture(), new DynamicTexture(() -> "Paranoia cape " + c.name(), img));
                     LOADED.add(c.hash());
                 } catch (Exception e) {
@@ -605,7 +638,15 @@ public final class Capes {
     }
 
     public static Cape selected() {
-        return byId(Settings.cape);
+        // the shop cape worn on the account wins over the free one kept in the settings
+        Cape shop = byId(Shop.ownCape());
+        return shop != null ? shop : free(Settings.cape);
+    }
+
+    /** A cape picked in the settings or published by a profile: never one of the shop. */
+    public static Cape free(String id) {
+        Cape c = byId(id);
+        return c == null || c.shop() ? null : c;
     }
 
     public static Cape byId(String id) {

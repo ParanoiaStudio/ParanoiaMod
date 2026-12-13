@@ -131,6 +131,7 @@ public class AuroraClient implements ClientModInitializer {
             Modules.tick(mc);
             gg.aurora.nametag.NametagSync.tick(mc);
             Friends.tick(mc);
+            Shop.tick(mc);
             if (!keysChecked) fixUnboundKeys(mc);
             Host.tick(mc);
             LastPlace.tick(mc);

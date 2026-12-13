@@ -1,6 +1,7 @@
 package gg.aurora.ui;
 
 import gg.aurora.Capes;
+import gg.aurora.Shop;
 import gg.aurora.cosmetic.Cosmetics;
 import gg.aurora.Config;
 import gg.aurora.Settings;
@@ -157,7 +158,9 @@ public class WardrobeScreen extends SubScreen {
 
     private String selectedId() {
         Cosmetics.Type t = cosType();
-        return t == null ? Settings.cape : Cosmetics.selected(t);
+        if (t != null) return Cosmetics.selected(t);
+        Capes.Cape worn = Capes.selected();
+        return worn == null ? "" : worn.id();
     }
 
     private String itemName(String id) {
@@ -454,6 +457,7 @@ public class WardrobeScreen extends SubScreen {
         List<String> ids = visibleIds();
         int shown = ids.size() - (ids.contains("") ? 1 : 0);
         String title = CATEGORIES[category][0], count = shown + " / " + totalCount();
+        if (capes && Shop.balanceText() != null) count += "  ·  " + Shop.balanceText();
         Draw.rect(g, x, y + HH, w, 0.8f, Draw.withAlpha(0xFFFFFF, 0.08f * a));
 
         // header, from the right: Import (capes), search; title and count take what is left
@@ -586,7 +590,7 @@ public class WardrobeScreen extends SubScreen {
             return;
         }
         Capes.Cape cape = Capes.byId(id);
-        boolean selected = id.equals(Settings.cape);
+        boolean selected = id.equals(selectedId());
         float hvv = cardStart(g, id, selected, cape == null, x, y, w, h, mx, my, a);
         if (cape != null) {
             float ah = h * 0.66f, aw = ah * 10 / 16;
@@ -605,7 +609,12 @@ public class WardrobeScreen extends SubScreen {
                 }
             }
         }
-        cardEnd(g, cape == null ? "None" : cape.name(), selected, x, y, w, h, a);
+        boolean locked = cape != null && cape.shop() && !Shop.owns(id);
+        if (locked) {
+            Draw.rect(g, x, y, w, h, Draw.withAlpha(0x000000, 0.55f * a));
+            Draw.icon(g, Icons.LOCK, x + w / 2, y + h / 2 - hvv, 12, Draw.withAlpha(0xFFFFFF, a));
+        }
+        cardEnd(g, cape == null ? "None" : locked ? priceText(id) : cape.name(), selected, x, y, w, h, a);
         if (cape != null && cape.imported()) importedButtons(g, "", id, x, y, w, hvv, mx, my, a);
     }
 
@@ -860,12 +869,30 @@ public class WardrobeScreen extends SubScreen {
         rect[3] = s;
     }
 
+    private static String priceText(String capeId) {
+        int price = Shop.price(capeId);
+        return price == 0 ? "Free" : price + " ParaCoins";
+    }
+
     /** Wears an item of the shown category ("" = none), with sound, pop and toast. */
     private void equip(String id) {
         if (id.equals(selectedId())) return;
         Cosmetics.Type type = cosType();
-        if (type == null) Settings.cape = id;
-        else Cosmetics.select(type, id);
+        if (type == null) {
+            Capes.Cape c = Capes.byId(id);
+            if (c != null && c.shop()) {
+                if (!Shop.owns(id)) {
+                    click(0.8f);
+                    toast = "Get it in the Paranoia launcher: " + priceText(id);
+                    toastAt = time();
+                    return;
+                }
+                Shop.wear(id);
+            } else {
+                Shop.wear(id);
+                Settings.cape = id;
+            }
+        } else Cosmetics.select(type, id);
         NametagSync.markDirty();
         Config.save();
         click(1.2f);
@@ -886,6 +913,9 @@ public class WardrobeScreen extends SubScreen {
             for (int k = 0; k < ids.size(); k++) if (!ids.get(k).isEmpty() && Cosmetics.family(ids.get(k)).contains(cur)) i = k;
         }
         int n = Math.floorMod((i < 0 ? 0 : i) + dir, ids.size());
+        // the arrows jump over the shop capes not bought yet, they would get stuck on the first one
+        for (int k = 0; k < ids.size() && ids.get(n).startsWith(Capes.SHOP_PREFIX) && !Shop.owns(ids.get(n)); k++)
+            n = Math.floorMod(n + dir, ids.size());
         equip(ids.get(n));
     }
 
