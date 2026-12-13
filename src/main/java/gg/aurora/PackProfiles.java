@@ -142,7 +142,48 @@ public final class PackProfiles {
 
     /** Turns a folder on in place of the one before: its packs in its order and its item styles (none when it has none). */
     public static void turnOn(Profile p) {
-        warnMissing(turnOnQuiet(p));
+        turnOn(p, true);
+    }
+
+    /**
+     * {@code download}: its packs missing here that are known community packs (from the folder it was copied from)
+     * download first, then the folder is turned on again with them; the others are named.
+     */
+    private static void turnOn(Profile p, boolean download) {
+        List<String> missing = turnOnQuiet(p);
+        List<String[]> need = download ? knownMissing(p) : List.of();
+        if (need.isEmpty() || busy) {
+            warnMissing(missing);
+            return;
+        }
+        busy = true;
+        Toasts.push(Icons.INFO, "Downloading " + need.size() + (need.size() == 1 ? " pack" : " packs"), "for « " + p.name() + " »", false);
+        CompletableFuture.runAsync(() -> {
+            try {
+                fetch(need);
+            } catch (Exception e) {
+                Aurora.LOGGER.warn("Folder packs not downloaded: {}", e.toString());
+            } finally {
+                busy = false;
+            }
+            Minecraft.getInstance().execute(() -> {
+                if (!isActive(p)) return; // another folder went on meanwhile
+                Profile now = find(p.name());
+                turnOn(now != null ? now : p, false);
+            });
+        });
+    }
+
+    /** { "file/name", community id } of the folder's packs that are not here but have a known community id. */
+    private static synchronized List<String[]> knownMissing(Profile p) {
+        if (profiles == null) load();
+        List<String[]> out = new ArrayList<>();
+        for (String file : files(p)) {
+            if (!safeFile(file) || here(file) || present("file/" + file) || present(movedName("file/" + file))) continue;
+            String cid = known.get(file);
+            if (cid != null) out.add(new String[]{"file/" + file, cid});
+        }
+        return out;
     }
 
     /** {@link #turnOn} without the toast: returns the names of its packs that are not here. */
@@ -632,6 +673,9 @@ public final class PackProfiles {
         if (profiles == null) load();
         List<String> ids = new ArrayList<>();
         for (String[] p : s.packs) ids.add(p[0]);
+        // its packs' community ids stay known: turning the copy on later downloads the ones still missing
+        for (String[] p : s.packs) if (p[1] != null && p[0].startsWith("file/") && safeFile(p[0].substring(5))) known.put(p[0].substring(5), p[1]);
+        for (String[] p : s.itemPacks) if (p[1] != null && safeFile(p[0])) known.put(p[0], p[1]);
         profiles.removeIf(p -> p.name().equalsIgnoreCase(s.name));
         Profile out = new Profile(s.name, List.copyOf(ids), s.items);
         profiles.add(out);
