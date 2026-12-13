@@ -96,6 +96,18 @@ public abstract class HandMixin {
         }
     }
 
+    /** Live preview: demo item in the hand (display only), held up without the swap dip. */
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void aurora$liveDemo(CallbackInfo ci) {
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player == null) return;
+        ItemStack real = player.getMainHandItem(), shown = gg.aurora.LiveDemo.hand(real);
+        if (shown == real) return;
+        mainHandItem = shown;
+        mainHandHeight = 1;
+        oMainHandHeight = 1;
+    }
+
     @Unique
     private static PoseStack aurora$glowStack = new PoseStack();
 

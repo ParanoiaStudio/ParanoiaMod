@@ -541,14 +541,17 @@ public final class PackProfiles {
             String file = name.substring(5);
             if (!safeFile(file)) continue;
             Path dest = ItemPacks.packDir().resolve(file);
-            if (Files.exists(dest)) continue;
+            if (Files.exists(dest)) {
+                PackFix.fix(dest); // downloaded broken by an older version
+                continue;
+            }
             HttpResponse<byte[]> r = HTTP.send(request("/v2/packs/" + cid + "/file").GET().build(), HttpResponse.BodyHandlers.ofByteArray());
             byte[] b = r.body();
             if (r.statusCode() != 200 || b.length < 4 || b.length > MAX_BYTES || b[0] != 'P' || b[1] != 'K') {
                 failed++;
                 continue;
             }
-            Files.write(dest, b);
+            Files.write(dest, PackFix.fix(b));
             remember(file, cid);
         }
         return failed;

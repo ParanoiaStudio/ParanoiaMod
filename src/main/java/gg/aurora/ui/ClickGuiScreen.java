@@ -270,6 +270,8 @@ public class ClickGuiScreen extends Screen {
                     setLive(!live);
                     select(m, false);
                 })));
+                String play = live ? gg.aurora.LiveDemo.playLabel(m) : null;
+                if (play != null) rows.add(new Rows.Button(play, gg.aurora.LiveDemo.playHint(m), Icons.EYE, () -> gg.aurora.LiveDemo.play(m)));
             } else {
                 // hors partie : aperçu capturé de l'effet (modules Visuals), s'il est dans le jar
                 var pid = net.minecraft.resources.Identifier.fromNamespaceAndPath("aurora", "textures/preview/" + m.id + ".png");
@@ -300,6 +302,11 @@ public class ClickGuiScreen extends Screen {
         selected = m;
         if (canLive(m)) setLive(true);
         select(m, false);
+    }
+
+    /** Module in live preview right now, or null (read by the hand renderer for demo items). */
+    public Module liveModule() {
+        return live ? selected : null;
     }
 
     /** Visual modules seen in a world, when the menu is a screen (the in-world panel already shows the game). */

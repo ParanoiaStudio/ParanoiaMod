@@ -202,7 +202,7 @@ public final class CommunityPacks {
                     toast("Download failed", "This pack is not available");
                     return;
                 }
-                Files.write(fileFor(e), b);
+                Files.write(fileFor(e), PackFix.fix(b));
                 PackProfiles.remember(fileFor(e).getFileName().toString(), e.id);
                 e.downloads++;
                 e.have = true;
@@ -233,6 +233,7 @@ public final class CommunityPacks {
                     toast("Pack not published", "Packs are limited to 20 MB");
                     return;
                 }
+                PackFix.fix(file); // a pack Minecraft drops would reach everyone broken
                 String name = java.net.URLEncoder.encode(fileName.substring(0, fileName.length() - 4), java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
                 HttpResponse<String> r = HTTP.send(request("/v2/packs").header("x-pack-name", name).header("content-type", "application/zip")
                         .POST(HttpRequest.BodyPublishers.ofFile(file)).build(), HttpResponse.BodyHandlers.ofString());

@@ -1,4 +1,4 @@
-mod.version = "1.9.38"
+mod.version = "1.9.40"
 deps.fabric_loader = "0.20.1"
 loomx.loom_version = "1.19.6"
 
