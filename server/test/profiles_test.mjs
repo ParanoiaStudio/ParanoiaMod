@@ -74,5 +74,16 @@ r = await call(A, "POST", "/v2/packs/profiles", { name: "Plain packs", packs: [{
 r = await call(B, "GET", "/v2/packs/profiles?sort=new");
 check("sans styles -> items null", r.body.profiles.find((x) => x.name === "Plain packs").items === null, r.body);
 
+// shared again under the same name: the same folder, updated with the packs' ids
+r = await call(A, "POST", "/v2/packs/profiles", { name: "Shared twice", packs: [{ name: "file/K.zip" }] });
+const once = r.body.id;
+r = await call(A, "POST", "/v2/packs/profiles", { name: "Shared twice", packs: [{ name: "file/K.zip", id: "0123456789abcdef" }] });
+check("repartage : même id", r.body.id === once, r.body);
+r = await call(B, "GET", "/v2/packs/profiles?sort=new");
+const twice = r.body.profiles.filter((x) => x.name === "Shared twice");
+check("repartage : une seule entrée, avec l'id du pack", twice.length === 1 && twice[0].packs[0].id === "0123456789abcdef", twice);
+r = await call(B, "POST", "/v2/packs/profiles", { name: "Shared twice", packs: [{ name: "file/B.zip" }] });
+check("même nom par un autre joueur : nouvelle entrée", r.body.id && r.body.id !== once, r.body);
+
 console.log(`${ok} réussis, ${bad} échecs`);
 process.exit(bad ? 1 : 0);

@@ -15,6 +15,7 @@ import { json, fail } from "./http.js";
  * Pack profiles (a set of enabled packs and their order, shared so others can switch to the same look):
  * GET  /v2/packs/profiles?sort=popular|new          list
  * POST /v2/packs/profiles                           { name, packs: [{ name, id? }], items?: { map, packs } } bottom to top; id = community pack
+ *                                                   (same owner and name as a folder already shared: that one is updated)
  * POST /v2/packs/profiles/:id/use                   counted once per account
  * POST /v2/packs/profiles/:id/report                hidden after REPORT_LIMIT accounts report it
  * POST /v2/packs/profiles/:id/delete                by its author
@@ -217,6 +218,14 @@ async function profilePublish(req, env, user) {
   const items = profileItems(body.items);
   if (items === null) return fail("bad_profile", "Invalid item styles in this profile");
   if (!list.length && !items) return fail("bad_profile", "This profile is empty: add packs or item styles");
+  // shared again under the same name: that folder is updated (same id, its uses kept), not listed twice
+  const same = await env.DB.prepare("SELECT id FROM pack_profiles WHERE owner = ?1 AND name = ?2 AND hidden = 0 ORDER BY created DESC LIMIT 1")
+    .bind(user.uuid, name).first();
+  if (same) {
+    await env.DB.prepare("UPDATE pack_profiles SET packs = ?2, items = ?3, author = ?4, created = ?5 WHERE id = ?1")
+      .bind(same.id, JSON.stringify(list), items, user.name, Date.now()).run();
+    return json({ id: same.id, updated: true });
+  }
   const today = await env.DB.prepare("SELECT COUNT(*) AS n FROM pack_profiles WHERE owner = ?1 AND created > ?2").bind(user.uuid, Date.now() - DAY).first();
   if (today.n >= PROFILES_PER_DAY) return fail("limit", "You can share 10 profiles per day", 429);
   const id = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
