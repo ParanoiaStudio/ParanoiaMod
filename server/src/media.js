@@ -276,6 +276,9 @@ async function gifSearch(req, env, user) {
   return json({ results, next });
 }
 
+/** Path prefixes social.js sends to {@link media}: a new route family must be listed here or it is never reached. */
+export const MEDIA_PREFIXES = ["/v2/cape", "/v2/shield", "/v2/skin", "/v2/media", "/v2/gif"];
+
 /** Routes of this module, or null. */
 export async function media(request, env, user, pathname) {
   const m = request.method;

@@ -1,7 +1,7 @@
 import { MOJANG_PROFILE_KEYS } from "./mojang-keys.js";
 import { live, liveWho, discordStart, discordCallback, discordUnlink, discordInfo } from "./live.js";
 import { packs } from "./packs.js";
-import { media } from "./media.js";
+import { media, MEDIA_PREFIXES } from "./media.js";
 import { pages } from "./pages.js";
 import { host, invitesFor } from "./host.js";
 import { json, fail } from "./http.js";
@@ -416,7 +416,7 @@ export async function social(request, env, pathname) {
     const res = await pages(request, env, user, pathname);
     if (res) return res;
   }
-  if (pathname.startsWith("/v2/cape") || pathname.startsWith("/v2/shield") || pathname.startsWith("/v2/media") || pathname.startsWith("/v2/gif")) {
+  if (MEDIA_PREFIXES.some((p) => pathname.startsWith(p))) {
     const res = await media(request, env, user, pathname);
     if (res) return res;
   }
