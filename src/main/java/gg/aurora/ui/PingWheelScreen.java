@@ -1,7 +1,7 @@
 package gg.aurora.ui;
 
 import gg.aurora.waypoint.Pings;
-import gg.aurora.waypoint.Waypoints;
+import gg.aurora.waypoint.WaypointHud;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -72,7 +72,7 @@ public class PingWheelScreen extends Screen {
             double a = (i - n / 4.0) * Math.PI * 2 / n;
             float x = cx + (float) Math.cos(a) * R, y = cy + (float) Math.sin(a) * R;
             float r = 16 + 4 * gv;
-            int fg = hv ? Waypoints.contrast(k.color) : k.color;
+            int fg = hv ? WaypointHud.contrast(k.color) : k.color;
             Draw.rrect(g, x - r, y - r, 2 * r, 2 * r, r, Draw.withAlpha(Draw.lerpColor(Theme.PANEL, k.color, gv), 0.92f * e));
             Draw.ring(g, x - r, y - r, 2 * r, 2 * r, r, Draw.withAlpha(k.color, (0.45f + 0.5f * gv) * e));
             if ("!".equals(k.icon)) Draw.centered(g, "!", x, y - 6, 1.5f + 0.2f * gv, Draw.withAlpha(fg, e));
@@ -81,7 +81,7 @@ public class PingWheelScreen extends Screen {
             float lx = x + (float) Math.cos(a) * (r + 9), ly = y + (float) Math.sin(a) * (r + 9) - 3.5f;
             float lw = Draw.width(k.title, 0.8f);
             float tx = Math.cos(a) > 0.3 ? lx : Math.cos(a) < -0.3 ? lx - lw : lx - lw / 2;
-            Waypoints.shadowText(g, k.title, tx, ly, 0.8f, Draw.withAlpha(0xFFFFFF, (hv ? 1f : 0.75f) * e));
+            WaypointHud.shadowText(g, k.title, tx, ly, 0.8f, Draw.withAlpha(0xFFFFFF, (hv ? 1f : 0.75f) * e));
         }
         // center: what will happen on release
         Draw.rrect(g, cx - 20, cy - 20, 40, 40, 20, Draw.withAlpha(Theme.PANEL, 0.92f * e));
@@ -91,7 +91,7 @@ public class PingWheelScreen extends Screen {
                 Draw.withAlpha(0xFFFFFF, e));
         String hint = target == null ? "Nothing to ping here: aim at a block" : hovered < 0 ? "Release to cancel"
                 : target.what() != null ? "Release to ping · " + target.what() : "Release to ping";
-        Waypoints.shadowText(g, hint, cx - Draw.width(hint, 0.8f) / 2, cy + R + 34, 0.8f, Draw.withAlpha(target == null ? 0xFF8A80 : 0xD0D0D8, e));
+        WaypointHud.shadowText(g, hint, cx - Draw.width(hint, 0.8f) / 2, cy + R + 34, 0.8f, Draw.withAlpha(target == null ? 0xFF8A80 : 0xD0D0D8, e));
     }
 
     @Override

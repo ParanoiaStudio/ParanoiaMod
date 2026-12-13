@@ -56,11 +56,11 @@ public final class DevWorld {
         if (Boolean.getBoolean("aurora.devwpui")) { // waypoints menu: folders, tabs, square look
             if (tick == 20) { cmd(mc, "gamemode creative @a"); cmd(mc, "time set 6000"); cmd(mc, "weather clear"); mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
                 p.setYRot(0); p.setXRot(10);
-                gg.aurora.waypoint.Waypoints.LIST.removeIf(w -> w.name.startsWith("Dev "));
-                gg.aurora.waypoint.Waypoints.FOLDERS.removeIf(f -> f.name.startsWith("Dev "));
+                gg.aurora.waypoint.WaypointStore.LIST.removeIf(w -> w.name.startsWith("Dev "));
+                gg.aurora.waypoint.WaypointStore.FOLDERS.removeIf(f -> f.name.startsWith("Dev "));
                 gg.aurora.waypoint.Waypoint.Folder base = new gg.aurora.waypoint.Waypoint.Folder(); base.name = "Dev Base"; base.color = 0x3AB7F0;
                 gg.aurora.waypoint.Waypoint.Folder mines = new gg.aurora.waypoint.Waypoint.Folder(); mines.name = "Dev Mines"; mines.color = 0xFFD43A;
-                gg.aurora.waypoint.Waypoints.FOLDERS.add(base); gg.aurora.waypoint.Waypoints.FOLDERS.add(mines);
+                gg.aurora.waypoint.WaypointStore.FOLDERS.add(base); gg.aurora.waypoint.WaypointStore.FOLDERS.add(mines);
                 String[][] wps = {{"Dev Home", "minecraft:red_bed", base.id}, {"Dev Farm", "minecraft:wheat", base.id}, {"Dev Diamonds", "minecraft:diamond_ore", mines.id},
                         {"Dev Portal", "minecraft:obsidian", ""}, {"Dev Village", "minecraft:bell", ""}};
                 int[] cols = {0x3AB7F0, 0x34C759, 0xFFD43A, 0x6B5CFF, 0xFF9A2E};
@@ -69,22 +69,22 @@ public final class DevWorld {
                     w.name = wps[i][0]; w.icon = wps[i][1]; w.folder = wps[i][2]; w.color = cols[i]; w.block = false; w.preset = i % 5;
                     w.x = (int) p.getX() - 12 + i * 6; w.y = (int) p.getY() + 1; w.z = (int) p.getZ() + 14 + i * 8;
                     w.dim = mc.level.dimension().identifier().toString();
-                    gg.aurora.waypoint.Waypoints.LIST.add(w);
+                    gg.aurora.waypoint.WaypointStore.LIST.add(w);
                 }
             }
             if (tick == 40) shot(mc, "wpui_world");
             if (tick == 44) { var sc = new gg.aurora.waypoint.WaypointsScreen(null, null); mc.setScreen(sc);
-                sc.debugSelect(gg.aurora.waypoint.Waypoints.LIST.stream().filter(w -> w.name.equals("Dev Home")).findFirst().orElse(null)); }
+                sc.debugSelect(gg.aurora.waypoint.WaypointStore.LIST.stream().filter(w -> w.name.equals("Dev Home")).findFirst().orElse(null)); }
             if (tick == 60) shot(mc, "wpui_general");
             if (tick == 62) { gg.aurora.waypoint.Waypoint z = gg.aurora.waypoint.Waypoints.create(mc); z.name = "Dev Zone"; z.area = true;
-                z.x2 = z.x + 11; z.y2 = z.y + 4; z.z2 = z.z + 8; z.folder = gg.aurora.waypoint.Waypoints.FOLDERS.get(gg.aurora.waypoint.Waypoints.FOLDERS.size() - 1).id;
-                gg.aurora.waypoint.Waypoints.LIST.add(z); ((gg.aurora.waypoint.WaypointsScreen) mc.screen).debugSelect(z); }
+                z.x2 = z.x + 11; z.y2 = z.y + 4; z.z2 = z.z + 8; z.folder = gg.aurora.waypoint.WaypointStore.FOLDERS.get(gg.aurora.waypoint.WaypointStore.FOLDERS.size() - 1).id;
+                gg.aurora.waypoint.WaypointStore.LIST.add(z); ((gg.aurora.waypoint.WaypointsScreen) mc.screen).debugSelect(z); }
             if (tick == 76) shot(mc, "wpui_zone");
-            if (tick == 78) ((gg.aurora.waypoint.WaypointsScreen) mc.screen).debugSelect(gg.aurora.waypoint.Waypoints.LIST.stream().filter(w -> w.name.equals("Dev Portal")).findFirst().orElse(null));
+            if (tick == 78) ((gg.aurora.waypoint.WaypointsScreen) mc.screen).debugSelect(gg.aurora.waypoint.WaypointStore.LIST.stream().filter(w -> w.name.equals("Dev Portal")).findFirst().orElse(null));
             if (tick == 90) shot(mc, "wpui_nofolder");
-            if (tick == 92) ((gg.aurora.waypoint.WaypointsScreen) mc.screen).debugSelect(gg.aurora.waypoint.Waypoints.FOLDERS.stream().filter(f -> f.name.equals("Dev Base")).findFirst().orElse(null));
+            if (tick == 92) ((gg.aurora.waypoint.WaypointsScreen) mc.screen).debugSelect(gg.aurora.waypoint.WaypointStore.FOLDERS.stream().filter(f -> f.name.equals("Dev Base")).findFirst().orElse(null));
             if (tick == 106) shot(mc, "wpui_folder");
-            if (tick == 108) ((gg.aurora.waypoint.WaypointsScreen) mc.screen).debugMulti(gg.aurora.waypoint.Waypoints.LIST.stream()
+            if (tick == 108) ((gg.aurora.waypoint.WaypointsScreen) mc.screen).debugMulti(gg.aurora.waypoint.WaypointStore.LIST.stream()
                     .filter(w -> w.name.equals("Dev Home") || w.name.equals("Dev Diamonds") || w.name.equals("Dev Portal")).toList());
             if (tick == 122) shot(mc, "wpui_multi");
             if (tick == 124) mc.setScreen(new gg.aurora.waypoint.WaypointsScreen(null, gg.aurora.waypoint.Waypoints.create(mc)));
@@ -92,7 +92,7 @@ public final class DevWorld {
             if (tick == 140) ((gg.aurora.waypoint.WaypointsScreen) mc.screen).debugStyleMenu();
             if (tick == 150) shot(mc, "wpui_style");
             if (tick == 152) { var sc = new gg.aurora.waypoint.WaypointsScreen(null, null); mc.setScreen(sc);
-                sc.debugSelect(gg.aurora.waypoint.Waypoints.LIST.stream().filter(w -> w.name.equals("Dev Home")).findFirst().orElse(null)); sc.debugShare(); }
+                sc.debugSelect(gg.aurora.waypoint.WaypointStore.LIST.stream().filter(w -> w.name.equals("Dev Home")).findFirst().orElse(null)); sc.debugShare(); }
             if (tick == 166) shot(mc, "wpui_share");
             if (tick == 168) { // zone bloc par bloc en L : copier le code puis l'importer, le relire doit redonner les mêmes blocs
                 var z = new gg.aurora.waypoint.Waypoint(); z.name = "Dev Shape"; z.dim = mc.level.dimension().identifier().toString(); z.preset = 3; z.icon = "minecraft:emerald_block";
@@ -100,7 +100,7 @@ public final class DevWorld {
                 for (int i = 0; i < 9; i++) cells.add(net.minecraft.core.BlockPos.asLong(bx + i, by, bz));
                 for (int i = 1; i < 6; i++) cells.add(net.minecraft.core.BlockPos.asLong(bx, by, bz + i));
                 for (int i = 1; i < 3; i++) cells.add(net.minecraft.core.BlockPos.asLong(bx + 8, by + i, bz));
-                gg.aurora.waypoint.Waypoints.setBlocks(z, cells);
+                gg.aurora.waypoint.ZoneEditor.setBlocks(z, cells);
                 String code = gg.aurora.waypoint.WaypointShare.encode(z, true);
                 var back = gg.aurora.waypoint.WaypointShare.decode(code);
                 Aurora.LOGGER.info("[devwpui] code {} chars, blocks {} -> {}, preset {} icon {}", code.length(), z.blocks.size(),
@@ -117,8 +117,8 @@ public final class DevWorld {
                 gg.aurora.waypoint.WaypointShare.importClipboard(null); }
             if (tick == 182) shot(mc, "wpui_import");
             if (tick == 184) { mc.setScreen(null);
-                var shape = gg.aurora.waypoint.WaypointShare.decode(mc.keyboardHandler.getClipboard()); shape.block = true; gg.aurora.waypoint.Waypoints.LIST.add(shape);
-                var w = gg.aurora.waypoint.Waypoints.LIST.stream().filter(q -> q.name.equals("Dev Farm")).findFirst().orElse(null);
+                var shape = gg.aurora.waypoint.WaypointShare.decode(mc.keyboardHandler.getClipboard()); shape.block = true; gg.aurora.waypoint.WaypointStore.LIST.add(shape);
+                var w = gg.aurora.waypoint.WaypointStore.LIST.stream().filter(q -> q.name.equals("Dev Farm")).findFirst().orElse(null);
                 var c = w.copy(); c.name = "Dev Cave"; c.x += 40;
                 gg.aurora.waypoint.WaypointShare.onMessage(net.minecraft.network.chat.Component.literal("<Steve> Dev Cave " + c.x + " " + c.y + " " + c.z + " " + gg.aurora.waypoint.WaypointShare.encode(c, true)));
                 gg.aurora.waypoint.WaypointShare.onMessage(net.minecraft.network.chat.Component.literal("<Alex> Dev Farm " + w.x + " " + w.y + " " + w.z + " " + gg.aurora.waypoint.WaypointShare.encode(w, true)));
@@ -126,20 +126,20 @@ public final class DevWorld {
             if (tick == 194) shot(mc, "wpui_chat");
             if (tick == 196) { // fusion : 2 boîtes côte à côte → boîte ; boîte + bloc qui touche → bloc par bloc ; zones éloignées → refus
                 java.util.function.BiFunction<int[], String, gg.aurora.waypoint.Waypoint> box = (c, n) -> { var w = new gg.aurora.waypoint.Waypoint(); w.name = n; w.area = true;
-                    w.dim = mc.level.dimension().identifier().toString(); w.x = c[0]; w.y = c[1]; w.z = c[2]; w.x2 = c[3]; w.y2 = c[4]; w.z2 = c[5]; gg.aurora.waypoint.Waypoints.LIST.add(w); return w; };
+                    w.dim = mc.level.dimension().identifier().toString(); w.x = c[0]; w.y = c[1]; w.z = c[2]; w.x2 = c[3]; w.y2 = c[4]; w.z2 = c[5]; gg.aurora.waypoint.WaypointStore.LIST.add(w); return w; };
                 var a1 = box.apply(new int[]{0, 200, 0, 2, 201, 1}, "Dev M1"); var a2 = box.apply(new int[]{3, 200, 0, 5, 201, 1}, "Dev M2");
-                String r1 = gg.aurora.waypoint.Waypoints.merge(java.util.List.of(a1, a2));
+                String r1 = gg.aurora.waypoint.ZoneEditor.merge(java.util.List.of(a1, a2));
                 var b1 = box.apply(new int[]{20, 200, 0, 22, 200, 0}, "Dev M3"); var b2 = box.apply(new int[]{22, 200, 1, 22, 200, 3}, "Dev M4");
-                String r2 = gg.aurora.waypoint.Waypoints.merge(java.util.List.of(b1, b2));
+                String r2 = gg.aurora.waypoint.ZoneEditor.merge(java.util.List.of(b1, b2));
                 var c1 = box.apply(new int[]{40, 200, 0, 40, 200, 0}, "Dev M5"); var c2 = box.apply(new int[]{43, 200, 0, 43, 200, 0}, "Dev M6");
-                String r3 = gg.aurora.waypoint.Waypoints.merge(java.util.List.of(c1, c2));
+                String r3 = gg.aurora.waypoint.ZoneEditor.merge(java.util.List.of(c1, c2));
                 Aurora.LOGGER.info("[devwpui] merge boxes: err={} box={} size={} | L: err={} blocks={} | apart: err={} | M2 removed={}", r1, a1.blocks == null,
-                        a1.sizeText(), r2, b1.blocks == null ? -1 : b1.blocks.size(), r3, !gg.aurora.waypoint.Waypoints.LIST.contains(a2));
+                        a1.sizeText(), r2, b1.blocks == null ? -1 : b1.blocks.size(), r3, !gg.aurora.waypoint.WaypointStore.LIST.contains(a2));
                 var sc = new gg.aurora.waypoint.WaypointsScreen(null, null); mc.setScreen(sc);
-                sc.debugMulti(gg.aurora.waypoint.Waypoints.LIST.stream().filter(w -> w.name.equals("Dev Zone") || w.name.equals("Dev Shape")).toList()); }
+                sc.debugMulti(gg.aurora.waypoint.WaypointStore.LIST.stream().filter(w -> w.name.equals("Dev Zone") || w.name.equals("Dev Shape")).toList()); }
             if (tick == 208) shot(mc, "wpui_merge");
-            if (tick == 212) { mc.setScreen(null); gg.aurora.waypoint.Waypoints.LIST.removeIf(w -> w.name.startsWith("Dev "));
-                gg.aurora.waypoint.Waypoints.FOLDERS.removeIf(f -> f.name.startsWith("Dev ")); gg.aurora.waypoint.Waypoints.save(); mc.stop(); }
+            if (tick == 212) { mc.setScreen(null); gg.aurora.waypoint.WaypointStore.LIST.removeIf(w -> w.name.startsWith("Dev "));
+                gg.aurora.waypoint.WaypointStore.FOLDERS.removeIf(f -> f.name.startsWith("Dev ")); gg.aurora.waypoint.WaypointStore.save(); mc.stop(); }
             return;
         }
         if (Boolean.getBoolean("aurora.devping")) { // pings (item, danger, remote, off-screen), wheel, waypoint labels, settings
@@ -149,7 +149,7 @@ public final class DevWorld {
             if (tick == 30) {
                 net.minecraft.world.phys.Vec3 at = p.position().add(0, 0, 5);
                 cmd(mc, String.format(java.util.Locale.ROOT, "summon item %.1f %.1f %.1f {Item:{id:\"minecraft:diamond\",count:3},PickupDelay:32767,Age:-32768}", at.x, at.y + 1, at.z));
-                gg.aurora.waypoint.Waypoints.LIST.removeIf(w -> w.name.startsWith("Dev "));
+                gg.aurora.waypoint.WaypointStore.LIST.removeIf(w -> w.name.startsWith("Dev "));
                 String[] names = {"Dev Base", "Dev Mine", "Dev Farm", "Dev Portal", "Dev Tower"};
                 int[] cols = {0x4DA3FF, 0xFFD43A, 0x34C759, 0x6B5CFF, 0xE8473E};
                 for (int i = 0; i < 5; i++) {
@@ -158,12 +158,12 @@ public final class DevWorld {
                     w.x = (int) p.getX() - 16 + i * 8; w.y = (int) p.getY() + 2; w.z = (int) p.getZ() + 22 + i * 14;
                     w.dim = mc.level.dimension().identifier().toString();
                     w.icon = new String[]{"minecraft:red_bed", "minecraft:iron_pickaxe", "minecraft:wheat", "minecraft:obsidian", "minecraft:stone_bricks"}[i];
-                    gg.aurora.waypoint.Waypoints.LIST.add(w);
+                    gg.aurora.waypoint.WaypointStore.LIST.add(w);
                 }
                 gg.aurora.waypoint.Waypoint behind = new gg.aurora.waypoint.Waypoint();
                 behind.name = "Dev Behind"; behind.block = false; behind.x = (int) p.getX() + 30; behind.y = (int) p.getY(); behind.z = (int) p.getZ() - 40;
                 behind.dim = mc.level.dimension().identifier().toString();
-                gg.aurora.waypoint.Waypoints.LIST.add(behind);
+                gg.aurora.waypoint.WaypointStore.LIST.add(behind);
                 Settings.wpEdge = true;
             }
             if (tick == 50) { // item under the crosshair
@@ -204,7 +204,7 @@ public final class DevWorld {
             if (tick == 134) { gg.aurora.ui.SettingsScreen st = (gg.aurora.ui.SettingsScreen) mc.screen;
                 for (int i = 0; i < st.sectionCount(); i++) if (gg.aurora.ui.SettingsSections.build(st).get(i).name().equals("Pings")) st.debugSection(i); }
             if (tick == 150) shot(mc, "ping_settings_ping");
-            if (tick == 156) { gg.aurora.waypoint.Waypoints.LIST.removeIf(w -> w.name.startsWith("Dev ")); Settings.wpEdge = false; mc.stop(); }
+            if (tick == 156) { gg.aurora.waypoint.WaypointStore.LIST.removeIf(w -> w.name.startsWith("Dev ")); Settings.wpEdge = false; mc.stop(); }
             return;
         }
         if (Boolean.getBoolean("aurora.devsat")) { // saturation (contours dorés, aperçu) puis élytres d'une cape importée

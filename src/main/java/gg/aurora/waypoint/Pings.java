@@ -579,16 +579,16 @@ public final class Pings {
                 marker(g, p, s[0], s[1], dist, pop, a, now);
             } else {
                 float ang = Projector.clampToEdge(s, front, 20);
-                Waypoints.edgeArrow(g, s[0], s[1], ang, p.kind.color, a);
-                String d = Waypoints.distText(dist);
+                WaypointHud.edgeArrow(g, s[0], s[1], ang, p.kind.color, a);
+                String d = WaypointHud.distText(dist);
                 float ty = s[1] + (Math.sin(ang) > 0.5 ? -16 : 10);
-                Waypoints.shadowText(g, d, s[0] - Draw.width(d, 0.7f) / 2, ty, 0.7f, Draw.withAlpha(0xFFFFFF, a));
+                WaypointHud.shadowText(g, d, s[0] - Draw.width(d, 0.7f) / 2, ty, 0.7f, Draw.withAlpha(0xFFFFFF, a));
             }
         }
     }
 
     private static void marker(GuiGraphics g, Ping p, float x, float y, double dist, float scale, float a, long now) {
-        int col = p.kind.color, fg = Waypoints.contrast(col);
+        int col = p.kind.color, fg = WaypointHud.contrast(col);
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         g.pose().scale(scale, scale);
@@ -619,9 +619,9 @@ public final class Pings {
         Draw.rrect(g, -2, -2, 4, 4, 2, Draw.withAlpha(col, a));
         // text under the spot
         String title = p.title();
-        String sub = Waypoints.distText(dist) + (p.mine || p.ownerName.isEmpty() ? "" : "  ·  " + p.ownerName);
-        Waypoints.shadowText(g, title, -Draw.width(title, 0.85f) / 2, 5, 0.85f, Draw.withAlpha(0xFFFFFF, a));
-        Waypoints.shadowText(g, sub, -Draw.width(sub, 0.7f) / 2, 14, 0.7f, Draw.withAlpha(0xFFFFFF, 0.7f * a));
+        String sub = WaypointHud.distText(dist) + (p.mine || p.ownerName.isEmpty() ? "" : "  ·  " + p.ownerName);
+        WaypointHud.shadowText(g, title, -Draw.width(title, 0.85f) / 2, 5, 0.85f, Draw.withAlpha(0xFFFFFF, a));
+        WaypointHud.shadowText(g, sub, -Draw.width(sub, 0.7f) / 2, 14, 0.7f, Draw.withAlpha(0xFFFFFF, 0.7f * a));
         g.pose().popMatrix();
     }
 }

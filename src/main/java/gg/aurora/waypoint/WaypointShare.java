@@ -171,7 +171,7 @@ public final class WaypointShare {
                 cells.add(net.minecraft.core.BlockPos.asLong(w.x + x, w.y + y, w.z + z));
             }
             if (cells.isEmpty()) return null;
-            Waypoints.setBlocks(w, cells);
+            ZoneEditor.setBlocks(w, cells);
             return w;
         } catch (IOException | IllegalArgumentException | DataFormatException e) {
             return null;
@@ -332,7 +332,7 @@ public final class WaypointShare {
     /** Already saved: shows it. Otherwise: opens it as a new waypoint to review (name, folder) before creating it. */
     private static void open(Waypoint w, Screen parent) {
         Minecraft mc = Minecraft.getInstance();
-        Waypoint same = Waypoints.duplicateOf(w);
+        Waypoint same = WaypointStore.duplicateOf(w);
         if (same != null) {
             Toasts.push(Icons.PIN, "Already saved", same.name, false);
             mc.setScreen(WaypointsScreen.editing(same));
@@ -354,7 +354,7 @@ public final class WaypointShare {
         String who = text.substring(0, m.start()).trim();
         String plain = readable(w);
         if (who.endsWith(plain)) who = who.substring(0, who.length() - plain.length()).trim();
-        boolean saved = Waypoints.duplicateOf(w) != null;
+        boolean saved = WaypointStore.duplicateOf(w) != null;
         MutableComponent card = Component.literal("[Waypoint] ").withStyle(ChatFormatting.AQUA);
         if (!who.isEmpty()) card.append(Component.literal(who + " ").withStyle(ChatFormatting.GRAY));
         card.append(Component.literal(w.name).withStyle(Style.EMPTY.withColor(w.color)));
@@ -383,7 +383,7 @@ public final class WaypointShare {
             default -> w.dim;
         };
         double d = Math.sqrt(mc.player.distanceToSqr((w.minX() + w.maxX() + 1) / 2.0, (w.minY() + w.maxY() + 1) / 2.0, (w.minZ() + w.maxZ() + 1) / 2.0));
-        return "  ·  " + Waypoints.distText(d);
+        return "  ·  " + WaypointHud.distText(d);
     }
 
     // ===================================================================== teleport (operators)
@@ -398,7 +398,7 @@ public final class WaypointShare {
         if (mc.getConnection() == null) return;
         String here = mc.level == null ? "" : mc.level.dimension().identifier().toString();
         // pile au-dessus : centre du bloc, ou du haut de la zone
-        double[] t = Waypoints.topOf(w);
+        double[] t = ZoneEditor.topOf(w);
         String pos = fmt(t[0]) + " " + fmt(t[1]) + " " + fmt(t[2]);
         if (here.equals(w.dim)) mc.getConnection().sendCommand("tp @s " + pos);
         else if (!validDim(w.dim)) Toasts.push(Icons.INFO, "Teleport", "Unknown dimension: " + w.dim, false);

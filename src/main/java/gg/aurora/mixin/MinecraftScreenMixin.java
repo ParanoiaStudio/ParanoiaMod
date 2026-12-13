@@ -42,6 +42,6 @@ public class MinecraftScreenMixin {
     @Inject(method = "setScreen", at = @At("HEAD"), cancellable = true)
     private void aurora$zoneEscape(Screen screen, CallbackInfo ci) {
         // Minecraft.getInstance(): on 26.2+ this mixin targets Gui, so this is not Minecraft
-        if (screen instanceof PauseScreen && gg.aurora.waypoint.Waypoints.escapeCancelsZone(Minecraft.getInstance())) ci.cancel();
+        if (screen instanceof PauseScreen && gg.aurora.waypoint.ZoneEditor.escapeCancelsZone(Minecraft.getInstance())) ci.cancel();
     }
 }

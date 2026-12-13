@@ -135,7 +135,7 @@ public class WaypointsScreen extends Screen {
             syncBulk();
             return;
         }
-        if (creating == null || selected != creating) Waypoints.save();
+        if (creating == null || selected != creating) WaypointStore.save();
     }
 
     /** Copies what was changed on the group card to every selected waypoint. */
@@ -156,7 +156,7 @@ public class WaypointsScreen extends Screen {
             any = true;
         }
         snap = proxy.copy();
-        if (any) Waypoints.save();
+        if (any) WaypointStore.save();
     }
 
     /** Waypoints of the list in display order (only what the search / filter shows). */
@@ -245,28 +245,28 @@ public class WaypointsScreen extends Screen {
 
     private int count(Waypoint.Folder f) {
         int n = 0;
-        for (Waypoint w : Waypoints.LIST) if (w.folder.equals(f.id) && matches(w)) n++;
+        for (Waypoint w : WaypointStore.LIST) if (w.folder.equals(f.id) && matches(w)) n++;
         return n;
     }
 
     private void rebuild(float top) {
         lines.clear();
         float y = top;
-        for (Waypoint.Folder f : Waypoints.FOLDERS) {
+        for (Waypoint.Folder f : WaypointStore.FOLDERS) {
             lines.add(new Line(f, 0, y, FOLDER_H));
             y += FOLDER_H;
             if (f.collapsed) continue;
-            for (Waypoint w : Waypoints.LIST) {
+            for (Waypoint w : WaypointStore.LIST) {
                 if (w.folder.equals(f.id) && matches(w)) {
                     lines.add(new Line(w, 1, y, ROW_H));
                     y += ROW_H;
                 }
             }
         }
-        boolean header = !Waypoints.FOLDERS.isEmpty();
+        boolean header = !WaypointStore.FOLDERS.isEmpty();
         boolean any = false;
-        for (Waypoint w : Waypoints.LIST) {
-            if (Waypoints.folder(w.folder) != null || !matches(w)) continue;
+        for (Waypoint w : WaypointStore.LIST) {
+            if (WaypointStore.folder(w.folder) != null || !matches(w)) continue;
             if (header && !any) {
                 lines.add(new Line(NO_FOLDER, 0, y, FOLDER_H));
                 y += FOLDER_H;
@@ -311,7 +311,7 @@ public class WaypointsScreen extends Screen {
         // ---- header
         // titre en Space Grotesk, comme les autres pages du client
         Draw.text(g, Draw.title("Waypoints"), wx + 12, wy + 7 + 15.5f * 0.42f, 0.42f, Draw.withAlpha(Theme.TEXT, a));
-        String sub = Waypoints.LIST.size() + " here  ·  " + key(Waypoints.openKey) + ": open  ·  " + key(Waypoints.addKey) + ": add at the aimed block";
+        String sub = WaypointStore.LIST.size() + " here  ·  " + key(Waypoints.openKey) + ": open  ·  " + key(Waypoints.addKey) + ": add at the aimed block";
         Draw.text(g, sub, wx + 20 + Draw.width(Draw.title("Waypoints"), 0.42f), wy + 11, 0.75f, Draw.withAlpha(Theme.TEXT_MUTED, a));
         float cx = wx + ww - 22, cy = wy + 6;
         float iw = Draw.width("Import code", 0.65f);
@@ -401,9 +401,9 @@ public class WaypointsScreen extends Screen {
         float by = ly + lh - 21, bw = (lw - 16) / 3;
         editor.action(g, "+ Waypoint", lx + 5, by, bw, 16, true, false, mx, my, a, this::newWaypoint);
         editor.action(g, "+ Zone", lx + 8 + bw, by, bw, 16, false, false, mx, my, a, () -> {
-            Waypoints.save();
+            WaypointStore.save();
             minecraft.setScreen(null);
-            Waypoints.startZone();
+            ZoneEditor.startZone();
         });
         editor.action(g, "+ Folder", lx + 11 + bw * 2, by, bw, 16, false, false, mx, my, a, () -> {
             Waypoint.Folder f = addFolder();
@@ -416,7 +416,7 @@ public class WaypointsScreen extends Screen {
     private String dropFolder(Line l) {
         if (l.item() instanceof Waypoint.Folder f) return f.id;
         if (l.item() == NO_FOLDER) return "";
-        if (l.item() instanceof Waypoint w && w != drag) return Waypoints.folder(w.folder) != null ? w.folder : "";
+        if (l.item() instanceof Waypoint w && w != drag) return WaypointStore.folder(w.folder) != null ? w.folder : "";
         return null;
     }
 
@@ -535,10 +535,10 @@ public class WaypointsScreen extends Screen {
 
     Waypoint.Folder addFolder() {
         Waypoint.Folder f = new Waypoint.Folder();
-        f.name = "Folder " + (Waypoints.FOLDERS.size() + 1);
-        f.color = WaypointRows.Palette.COLORS[(Waypoints.FOLDERS.size() + 4) % WaypointRows.Palette.COLORS.length];
-        Waypoints.FOLDERS.add(f);
-        Waypoints.save();
+        f.name = "Folder " + (WaypointStore.FOLDERS.size() + 1);
+        f.color = WaypointRows.Palette.COLORS[(WaypointStore.FOLDERS.size() + 4) % WaypointRows.Palette.COLORS.length];
+        WaypointStore.FOLDERS.add(f);
+        WaypointStore.save();
         return f;
     }
 
@@ -619,7 +619,7 @@ public class WaypointsScreen extends Screen {
                         press(w, mx, my);
                     }
                 }
-                if (eye || l.item() instanceof Waypoint.Folder) Waypoints.save(); // visibility / folding: selecting writes nothing
+                if (eye || l.item() instanceof Waypoint.Folder) WaypointStore.save(); // visibility / folding: selecting writes nothing
                 click(1.05f);
                 return true;
             }
@@ -654,7 +654,7 @@ public class WaypointsScreen extends Screen {
         if (drag != null) {
             if (!dragging && Math.hypot(event.x() - dragX, event.y() - dragY) > 4) {
                 pressWp = null; // moved: it is a drag, not a long press
-                if (!Waypoints.FOLDERS.isEmpty()) dragging = true;
+                if (!WaypointStore.FOLDERS.isEmpty()) dragging = true;
             }
             if (dragging) return true;
         }
@@ -694,9 +694,9 @@ public class WaypointsScreen extends Screen {
                 List<Waypoint> moving = multi.contains(drag) ? new ArrayList<>(multi) : List.of(drag);
                 if (to != null && moving.stream().anyMatch(q -> !q.folder.equals(to))) {
                     for (Waypoint q : moving) q.folder = to;
-                    Waypoint.Folder f = Waypoints.folder(to);
+                    Waypoint.Folder f = WaypointStore.folder(to);
                     if (f != null) f.collapsed = false;
-                    Waypoints.save();
+                    WaypointStore.save();
                     click(1.3f);
                 }
                 break;
@@ -803,7 +803,7 @@ public class WaypointsScreen extends Screen {
                 gg.aurora.ui.Toasts.push(Icons.INFO, "Teleport", "You need to be an operator", false);
                 return true;
             }
-            Waypoints.save();
+            WaypointStore.save();
             WaypointShare.teleport(w);
             minecraft.setScreen(null);
             return true;
@@ -823,8 +823,8 @@ public class WaypointsScreen extends Screen {
 
     @Override
     public void onClose() {
-        Waypoints.save();
-        Waypoints.flush();
+        WaypointStore.save();
+        WaypointStore.flush();
         minecraft.setScreen(parent);
     }
 }

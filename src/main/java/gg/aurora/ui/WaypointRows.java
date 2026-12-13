@@ -1,7 +1,8 @@
 package gg.aurora.ui;
 
 import gg.aurora.waypoint.Waypoint;
-import gg.aurora.waypoint.Waypoints;
+import gg.aurora.waypoint.WaypointHud;
+import gg.aurora.waypoint.WaypointStore;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 
@@ -222,7 +223,7 @@ public final class WaypointRows {
                 Draw.ring(g, px, py, cw, 44, 7, Draw.withAlpha(0xFFFFFF, (sel ? 0.9f : hv ? 0.3f : 0.06f) * a));
                 g.enableScissor((int) px, (int) py, (int) (px + cw), (int) (py + 44));
                 w.preset = i;
-                Waypoints.drawLabel(g, Minecraft.getInstance().font, w, px + cw / 2, py + 22, 24, 0.62f);
+                WaypointHud.drawLabel(g, Minecraft.getInstance().font, w, px + cw / 2, py + 22, 24, 0.62f);
                 g.disableScissor();
                 String name = Waypoint.PRESETS[i];
                 float sc = Math.min(0.68f, (cw - 4) / Math.max(1, Draw.width(name, 1f)));
@@ -271,8 +272,8 @@ public final class WaypointRows {
             boolean r = super.click(h, mx, my, x, y, width);
             if (r) {
                 gg.aurora.Settings.wpDefaultPreset = w.preset;
-                for (Waypoint o : Waypoints.LIST) o.preset = w.preset;
-                Waypoints.save();
+                for (Waypoint o : WaypointStore.LIST) o.preset = w.preset;
+                WaypointStore.save();
             }
             return r;
         }
@@ -310,7 +311,7 @@ public final class WaypointRows {
                 float cx = x + width * (1 + 2 * i) / 6f, cy = y + 46;
                 if (gg.aurora.Settings.wpMaxDistance > 0 && DIST[i] > gg.aurora.Settings.wpMaxDistance)
                     Draw.centered(g, "hidden", cx, cy - 8, 0.7f, Draw.withAlpha(0xFFFFFF, 0.4f * a));
-                else Waypoints.drawAt(g, font, w, cx, cy, DIST[i], false, a);
+                else WaypointHud.drawAt(g, font, w, cx, cy, DIST[i], false, a);
                 Draw.centered(g, Math.round(DIST[i]) + " blocks away", cx, y + height() - 10, 0.62f, Draw.withAlpha(0xFFFFFF, 0.55f * a));
             }
             g.disableScissor();
@@ -336,7 +337,7 @@ public final class WaypointRows {
         private java.util.List<String[]> chips() {
             java.util.List<String[]> c = new java.util.ArrayList<>();
             c.add(new String[]{"", "No folder"});
-            for (Waypoint.Folder f : Waypoints.FOLDERS) c.add(new String[]{f.id, f.name});
+            for (Waypoint.Folder f : WaypointStore.FOLDERS) c.add(new String[]{f.id, f.name});
             c.add(new String[]{null, "+ New folder"});
             return c;
         }
@@ -388,7 +389,7 @@ public final class WaypointRows {
                 Draw.ring(g, b[0], b[1], b[2], b[3], 4, Draw.withAlpha(0xFFFFFF, (sel ? 0.5f : hv ? 0.3f : 0.12f) * a));
                 float tx = b[0] + 5;
                 if (id != null && !id.isEmpty()) {
-                    Waypoint.Folder f = Waypoints.folder(id);
+                    Waypoint.Folder f = WaypointStore.folder(id);
                     if (f != null) Draw.rect(g, b[0] + 5, b[1] + b[3] / 2 - 2.5f, 5, 5, Draw.withAlpha(f.color, a));
                     tx += 8;
                 } else if (id != null) {

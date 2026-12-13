@@ -61,7 +61,7 @@ final class WaypointEditor {
         screen.eh = screen.lh;
         screen.fieldOrder.clear();
         Draw.rrect(g, screen.ex, screen.ey, screen.ew, screen.eh, 8, Draw.withAlpha(0x000000, 0.22f * a));
-        screen.multi.removeIf(w -> !Waypoints.LIST.contains(w));
+        screen.multi.removeIf(w -> !WaypointStore.LIST.contains(w));
         if (!screen.multi.isEmpty()) {
             g.enableScissor((int) screen.ex, (int) screen.ey, (int) (screen.ex + screen.ew), (int) (screen.ey + screen.eh));
             bulkCard(g, mx, my, a);
@@ -101,13 +101,13 @@ final class WaypointEditor {
             g.fill((int) (pvx + 3 + i * 8), (int) (top + 3 + j * 8), (int) Math.min(pvx + pvw - 3, pvx + 3 + i * 8 + 8),
                     (int) Math.min(top + pvh - 3, top + 3 + j * 8 + 8), Draw.withAlpha(0x343A45, a));
         double d = screen.distance(w);
-        Waypoints.drawLabel(g, Minecraft.getInstance().font, w, pvx + pvw / 2, top + pvh / 2 + 7, d < 0 ? 50 : d, 0.85f);
+        WaypointHud.drawLabel(g, Minecraft.getInstance().font, w, pvx + pvw / 2, top + pvh / 2 + 7, d < 0 ? 50 : d, 0.85f);
         float nameW = pvx - 8 - x0;
         bigField(g, new Field("name", () -> w.name, v -> w.name = v, 32, false), x0 - 3, top - 2, nameW + 3, isNew ? "Name your waypoint" : "Name", mx, my, a);
-        Waypoint.Folder in = Waypoints.folder(w.folder);
+        Waypoint.Folder in = WaypointStore.folder(w.folder);
         StringBuilder meta = new StringBuilder(dimName(w.dim));
         if (w.area) meta.append("  ·  ").append(w.sizeText());
-        if (d >= 0) meta.append("  ·  ").append(Waypoints.distText(d));
+        if (d >= 0) meta.append("  ·  ").append(WaypointHud.distText(d));
         float mxo = x0;
         if (isNew) {
             String t = w.area ? "New zone" : "New";
@@ -134,10 +134,10 @@ final class WaypointEditor {
             rx -= Draw.width("Reselect", 0.65f);
             link(g, "Reselect", rx, y + 0.5f, mx, my, a, () -> {
                 // la zone reste en place : ses coins ne changent qu'une fois la nouvelle sélection confirmée
-                Waypoints.save();
+                WaypointStore.save();
                 Minecraft.getInstance().setScreen(null);
-                if (shaped) Waypoints.startBlocks(w);
-                else Waypoints.startZone(w);
+                if (shaped) ZoneEditor.startBlocks(w);
+                else ZoneEditor.startZone(w);
             });
             rx -= 10;
         }
@@ -231,9 +231,9 @@ final class WaypointEditor {
             });
             action(g, w.area ? "Create zone" : "Create waypoint", x0, by, W - cw - bg, bh, true, false, mx, my, a, () -> {
                 if (w.name.isBlank()) w.name = w.area ? "Zone" : "Waypoint";
-                Waypoints.LIST.add(w);
+                WaypointStore.LIST.add(w);
                 screen.creating = null;
-                Waypoints.save();
+                WaypointStore.save();
                 screen.select(w);
             });
         } else {
@@ -244,8 +244,8 @@ final class WaypointEditor {
             action(g, "Duplicate", x0 + third + bg, by, third, bh, false, false, mx, my, a, () -> {
                 Waypoint c = w.copy();
                 c.name = w.name + " (copy)";
-                Waypoints.LIST.add(c);
-                Waypoints.save();
+                WaypointStore.LIST.add(c);
+                WaypointStore.save();
                 screen.select(c);
             });
             action(g, locked ? "Locked" : confirm ? "Sure?" : "Delete", x0 + 2 * (third + bg), by, third, bh, false, !locked, mx, my, a, () -> {
@@ -254,8 +254,8 @@ final class WaypointEditor {
                     confirmDeleteUntil = System.currentTimeMillis() + 2500;
                     return;
                 }
-                Waypoints.LIST.remove(w);
-                Waypoints.save();
+                WaypointStore.LIST.remove(w);
+                WaypointStore.save();
                 screen.select(null);
             });
         }
@@ -421,7 +421,7 @@ final class WaypointEditor {
         boolean confirm = System.currentTimeMillis() < confirmDeleteUntil;
         int locked = 0;
         for (Waypoint q : ws) {
-            Waypoint.Folder f = Waypoints.folder(q.folder);
+            Waypoint.Folder f = WaypointStore.folder(q.folder);
             if (f != null && f.locked) locked++;
         }
         int deletable = n - locked;
@@ -430,10 +430,10 @@ final class WaypointEditor {
             for (Waypoint q : ws) {
                 Waypoint c = q.copy();
                 c.name = q.name + " (copy)";
-                Waypoints.LIST.add(c);
+                WaypointStore.LIST.add(c);
                 copies.add(c);
             }
-            Waypoints.save();
+            WaypointStore.save();
             screen.multi.clear();
             screen.multi.addAll(copies);
         });
@@ -445,7 +445,7 @@ final class WaypointEditor {
                     return;
                 }
                 confirmMergeUntil = 0;
-                String err = Waypoints.merge(ws);
+                String err = ZoneEditor.merge(ws);
                 if (err != null) {
                     gg.aurora.ui.Toasts.push(Icons.INFO, "Merge", err, false);
                     return;
@@ -462,10 +462,10 @@ final class WaypointEditor {
                 return;
             }
             for (Waypoint q : ws) {
-                Waypoint.Folder f = Waypoints.folder(q.folder);
-                if (f == null || !f.locked) Waypoints.LIST.remove(q);
+                Waypoint.Folder f = WaypointStore.folder(q.folder);
+                if (f == null || !f.locked) WaypointStore.LIST.remove(q);
             }
-            Waypoints.save();
+            WaypointStore.save();
             confirmDeleteUntil = 0;
             screen.multi.clear();
             screen.selected = null;
@@ -477,7 +477,7 @@ final class WaypointEditor {
         Draw.icon(g, Icons.FOLDER, x0 + 6, top + 9, 12, Draw.withAlpha(f.color, a));
         bigField(g, new Field("name", () -> f.name, v -> f.name = v, 32, false), x0 + 13, top, W - 13, "Folder name", mx, my, a);
         int n = 0;
-        for (Waypoint w : Waypoints.LIST) if (w.folder.equals(f.id)) n++;
+        for (Waypoint w : WaypointStore.LIST) if (w.folder.equals(f.id)) n++;
         Draw.text(g, n + (n == 1 ? " waypoint" : " waypoints"), x0 + 16, top + 23.5f, 0.72f, Draw.withAlpha(Theme.TEXT_MUTED, a));
         float y = top + 46;
         Draw.rect(g, x0, y - 5, W, 1, Draw.withAlpha(0xFFFFFF, 0.06f * a));
@@ -502,9 +502,9 @@ final class WaypointEditor {
                         confirmDeleteUntil = System.currentTimeMillis() + 2500;
                         return;
                     }
-                    for (Waypoint w : Waypoints.LIST) if (w.folder.equals(f.id)) w.folder = "";
-                    Waypoints.FOLDERS.remove(f);
-                    Waypoints.save();
+                    for (Waypoint w : WaypointStore.LIST) if (w.folder.equals(f.id)) w.folder = "";
+                    WaypointStore.FOLDERS.remove(f);
+                    WaypointStore.save();
                     screen.select(null);
                 });
     }
@@ -649,7 +649,7 @@ final class WaypointEditor {
     /** Folder chips that wrap: No folder, each folder, + New. Returns the next y. */
     float folderChips(GuiGraphics g, Waypoint w, float x, float y, float colW, int mx, int my, float a) {
         float cx = x, cy = y, h = L(14, 17), gp = L(3, 5);
-        List<Waypoint.Folder> fs = Waypoints.FOLDERS;
+        List<Waypoint.Folder> fs = WaypointStore.FOLDERS;
         for (int i = -1; i <= fs.size(); i++) {
             Waypoint.Folder f = i >= 0 && i < fs.size() ? fs.get(i) : null;
             boolean add = i == fs.size();
@@ -703,7 +703,7 @@ final class WaypointEditor {
             if (sel) Draw.ring(g, tx, y, tw, th, 5, Draw.withAlpha(0xFFFFFF, 0.9f * a));
             g.enableScissor((int) tx + 1, (int) y + 1, (int) (tx + tw - 1), (int) (y + th - 1));
             w.preset = i;
-            Waypoints.drawLabel(g, Minecraft.getInstance().font, w, tx + tw / 2, y + th / 2 + 7, 24, L(0.5f, 0.6f));
+            WaypointHud.drawLabel(g, Minecraft.getInstance().font, w, tx + tw / 2, y + th / 2 + 7, 24, L(0.5f, 0.6f));
             if (i == Waypoint.NONE) Draw.centered(g, "None", tx + tw / 2, y + th / 2 - 3, 0.6f, Draw.withAlpha(Theme.TEXT_DIM, a));
             g.disableScissor();
             if (hv) tooltip(g, Waypoint.PRESETS[i], tx + tw / 2, y - 11, a);
@@ -873,7 +873,7 @@ final class WaypointEditor {
         screen.pointer |= hv;
         Draw.rrect(g, cx, y - 1.5f, chipW, s + 3, (s + 3) / 2, Draw.withAlpha(known ? (hv ? Theme.ROW_HOVER : Theme.ROW) : w.color, a));
         if (!known) Draw.ring(g, cx - 2, y - 3.5f, chipW + 4, s + 7, (s + 7) / 2, Draw.withAlpha(0xFFFFFF, 0.9f * a));
-        Draw.centered(g, "#", cx + chipW / 2, y + s / 2 - 3, 0.75f, Draw.withAlpha(known ? Theme.TEXT_DIM : Waypoints.contrast(w.color), a));
+        Draw.centered(g, "#", cx + chipW / 2, y + s / 2 - 3, 0.75f, Draw.withAlpha(known ? Theme.TEXT_DIM : WaypointHud.contrast(w.color), a));
         if (hv) tooltip(g, "Custom color", cx + chipW / 2, y - 13, a);
         hit(cx, y - 1.5f, chipW, s + 3, () -> {
             hexEdit = true;
@@ -942,7 +942,7 @@ final class WaypointEditor {
             Draw.rrect(g, tx, ry + 2, tw, th, 4, Draw.withAlpha(0x2A2F38, a));
             g.enableScissor((int) tx + 1, (int) ry + 3, (int) (tx + tw - 1), (int) (ry + 2 + th - 1));
             w.preset = i;
-            Waypoints.drawLabel(g, Minecraft.getInstance().font, w, tx + tw / 2, ry + 2 + th / 2 + 6, 24, 0.55f);
+            WaypointHud.drawLabel(g, Minecraft.getInstance().font, w, tx + tw / 2, ry + 2 + th / 2 + 6, 24, 0.55f);
             g.disableScissor();
             Draw.text(g, Waypoint.PRESETS[i], tx + tw + 8, ry + rh / 2 - 3.2f, 0.8f, Draw.withAlpha(sel ? Theme.TEXT : Theme.TEXT_DIM, a));
             if (sel) Draw.icon(g, Icons.CHECK, px + pw - 12, ry + rh / 2, 7, Draw.withAlpha(Theme.TEXT, a));

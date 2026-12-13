@@ -90,7 +90,7 @@ public class AuroraClient implements ClientModInitializer {
             float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
             // lumière additive de tous les effets : un seul appel de dessin par texture, à la fin
             var fx = gg.aurora.render.FxBatch.begin(ctx.consumers());
-            gg.aurora.waypoint.Waypoints.renderWorld(ctx.matrices(), fx, cam);
+            gg.aurora.waypoint.WaypointWorldRenderer.renderWorld(ctx.matrices(), fx, cam);
             gg.aurora.waypoint.Pings.renderWorld(ctx.matrices(), fx, cam);
             gg.aurora.module.CombatModules.renderHitboxes(ctx.matrices(), fx, cam, pt);
             { long t_ = gg.aurora.Prof.start(); gg.aurora.module.VisualModules.renderWorld(ctx.matrices(), fx, cam, pt); gg.aurora.Prof.stop(gg.aurora.Prof.VISUAL_WORLD, t_); }
@@ -162,7 +162,7 @@ public class AuroraClient implements ClientModInitializer {
             Config.save();
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
-            gg.aurora.waypoint.Waypoints.flush();
+            gg.aurora.waypoint.WaypointStore.flush();
             Modules.restoreGamma();
             gg.aurora.media.MediaBridge.stop();
             Config.save();
@@ -179,7 +179,7 @@ public class AuroraClient implements ClientModInitializer {
         });
 
         // étiquettes des waypoints : sous tous les autres éléments du HUD
-        HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath(MOD_ID, "waypoints"), gg.aurora.waypoint.Waypoints::renderHud);
+        HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath(MOD_ID, "waypoints"), gg.aurora.waypoint.WaypointHud::renderHud);
         HudElementRegistry.attachElementAfter(Identifier.fromNamespaceAndPath(MOD_ID, "waypoints"), Identifier.fromNamespaceAndPath(MOD_ID, "pings"),
                 gg.aurora.waypoint.Pings::renderHud);
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "modules"), (g, delta) -> {

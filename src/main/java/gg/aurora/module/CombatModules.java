@@ -7,7 +7,7 @@ import gg.aurora.mixin.GameRendererAccessor;
 import gg.aurora.render.Filters;
 import gg.aurora.ui.Icons;
 import gg.aurora.ui.Rows;
-import gg.aurora.waypoint.Waypoints;
+import gg.aurora.waypoint.WaypointWorldRenderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -174,7 +174,7 @@ public final class CombatModules {
             int col = e == target ? tc : base;
             int hurt = e instanceof LivingEntity le && le.hurtTime > 0 ? 1 : 0;
             if (hurt == 1) col = 0xFF4A4A;
-            Waypoints.box(vc, m, (float) b.minX, (float) b.minY, (float) b.minZ, (float) b.maxX, (float) b.maxY, (float) b.maxZ,
+            WaypointWorldRenderer.box(vc, m, (float) b.minX, (float) b.minY, (float) b.minZ, (float) b.maxX, (float) b.maxY, (float) b.maxZ,
                     fill ? (0x22 << 24) | col : 0, 0xE0000000 | col);
             if (look && e instanceof LivingEntity le) {
                 Vec3 eye = new Vec3(b.getCenter().x, b.minY + le.getEyeHeight(), b.getCenter().z);
