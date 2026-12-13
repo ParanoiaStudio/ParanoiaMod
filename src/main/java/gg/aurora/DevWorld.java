@@ -53,6 +53,94 @@ public final class DevWorld {
             if (tick == 800) mc.stop();
             return;
         }
+        if (Boolean.getBoolean("aurora.devwpnew")) { // waypoints: groups, templates, styles, tools, menu size
+            var W = gg.aurora.waypoint.WaypointStore.LIST;
+            String dim = mc.level.dimension().identifier().toString();
+            if (tick == 20) { cmd(mc, "gamemode creative @a"); cmd(mc, "time set 6000"); cmd(mc, "weather clear"); mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                p.setYRot(0); p.setXRot(8);
+                W.removeIf(w -> w.name.startsWith("Dev "));
+                gg.aurora.waypoint.LabelStyles.Style st = new gg.aurora.waypoint.LabelStyles.Style();
+                st.name = "Dev Stacked"; st.layout = 1; st.icon.scale = 1.6f; st.distance.show = 1; st.block = false;
+                gg.aurora.waypoint.LabelStyles.all().add(st);
+                gg.aurora.waypoint.Waypoint.Group far = new gg.aurora.waypoint.Waypoint.Group(); far.name = "Dev Trap"; far.color = 0xFF9A2E;
+                gg.aurora.waypoint.WaypointStore.GROUPS.add(far);
+                int bx = (int) Math.floor(p.getX()), by = (int) Math.floor(p.getY()) - 1, bz = (int) Math.floor(p.getZ());
+                String[] names = {"Dev Pull", "Dev Ladders", "Dev Plate"};
+                for (int i = 0; i < 3; i++) { // 60 blocks ahead: folds into one label
+                    var w = new gg.aurora.waypoint.Waypoint(); w.name = names[i]; w.dim = dim; w.group = far.id; w.color = 0x34C759;
+                    w.x = bx - 2 + i * 2; w.y = by; w.z = bz + 60; W.add(w); }
+                for (int i = 0; i < 3; i++) { // 8 blocks ahead: same group shape but near, unfolded
+                    var w = new gg.aurora.waypoint.Waypoint(); w.name = "Dev Near " + i; w.dim = dim; w.color = 0x4DA3FF;
+                    w.x = bx - 3 + i * 3; w.y = by; w.z = bz + 8; w.locked = i == 0; W.add(w); }
+                var base = new gg.aurora.waypoint.Waypoint(); base.name = "Dev Base"; base.dim = dim; base.style = st.id; base.icon = "minecraft:red_bed";
+                base.x = bx + 6; base.y = by + 2; base.z = bz + 20; W.add(base);
+                try { // a Xaero world to import
+                    java.nio.file.Path xd = mc.gameDirectory.toPath().resolve("xaero/minimap/Dev_Xaero/dim%0");
+                    java.nio.file.Files.createDirectories(xd);
+                    java.nio.file.Files.writeString(xd.resolve("mw$default_1.txt"), "#\nsets:gui.xaero_default\n"
+                            + "waypoint:Dev X Home:H:" + (bx + 3) + ":" + by + ":" + (bz - 12) + ":10:false:0:gui.xaero_default:false:0:0:false\n"
+                            + "waypoint:Dev X a§§b:A:" + (bx - 4) + ":~:" + (bz - 12) + ":12:false:0:gui.xaero_default:false:0:0:false\n");
+                } catch (java.io.IOException e) { throw new RuntimeException(e); }
+                Aurora.LOGGER.info("[devwpnew] xaero worlds found: {}", gg.aurora.waypoint.XaeroImport.worlds().size());
+            }
+            if (tick == 40) shot(mc, "wpnew_world");
+            if (tick == 44) mc.setScreen(new gg.aurora.waypoint.WaypointsScreen(null, null));
+            if (tick == 47) ((gg.aurora.waypoint.WaypointsScreen) mc.screen).debugBox(0, 2, false);
+            if (tick == 50) shot(mc, "wpnew_box");
+            if (tick == 51) ((gg.aurora.waypoint.WaypointsScreen) mc.screen).debugBox(0, 2, true);
+            if (tick == 54) { shot(mc, "wpnew_bar");
+                // merge of plain waypoints 3 blocks apart: refused while blocks must touch, one zone with gaps allowed
+                var near = new java.util.ArrayList<>(W.stream().filter(w -> w.name.startsWith("Dev Near")).toList());
+                String linked = gg.aurora.waypoint.ZoneEditor.merge(near);
+                Settings.wpBlocksLinked = false;
+                String free = gg.aurora.waypoint.ZoneEditor.merge(near);
+                Settings.wpBlocksLinked = true;
+                Aurora.LOGGER.info("[devwpnew] merge points: linked={} | free={} -> {} area={} blocks={}", linked, free, near.get(0).name,
+                        near.get(0).area, near.get(0).blocks == null ? -1 : near.get(0).blocks.size()); }
+            if (tick == 56) ((gg.aurora.waypoint.WaypointsScreen) mc.screen).debugSelect(gg.aurora.waypoint.WaypointStore.GROUPS.stream()
+                    .filter(g -> g.name.equals("Dev Trap")).findFirst().orElse(null));
+            if (tick == 64) shot(mc, "wpnew_group");
+            if (tick == 66) { var gr = gg.aurora.waypoint.WaypointStore.GROUPS.stream().filter(g -> g.name.equals("Dev Trap")).findFirst().orElseThrow();
+                var t = gg.aurora.waypoint.Templates.create(mc, gr); t.name = "Dev Template";
+                ((gg.aurora.waypoint.WaypointsScreen) mc.screen).debugTools(); }
+            if (tick == 70) { gg.aurora.waypoint.Templates.all().removeIf(t -> t.name.startsWith("Dev ")); } // empty page first
+            if (tick == 72) shot(mc, "wpnew_tools_empty");
+            if (tick == 73) { var gr = gg.aurora.waypoint.WaypointStore.GROUPS.stream().filter(g -> g.name.equals("Dev Trap")).findFirst().orElseThrow();
+                gg.aurora.waypoint.Templates.create(mc, gr).name = "Dev Template"; }
+            if (tick == 76) shot(mc, "wpnew_tools");
+            if (tick == 78) { // turn a quarter right and paste: the 3 waypoints must come out turned (west instead of south)
+                p.setYRot(90);
+                var t = gg.aurora.waypoint.Templates.all().stream().filter(x -> x.name.equals("Dev Template")).findFirst().orElseThrow();
+                int n = gg.aurora.waypoint.Templates.apply(mc, t);
+                var pg = gg.aurora.waypoint.WaypointStore.GROUPS.get(gg.aurora.waypoint.WaypointStore.GROUPS.size() - 1);
+                var pasted = W.stream().filter(w -> w.name.equals("Dev Pull") && w.group.equals(pg.id)).findFirst().orElse(null);
+                Aurora.LOGGER.info("[devwpnew] pasted {} · player {} {} · pull {} {} (expected x ~ -60, z ~ 0 from the player)", n,
+                        (int) Math.floor(p.getX()), (int) Math.floor(p.getZ()), pasted == null ? "?" : pasted.x, pasted == null ? "?" : pasted.z);
+                int xi = gg.aurora.waypoint.XaeroImport.importWorld(mc.gameDirectory.toPath().resolve("xaero/minimap/Dev_Xaero"));
+                Aurora.LOGGER.info("[devwpnew] xaero imported {}: {}", xi, W.stream().filter(w -> w.name.startsWith("Dev X")).map(w -> w.name + "@" + w.y + (w.locked ? " locked" : "")).toList());
+                p.setYRot(0);
+                var sc = (gg.aurora.waypoint.WaypointsScreen) mc.screen;
+                sc.debugSelect(W.stream().filter(w -> w.name.equals("Dev Base")).findFirst().orElse(null)); sc.debugStyleMenu(); }
+            if (tick == 88) shot(mc, "wpnew_stylemenu");
+            if (tick == 90) mc.setScreen(new gg.aurora.waypoint.LabelStyleScreen(null));
+            if (tick == 104) shot(mc, "wpnew_styles");
+            if (tick == 106) { Settings.wpMenuScale = 1.25f; Settings.wpSort = 1; mc.setScreen(new gg.aurora.waypoint.WaypointsScreen(null, null)); }
+            if (tick == 118) shot(mc, "wpnew_zoom");
+            if (tick == 120) { Settings.wpMenuScale = 1f; Settings.wpSort = 0; mc.setScreen(null); }
+            if (tick == 124) { // hide key with a 30 block range: the near ones stay, the trap 60 blocks away goes
+                Settings.wpHideRange = 30; gg.aurora.waypoint.Waypoints.hidden = true; }
+            if (tick == 132) shot(mc, "wpnew_hidden");
+            if (tick == 134) { gg.aurora.waypoint.Waypoints.hidden = false; Settings.wpHideRange = 100;
+                W.removeIf(w -> w.name.startsWith("Dev "));
+                gg.aurora.waypoint.WaypointStore.FOLDERS.removeIf(f -> f.name.startsWith("Xaero · Dev"));
+                gg.aurora.waypoint.WaypointStore.pruneGroups();
+                gg.aurora.waypoint.LabelStyles.all().removeIf(s -> s.name.startsWith("Dev "));
+                gg.aurora.waypoint.LabelStyles.save();
+                gg.aurora.waypoint.Templates.all().removeIf(t -> t.name.startsWith("Dev "));
+                gg.aurora.waypoint.Templates.save();
+                gg.aurora.waypoint.WaypointStore.save(); gg.aurora.waypoint.WaypointStore.flush(); mc.stop(); }
+            return;
+        }
         if (Boolean.getBoolean("aurora.devwpui")) { // waypoints menu: folders, tabs, square look
             if (tick == 20) { cmd(mc, "gamemode creative @a"); cmd(mc, "time set 6000"); cmd(mc, "weather clear"); mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
                 p.setYRot(0); p.setXRot(10);

@@ -1,6 +1,7 @@
 package gg.aurora.waypoint;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import gg.aurora.Settings;
 import gg.aurora.ui.Toasts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -122,7 +123,7 @@ public final class ZoneEditor {
     private static Waypoint blockEdit;
     /** Touche maintenue : on « peint » en ajoutant (true) ou en retirant (false) ; null = pas de geste en cours. */
     static Boolean paintAdd;
-    private static BlockPos lastPaint;
+    static BlockPos lastPaint;
     static WaypointWorldRenderer.Mesh pickMesh;
     private static final int MAX_BLOCKS = 4096;
 
@@ -145,8 +146,9 @@ public final class ZoneEditor {
         paintAdd = null;
     }
 
+    /** Reselecting a block-by-block zone uses the quick key (the old block key is gone). */
     static String blockKeyName() {
-        return Waypoints.blockKey.getTranslatedKeyMessage().getString();
+        return Waypoints.quickKey.getTranslatedKeyMessage().getString();
     }
 
     static boolean touches(java.util.Set<Long> set, long p) {
@@ -174,14 +176,14 @@ public final class ZoneEditor {
     }
 
     /** loud = appui franc sur la touche : explique pourquoi le bloc est refusé (pas pendant qu'on peint). */
-    private static boolean addBlock(long p, boolean loud) {
+    static boolean addBlock(long p, boolean loud) {
         if (PICKED.contains(p)) return false;
         if (PICKED.size() >= MAX_BLOCKS) {
             if (loud) Toasts.push(gg.aurora.ui.Icons.INFO, "Zone", "Limit reached (" + MAX_BLOCKS + " blocks)", false);
             return false;
         }
-        if (!PICKED.isEmpty() && !touches(PICKED, p)) {
-            if (loud) Toasts.push(gg.aurora.ui.Icons.INFO, "Zone", "The block must touch the selection", false);
+        if (Settings.wpBlocksLinked && !PICKED.isEmpty() && !touches(PICKED, p)) {
+            if (loud) Toasts.push(gg.aurora.ui.Icons.INFO, "Zone", "The block must touch the selection (« Blocks must touch » in settings)", false);
             return false;
         }
         PICKED.add(p);
@@ -193,7 +195,7 @@ public final class ZoneEditor {
         if (!PICKED.contains(p)) return false;
         java.util.Set<Long> rest = new java.util.HashSet<>(PICKED);
         rest.remove(p);
-        if (!connected(rest)) {
+        if (Settings.wpBlocksLinked && !connected(rest)) {
             if (loud) Toasts.push(gg.aurora.ui.Icons.INFO, "Zone", "Removing this block would split the zone", false);
             return false;
         }
@@ -290,20 +292,20 @@ public final class ZoneEditor {
      * Renvoie la raison du refus, ou null si c'est fait.
      */
     public static String merge(List<Waypoint> ws) {
-        if (ws.size() < 2) return "Select at least 2 zones";
+        if (ws.size() < 2) return "Select at least 2 waypoints";
         Waypoint first = ws.get(0);
         long volume = 0;
         for (Waypoint w : ws) {
-            if (!w.area) return "Only zones can be merged";
             if (!w.dim.equals(first.dim)) return "The zones are in different dimensions";
             Waypoint.Folder f = WaypointStore.folder(w.folder);
             if (w != first && f != null && f.locked) return "« " + w.name + " » is in a locked folder";
-            volume += w.blocks != null ? w.blocks.size() : (long) (w.maxX() - w.minX() + 1) * (w.maxY() - w.minY() + 1) * (w.maxZ() - w.minZ() + 1);
+            volume += !w.area ? 1 : w.blocks != null ? w.blocks.size() : (long) (w.maxX() - w.minX() + 1) * (w.maxY() - w.minY() + 1) * (w.maxZ() - w.minZ() + 1);
         }
         if (volume > 1_000_000) return "These zones are too big to merge";
         java.util.LinkedHashSet<Long> cells = new java.util.LinkedHashSet<>();
         for (Waypoint w : ws) {
-            if (w.blocks != null) for (int[] b : w.blocks) cells.add(BlockPos.asLong(b[0], b[1], b[2]));
+            if (!w.area) cells.add(BlockPos.asLong(w.x, w.y, w.z)); // a plain waypoint is its block
+            else if (w.blocks != null) for (int[] b : w.blocks) cells.add(BlockPos.asLong(b[0], b[1], b[2]));
             else for (int y = w.minY(); y <= w.maxY(); y++) for (int z = w.minZ(); z <= w.maxZ(); z++)
                 for (int x = w.minX(); x <= w.maxX(); x++) cells.add(BlockPos.asLong(x, y, z));
         }
@@ -319,6 +321,7 @@ public final class ZoneEditor {
         }
         if (cells.size() == (long) (x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1)) {
             // l'union est une boîte pleine : on garde une zone à coins (pas de limite de blocs)
+            first.area = true;
             first.blocks = null;
             first.mesh = null;
             first.x = x0;
@@ -329,7 +332,7 @@ public final class ZoneEditor {
             first.z2 = z1;
         } else {
             if (cells.size() > MAX_BLOCKS) return "Too many blocks for a block-by-block zone (" + cells.size() + " / " + MAX_BLOCKS + ")";
-            if (!connected(cells)) return "The zones do not touch";
+            if (Settings.wpBlocksLinked && !connected(cells)) return "They do not touch (turn off « Blocks must touch » to allow gaps)";
             setBlocks(first, cells);
         }
         for (Waypoint w : ws) if (w != first) WaypointStore.LIST.remove(w);

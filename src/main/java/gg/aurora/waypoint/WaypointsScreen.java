@@ -40,6 +40,12 @@ public class WaypointsScreen extends Screen {
     private static final float ROW_H = 22, FOLDER_H = 18;
     /** List line for the waypoints outside any folder (also a drop target). */
     private static final Object NO_FOLDER = new Object();
+    /** Editor page: templates, Xaero import, clear. */
+    static final Object TOOLS = new Object();
+    List<java.nio.file.Path> xaeroWorlds = List.of();
+    long confirmClearUntil, confirmUngroupUntil;
+    int confirmTemplate = -1;
+    long confirmTemplateUntil;
 
     private final Screen parent;
     /** Waypoint being created (not in the list yet), or null. */
@@ -52,7 +58,7 @@ public class WaypointsScreen extends Screen {
     private String search = "";
     private boolean searchFocus;
     private int dimFilter;
-    private float scroll, scrollTarget;
+    float scroll, scrollTarget;
     // drag & drop of a waypoint onto a folder
     private Waypoint drag;
     private double dragX, dragY;
@@ -71,7 +77,7 @@ public class WaypointsScreen extends Screen {
 
     // ---- multi-selection: long press + sweep, Ctrl / Shift + click
     final java.util.LinkedHashSet<Waypoint> multi = new java.util.LinkedHashSet<>();
-    private java.util.Set<Waypoint> sweepBase = new java.util.HashSet<>();
+    java.util.Set<Waypoint> sweepBase = new java.util.HashSet<>();
     private Waypoint pressWp, lastClicked;
     /** Checked row pressed in selection mode: unchecked on release, unless it was dragged or swept. */
     private Waypoint pendingToggle;
@@ -82,9 +88,9 @@ public class WaypointsScreen extends Screen {
     /** Group editing: the card edits this stand-in, changes are copied to every selected waypoint. */
     Waypoint proxy, snap;
 
-    private record Line(Object item, int depth, float y, float h) {}
+    record Line(Object item, int depth, float y, float h) {}
 
-    private final List<Line> lines = new ArrayList<>();
+    final List<Line> lines = new ArrayList<>();
     float wx, wy, ww, wh, lx, ly, lw, lh, ex, ey, ew, eh;
     /** Clickable areas of this frame (buttons, chips, swatches, fields). */
     final List<float[]> actionRects = new ArrayList<>();
@@ -111,6 +117,25 @@ public class WaypointsScreen extends Screen {
         return false;
     }
 
+    // ---- menu size (Settings.wpMenuScale): laid out in a zoomed space, mouse brought back into it (as SubScreen)
+    private float zoom = 1;
+    private int realW = -1, realH = -1, zoomedW = -1, zoomedH = -1;
+
+    @Override
+    protected void init() {
+        if (width != zoomedW || height != zoomedH) {
+            realW = width;
+            realH = height;
+        }
+        zoom = Math.max(0.5f, Math.min(2f, Settings.wpMenuScale));
+        width = zoomedW = Math.round(realW / zoom);
+        height = zoomedH = Math.round(realH / zoom);
+    }
+
+    private MouseButtonEvent unzoom(MouseButtonEvent e) {
+        return zoom == 1 ? e : new MouseButtonEvent(e.x() / zoom, e.y() / zoom, e.buttonInfo());
+    }
+
     void click(float pitch) {
         if (Settings.sounds) minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), pitch, 0.3f));
     }
@@ -121,6 +146,10 @@ public class WaypointsScreen extends Screen {
 
     void select(Object o) {
         selected = o;
+        if (o == TOOLS) xaeroWorlds = XaeroImport.worlds();
+        confirmClearUntil = 0;
+        confirmUngroupUntil = 0;
+        confirmTemplate = -1;
         editor.confirmDeleteUntil = 0;
         focus = null;
         editor.sharing = false;
@@ -145,6 +174,8 @@ public class WaypointsScreen extends Screen {
         for (Waypoint w : multi) {
             if (!proxy.folder.equals(snap.folder)) w.folder = proxy.folder;
             if (proxy.preset != snap.preset && proxy.preset >= 0) w.preset = proxy.preset;
+            if (!proxy.style.equals(snap.style) && !proxy.style.equals("\u0000")) w.style = proxy.style;
+            if (proxy.locked != snap.locked) w.locked = proxy.locked;
             if (proxy.color != snap.color && proxy.color >= 0) w.color = proxy.color & 0xFFFFFF;
             if (proxy.iconType != snap.iconType && proxy.iconType >= 0) w.iconType = proxy.iconType;
             if (!proxy.icon.equals(snap.icon)) w.icon = proxy.icon;
@@ -249,14 +280,31 @@ public class WaypointsScreen extends Screen {
         return n;
     }
 
+    /** List order from Settings.wpSort: manual, name, distance (other dimensions last), newest first. */
+    private List<Waypoint> sorted() {
+        List<Waypoint> r = new ArrayList<>(WaypointStore.LIST);
+        switch (Settings.wpSort) {
+            case 1 -> r.sort(java.util.Comparator.comparing(w -> w.name.toLowerCase(Locale.ROOT)));
+            case 2 -> r.sort(java.util.Comparator.comparingDouble(w -> {
+                double d = distance(w);
+                return d < 0 ? Double.MAX_VALUE : d;
+            }));
+            case 3 -> java.util.Collections.reverse(r);
+            default -> {
+            }
+        }
+        return r;
+    }
+
     private void rebuild(float top) {
         lines.clear();
         float y = top;
+        List<Waypoint> order = sorted();
         for (Waypoint.Folder f : WaypointStore.FOLDERS) {
             lines.add(new Line(f, 0, y, FOLDER_H));
             y += FOLDER_H;
             if (f.collapsed) continue;
-            for (Waypoint w : WaypointStore.LIST) {
+            for (Waypoint w : order) {
                 if (w.folder.equals(f.id) && matches(w)) {
                     lines.add(new Line(w, 1, y, ROW_H));
                     y += ROW_H;
@@ -265,7 +313,7 @@ public class WaypointsScreen extends Screen {
         }
         boolean header = !WaypointStore.FOLDERS.isEmpty();
         boolean any = false;
-        for (Waypoint w : WaypointStore.LIST) {
+        for (Waypoint w : order) {
             if (WaypointStore.folder(w.folder) != null || !matches(w)) continue;
             if (header && !any) {
                 lines.add(new Line(NO_FOLDER, 0, y, FOLDER_H));
@@ -289,16 +337,24 @@ public class WaypointsScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
+        g.pose().pushMatrix();
+        g.pose().scale(zoom, zoom);
+        renderZoomed(g, Math.round(mx / zoom), Math.round(my / zoom));
+        g.pose().popMatrix();
+    }
+
+    private void renderZoomed(GuiGraphics g, int mx, int my) {
         long now = System.nanoTime();
         float raw = Math.min(0.05f, (now - last) / 1e9f);
         last = now;
         dt = Settings.anim() ? raw * Settings.animFactor() : raw;
-        open.update(dt, 1);
+        if (Settings.wpMenuAnim) open.update(dt, 1);
+        else open.set(1);
         float a = Draw.clamp01(open.value);
         pointer = false;
         actionRects.clear();
         actionRuns.clear();
-        g.fill(0, 0, width, height, Draw.withAlpha(0x000000, 0.55f * a));
+        g.fill(0, 0, width, height, Draw.withAlpha(0x000000, Settings.wpMenuDim * a));
 
         ww = Math.min(width - 24, 580);
         wh = Math.min(height - 20, 340);
@@ -316,6 +372,13 @@ public class WaypointsScreen extends Screen {
         float cx = wx + ww - 22, cy = wy + 6;
         float iw = Draw.width("Import code", 0.65f);
         editor.link(g, "Import code", cx - 12 - iw, cy + 5, mx, my, a, () -> WaypointShare.importClipboard(parent));
+        int tn = Templates.all().size();
+        String tl = tn > 0 ? "Templates · " + tn : "Templates";
+        float tw0 = Draw.width(tl, 0.75f) + editor.L(22, 28);
+        editor.chip(g, Icons.LAYERS, tl, selected == TOOLS, cx - 24 - iw - tw0, cy, mx, my, a, () -> {
+            creating = null;
+            select(TOOLS);
+        });
         boolean chv = inside(mx, my, cx, cy, 16, 16);
         pointer |= chv;
         Draw.rrect(g, cx, cy, 16, 16, 8, Draw.withAlpha(chv ? 0xFFFFFF : 0x272727, a));
@@ -324,6 +387,7 @@ public class WaypointsScreen extends Screen {
         renderList(g, mx, my, a, now);
         editor.renderEditor(g, mx, my, a);
         editor.stylePopover(g, mx, my, a);
+        editor.selectionBar(g, mx, my, a);
         if (dragging && drag != null) {
             String n = drag.name;
             float tw = Draw.width(n, 0.85f) + 12;
@@ -384,6 +448,12 @@ public class WaypointsScreen extends Screen {
             if (ry + l.h() < listY || ry > listY + listH) continue;
             drawLine(g, l, lx + 4, ry, lw - 8, mx, my, a, inList);
         }
+        if (editor.boxing) {
+            float bx = (float) Math.min(editor.boxX0, editor.boxX1), by = (float) Math.min(editor.boxY0, editor.boxY1);
+            float bw = (float) Math.abs(editor.boxX1 - editor.boxX0), bh = (float) Math.abs(editor.boxY1 - editor.boxY0);
+            Draw.rrect(g, bx, by, bw, bh, 2, Draw.withAlpha(0x4DA3FF, 0.16f * a));
+            Draw.ring(g, bx, by, bw, bh, 2, Draw.withAlpha(0x4DA3FF, 0.85f * a));
+        }
         g.disableScissor();
         if (maxScroll > 0) {
             float barH = Math.max(14, listH * listH / content);
@@ -433,6 +503,7 @@ public class WaypointsScreen extends Screen {
         } else if (sel || hv) {
             Draw.rrect(g, x, y + 1, w, h - 2, 5, Draw.withAlpha(sel ? Theme.tileHover() : Theme.ROW_HOVER, (sel ? 0.95f : 0.55f) * a));
         }
+        if (picked) Draw.ring(g, x, y + 1, w, h - 2, 5, Draw.withAlpha(0x4DA3FF, 0.9f * a));
         float ix = x + 4 + l.depth() * 10;
         // long press in progress: a bar fills under the row
         if (l.item() == pressWp && !sweeping && !dragging) {
@@ -475,6 +546,8 @@ public class WaypointsScreen extends Screen {
                 g.renderItem(s, 0, 0);
                 g.pose().popMatrix();
                 tx += 17;
+            } else if (wp.iconType == 3 && LabelStyles.drawImage(g, wp.icon, ix + 12, y + 11, 14, a)) {
+                tx += 17;
             } else if (wp.iconType == 2) {
                 Draw.rrect(g, ix + 5, y + 4, 14, 14, 3, Draw.withAlpha(wp.color, 0.85f * a));
                 Draw.centered(g, wp.name.isEmpty() ? "?" : wp.name.substring(0, 1).toUpperCase(), ix + 12, y + 7.5f, 0.85f, Draw.withAlpha(0xFFFFFF, a));
@@ -487,7 +560,10 @@ public class WaypointsScreen extends Screen {
             float maxW = eyeX - 10 - distW - tx;
             while (name.length() > 1 && Draw.width(name, 0.88f) > maxW) name = name.substring(0, name.length() - 2) + "…";
             Draw.text(g, name, tx, y + 3.5f, 0.88f, Draw.withAlpha(wp.visible ? Theme.TEXT : Theme.TEXT_MUTED, a));
-            Draw.text(g, wp.area ? "Zone " + wp.sizeText() : wp.x + " " + wp.y + " " + wp.z, tx, y + 12.5f, 0.68f, Draw.withAlpha(Theme.TEXT_MUTED, a));
+            Waypoint.Group gr = WaypointStore.group(wp.group);
+            String sub = (wp.area ? "Zone " + wp.sizeText() : wp.x + " " + wp.y + " " + wp.z) + (gr != null ? "  ·  " + gr.name : "");
+            Draw.text(g, sub, tx, y + 12.5f, 0.68f, Draw.withAlpha(Theme.TEXT_MUTED, a));
+            if (wp.locked) Draw.icon(g, Icons.LOCK, eyeX - 12 - distW - (wp.temp ? 10 : 0), y + h / 2, 7, Draw.withAlpha(Theme.TEXT_DIM, a));
             if (!dist.isEmpty()) Draw.text(g, dist, eyeX - 9 - distW + 6, y + 8, 0.75f, Draw.withAlpha(Theme.TEXT_DIM, a));
             if (wp.temp) Draw.icon(g, Icons.SKULL, eyeX - 12 - distW, y + h / 2, 7, Draw.withAlpha(0xE8473E, a));
             eye(g, eyeX, y + h / 2, wp.visible, mx, my, a);
@@ -507,7 +583,7 @@ public class WaypointsScreen extends Screen {
         multi.addAll(ws);
     }
 
-    /** Dev: opens the share bar of the selected waypoint. */
+    /** Dev: opens the share editor.bar of the selected waypoint. */
     public void debugShare() {
         editor.sharing = true;
     }
@@ -516,6 +592,32 @@ public class WaypointsScreen extends Screen {
     public void debugStyleMenu() {
         editor.styleOpen = true;
         editor.styleFor = selected instanceof Waypoint w ? w : null;
+    }
+
+    /** Dev: right-click box from row `from` to row `to`; release opens the editor.bar. */
+    public void debugBox(int from, int to, boolean release) {
+        float listY = ly + 43;
+        Line f = lines.get(from), t = lines.get(to);
+        editor.boxing = true;
+        multi.clear();
+        sweepBase = new java.util.HashSet<>();
+        editor.boxX0 = lx + 40;
+        editor.boxY0 = listY + f.y() - scroll + 4;
+        editor.boxX1 = lx + lw - 70;
+        editor.boxY1 = listY + t.y() - scroll + t.h() - 4;
+        editor.boxSelect();
+        if (release) {
+            editor.boxing = false;
+            editor.bar = true;
+            editor.barX = (float) editor.boxX1;
+            editor.barY = (float) editor.boxY1;
+        }
+    }
+
+    /** Dev: opens the templates & import page. */
+    public void debugTools() {
+        creating = null;
+        select(TOOLS);
     }
 
     /** Dev: selects an item. */
@@ -555,8 +657,26 @@ public class WaypointsScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean dbl) {
+        event = unzoom(event);
         double mx = event.x(), my = event.y();
+        if (event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && inside(mx, my, lx, ly + 43, lw, lh - 43 - 26)) {
+            // right-click drag over the list: blue box selection (Ctrl / Shift: adds to the selection)
+            editor.boxing = true;
+            editor.bar = false;
+            editor.boxX0 = editor.boxX1 = mx;
+            editor.boxY0 = editor.boxY1 = my;
+            if (!ctrl() && !shift()) multi.clear();
+            sweepBase = new java.util.HashSet<>(multi);
+            creating = null;
+            focus = null;
+            editor.sharing = false;
+            editor.styleOpen = false;
+            editor.boxSelect();
+            return true;
+        }
         if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) return super.mouseClicked(event, dbl);
+        boolean onBar = editor.bar && inside(mx, my, editor.barRect[0], editor.barRect[1], editor.barRect[2], editor.barRect[3]);
+        editor.bar = false; // any left click closes the bar, except on its own buttons (run just below)
         if (inside(mx, my, wx + ww - 22, wy + 6, 16, 16)) {
             onClose();
             return true;
@@ -569,6 +689,7 @@ public class WaypointsScreen extends Screen {
         for (int i = actionRects.size() - 1; i >= 0; i--) {
             float[] r = actionRects.get(i);
             if (inside(mx, my, r[0], r[1], r[2], r[3])) {
+                editor.bar = onBar;
                 actionRuns.get(i).run();
                 if (!multi.isEmpty()) syncBulk();
                 if (focus == null || before == null || !focus.key().equals(before.key())) click(1f);
@@ -646,6 +767,15 @@ public class WaypointsScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        event = unzoom(event);
+        dx /= zoom;
+        dy /= zoom;
+        if (editor.boxing) {
+            editor.boxX1 = event.x();
+            editor.boxY1 = event.y();
+            editor.boxSelect();
+            return true;
+        }
         if (slide != null) {
             slideTo(event.x());
             return true;
@@ -663,6 +793,15 @@ public class WaypointsScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        event = unzoom(event);
+        if (editor.boxing && event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+            editor.boxing = false;
+            editor.bar = !multi.isEmpty();
+            editor.barX = (float) event.x();
+            editor.barY = (float) event.y();
+            if (editor.bar) click(1.2f);
+            return true;
+        }
         pressWp = null;
         if (pendingToggle != null) {
             Waypoint t = pendingToggle;
@@ -711,6 +850,8 @@ public class WaypointsScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        mx /= zoom;
+        my /= zoom;
         if (inside(mx, my, lx, ly, lw, lh)) scrollTarget -= (float) sy * 30;
         else if (inside(mx, my, ex, ey, ew, eh) && editor.cardMax > 0) editor.cardScroll = Math.max(0, Math.min(editor.cardMax, editor.cardScroll - (float) sy * 20));
         return true;

@@ -138,6 +138,18 @@ public final class Settings {
     public static int wpNames = 0;
     /** Off-screen waypoints stay pinned to the screen edge with an arrow. */
     public static boolean wpEdge = false;
+    /** Custom label style for new waypoints (LabelStyles id); empty = wpDefaultPreset. */
+    public static String wpDefaultStyle = "";
+    /** Hide key: keeps the waypoints within this many blocks (0 = hides them all). */
+    public static int wpHideRange = 100;
+    /** Waypoint list order: 0 manual, 1 name, 2 distance, 3 newest. */
+    public static int wpSort = 0;
+    /** Waypoints menu: size, background dim, open animation. */
+    public static float wpMenuScale = 1f;
+    public static float wpMenuDim = 0.55f;
+    public static boolean wpMenuAnim = true;
+    /** Block-by-block zones (Shift + quick key, merge): every block must touch the others. Off: gaps allowed. */
+    public static boolean wpBlocksLinked = true;
 
     // Pings
     public static boolean pingEnabled = true;

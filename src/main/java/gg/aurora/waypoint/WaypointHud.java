@@ -29,15 +29,17 @@ public final class WaypointHud {
 
     public static void renderHud(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (!Settings.wpEnabled || Waypoints.hidden || mc.level == null || mc.player == null || (WaypointStore.LIST.isEmpty() && !ZoneEditor.zonePicking && !ZoneEditor.blockPicking) || mc.options.hideGui) return;
+        if (!Settings.wpEnabled || Waypoints.hidden && Settings.wpHideRange <= 0 || mc.level == null || mc.player == null || (WaypointStore.LIST.isEmpty() && !ZoneEditor.zonePicking && !ZoneEditor.blockPicking) || mc.options.hideGui) return;
         int gw = g.guiWidth(), gh = g.guiHeight();
         if (!Projector.begin(delta, gw, gh)) return;
         String dim = mc.level.dimension().identifier().toString();
-        double max = Settings.wpMaxDistance > 0 ? Settings.wpMaxDistance : Double.MAX_VALUE;
+        double max = Waypoints.hideLimit(Settings.wpMaxDistance > 0 ? Settings.wpMaxDistance : Double.MAX_VALUE);
         LABELS.clear();
         float[] s = new float[3];
-        for (Waypoint w : WaypointStore.LIST) {
-            if (!WaypointStore.shown(w) || !w.dim.equals(dim) || w.preset == Waypoint.NONE) continue;
+        java.util.Set<String> folded = foldGroups(dim);
+        for (Waypoint w : folded.isEmpty() ? WaypointStore.LIST : withFolded(folded)) {
+            if (!WaypointStore.shown(w) || !w.dim.equals(dim) || w.preset == Waypoint.NONE && LabelStyles.get(w.style) == null) continue;
+            if (folded.contains(w.group) && !w.id.startsWith("g:")) continue;
             double x = (w.minX() + w.maxX() + 1) / 2.0, y = w.maxY() + 1.15, z = (w.minZ() + w.maxZ() + 1) / 2.0;
             double dx = x - Projector.camX(), dy = y - Projector.camY(), dz = z - Projector.camZ();
             double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -117,14 +119,25 @@ public final class WaypointHud {
             }
             Draw.centered(g, hint, gw / 2f, y + 17, 0.8f, 0xFFA0A4AC);
         }
-        if (ZoneEditor.blockPicking) {
+        if (ZoneEditor.blockPicking && Waypoints.quickPainting) {
+            int n = ZoneEditor.PICKED.size();
+            String msg = "Clump · " + n + (n == 1 ? " block" : " blocks") + " · release " + Waypoints.quickKey.getTranslatedKeyMessage().getString() + " to create it";
+            float tw = Draw.width(msg, 1f);
+            float x = gw / 2f - tw / 2, y = gh / 2f + 16;
+            Draw.rrect(g, x - 7, y - 4, tw + 14, 16, 8, 0xD0101014);
+            Draw.text(g, msg, x, y, 1f, 0xFFFFFFFF);
+            Draw.centered(g, "Esc: cancel", gw / 2f, y + 17, 0.8f, 0xFFA0A4AC);
+            long ap = Waypoints.quickTarget(mc).asLong();
+            if (Settings.wpBlocksLinked && !ZoneEditor.PICKED.contains(ap) && !ZoneEditor.touches(ZoneEditor.PICKED, ap))
+                Draw.centered(g, "Must touch the clump (« Blocks must touch » in settings)", gw / 2f, y + 28, 0.8f, 0xFFE8473E);
+        } else if (ZoneEditor.blockPicking) {
             BlockPos aim = Waypoints.target(mc);
             long ap = aim.asLong();
             String key = ZoneEditor.blockKeyName();
             int n = ZoneEditor.PICKED.size();
             String msg = n == 0 ? "Zone: aim at a block · " + key + " to add it"
                     : "Zone · " + n + (n == 1 ? " block" : " blocks") + " · " + key + (ZoneEditor.PICKED.contains(ap) ? " to remove" : " to add") + " (hold to paint)";
-            String warn = !ZoneEditor.PICKED.isEmpty() && !ZoneEditor.PICKED.contains(ap) && !ZoneEditor.touches(ZoneEditor.PICKED, ap) ? "Must touch the selection" : null;
+            String warn = Settings.wpBlocksLinked && !ZoneEditor.PICKED.isEmpty() && !ZoneEditor.PICKED.contains(ap) && !ZoneEditor.touches(ZoneEditor.PICKED, ap) ? "Must touch the selection" : null;
             String hint = (n > 0 ? "Enter: confirm · Backspace: undo · " : "") + "Esc or sneak + left click: cancel";
             float tw = Draw.width(msg, 1f);
             float x = gw / 2f - tw / 2, y = gh / 2f + 16;
@@ -141,6 +154,61 @@ public final class WaypointHud {
         }
     }
 
+    // ---- groups: beyond their collapse distance, one label at their center stands for all of them
+
+    private static final Map<String, Waypoint> GROUP_LABELS = new HashMap<>();
+
+    /** Ids of the groups far enough to fold, in this dimension. */
+    private static java.util.Set<String> foldGroups(String dim) {
+        java.util.Set<String> r = new java.util.HashSet<>();
+        if (WaypointStore.GROUPS.isEmpty()) return r;
+        for (Waypoint.Group gr : WaypointStore.GROUPS) {
+            double x = 0, y = 0, z = 0;
+            int n = 0;
+            Waypoint first = null;
+            for (Waypoint w : WaypointStore.LIST) {
+                if (!w.group.equals(gr.id) || !WaypointStore.shown(w) || !w.dim.equals(dim)) continue;
+                x += (w.minX() + w.maxX() + 1) / 2.0;
+                y = Math.max(y, w.maxY());
+                z += (w.minZ() + w.maxZ() + 1) / 2.0;
+                if (first == null) {
+                    first = w;
+                    y = w.maxY();
+                }
+                n++;
+            }
+            if (n < 2) continue;
+            x /= n;
+            z /= n;
+            double dx = x - Projector.camX(), dz = z - Projector.camZ(), dy = y - Projector.camY();
+            if (dx * dx + dy * dy + dz * dz <= (double) gr.collapse * gr.collapse) continue;
+            Waypoint l = GROUP_LABELS.computeIfAbsent(gr.id, k -> new Waypoint());
+            l.id = "g:" + gr.id;
+            l.group = gr.id;
+            l.name = gr.name;
+            l.color = gr.color;
+            l.dim = dim;
+            l.preset = first.preset == Waypoint.NONE ? 0 : first.preset;
+            l.style = first.style;
+            l.iconType = first.iconType;
+            l.icon = first.icon;
+            l.x = (int) Math.floor(x);
+            l.y = (int) y;
+            l.z = (int) Math.floor(z);
+            r.add(gr.id);
+        }
+        return r;
+    }
+
+    private static List<Waypoint> withFolded(java.util.Set<String> folded) {
+        List<Waypoint> r = new ArrayList<>(WaypointStore.LIST);
+        for (String id : folded) r.add(GROUP_LABELS.get(id));
+        return r;
+    }
+
+    /** Aimed state of the label being drawn, for the « when aimed at » parts of custom styles (previews: true). */
+    private static boolean aimedNow = true;
+
     /** A label with the in-world rules (size by distance, dot when far, names). Also drives the settings preview. */
     public static void drawAt(GuiGraphics g, Font font, Waypoint w, float x, float y, double dist, boolean aimed, float alpha) {
         // smaller with distance (full size up to 16 blocks, down to 50 %), in steps so text never shimmers
@@ -151,9 +219,13 @@ public final class WaypointHud {
         }
         boolean far = Settings.wpDotDistance > 0 && dist > Settings.wpDotDistance;
         boolean name = Settings.wpNames == 0 || Settings.wpNames == 1 && aimed;
-        if (w.preset == Waypoint.NONE) return;
+        if (w.preset == Waypoint.NONE && LabelStyles.get(w.style) == null) return;
         if (far && !aimed) drawDot(g, w, x, y, alpha);
-        else drawLabel(g, font, w, x, y, dist, Settings.wpLabelScale * (aimed ? Math.max(k, 0.9f) : k), name, alpha);
+        else {
+            aimedNow = aimed;
+            drawLabel(g, font, w, x, y, dist, Settings.wpLabelScale * (aimed ? Math.max(k, 0.9f) : k), name, alpha);
+            aimedNow = true;
+        }
     }
 
     /** Distant waypoint: a colored dot with a dark rim. */
@@ -226,6 +298,12 @@ public final class WaypointHud {
         g.pose().pushMatrix();
         g.pose().translate(cx, cy);
         g.pose().scale(scale, scale);
+        LabelStyles.Style custom = LabelStyles.get(w.style);
+        if (custom != null) {
+            LabelStyles.draw(g, font, w, custom, dist, name, aimedNow, a);
+            g.pose().popMatrix();
+            return;
+        }
         String d = distText(dist);
         boolean showD = Settings.wpShowDistance;
         int preset = !name && (w.preset == 0 || w.preset == 3) ? 4 : w.preset;
@@ -258,13 +336,16 @@ public final class WaypointHud {
             }
             default -> { // glass pill: [icon or dot] name · distance
                 ItemStack icon = w.iconType == 1 && a > 0.6f ? icon(w) : ItemStack.EMPTY;
+                boolean img = w.iconType == 3 && !w.icon.isEmpty();
                 float tw = Draw.width(w.name, ts), dw = showD ? Draw.width(d, ds) + 6 : 0;
-                float lead = icon.isEmpty() ? 9 : 13;
+                float lead = icon.isEmpty() && !img ? 9 : 13;
                 float pw = 6 + lead + tw + dw + 6, h = 14, y0 = -h - 5;
                 float x0 = -pw / 2;
                 Draw.rrect(g, x0, y0, pw, h, h / 2, Draw.withAlpha(GLASS, 0.82f * a));
                 Draw.ring(g, x0, y0, pw, h, h / 2, Draw.withAlpha(0xFFFFFF, 0.08f * a));
-                if (icon.isEmpty()) {
+                if (img && LabelStyles.drawImage(g, w.icon, x0 + 10, y0 + h / 2, 10, a)) {
+                    // image icon drawn
+                } else if (icon.isEmpty()) {
                     Draw.rrect(g, x0 + 6, y0 + h / 2 - 2.5f, 5, 5, 2.5f, Draw.withAlpha(w.color, a));
                 } else {
                     g.pose().pushMatrix();
@@ -283,7 +364,7 @@ public final class WaypointHud {
     }
 
     /** Little dot that marks the exact spot under a label. */
-    private static void anchor(GuiGraphics g, int rgb, float a) {
+    static void anchor(GuiGraphics g, int rgb, float a) {
         Draw.rrect(g, -2.5f, -2.5f, 5, 5, 2.5f, Draw.withAlpha(0x000000, 0.6f * a));
         Draw.rrect(g, -1.5f, -1.5f, 3, 3, 1.5f, Draw.withAlpha(rgb, a));
     }
@@ -301,6 +382,7 @@ public final class WaypointHud {
     }
 
     private static void drawIcon(GuiGraphics g, Font font, Waypoint w, float cx, float cy, int fg, float a) {
+        if (w.iconType == 3 && LabelStyles.drawImage(g, w.icon, cx, cy, 14, a)) return;
         if (w.iconType == 1 && a > 0.6f) {
             ItemStack s = icon(w);
             if (!s.isEmpty()) {

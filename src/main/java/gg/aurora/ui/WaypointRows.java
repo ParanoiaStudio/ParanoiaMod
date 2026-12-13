@@ -272,7 +272,11 @@ public final class WaypointRows {
             boolean r = super.click(h, mx, my, x, y, width);
             if (r) {
                 gg.aurora.Settings.wpDefaultPreset = w.preset;
-                for (Waypoint o : WaypointStore.LIST) o.preset = w.preset;
+                gg.aurora.Settings.wpDefaultStyle = "";
+                for (Waypoint o : WaypointStore.LIST) {
+                    o.preset = w.preset;
+                    o.style = "";
+                }
                 WaypointStore.save();
             }
             return r;

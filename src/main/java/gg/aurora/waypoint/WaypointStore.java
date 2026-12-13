@@ -23,11 +23,13 @@ public final class WaypointStore {
 
     public static final List<Waypoint> LIST = new ArrayList<>();
     public static final List<Waypoint.Folder> FOLDERS = new ArrayList<>();
+    public static final List<Waypoint.Group> GROUPS = new ArrayList<>();
     static String key;
 
     private static class Data {
         int version = 2;
         List<Waypoint.Folder> folders = new ArrayList<>();
+        List<Waypoint.Group> groups = new ArrayList<>();
         List<Waypoint> waypoints = new ArrayList<>();
     }
 
@@ -80,6 +82,7 @@ public final class WaypointStore {
     static void load(Minecraft mc, String k) {
         LIST.clear();
         FOLDERS.clear();
+        GROUPS.clear();
         dirty = false;
         Path f = file(k);
         if (!Files.exists(f)) {
@@ -92,6 +95,7 @@ public final class WaypointStore {
             Data d = GSON.fromJson(r, Data.class);
             if (d != null) {
                 if (d.folders != null) FOLDERS.addAll(d.folders);
+                if (d.groups != null) for (Waypoint.Group g : d.groups) if (g != null) GROUPS.add(g);
                 if (d.waypoints != null) for (Waypoint w : d.waypoints) if (w != null) LIST.add(w);
             }
         } catch (Exception e) {
@@ -107,6 +111,7 @@ public final class WaypointStore {
             }
             LIST.clear();
             FOLDERS.clear();
+            GROUPS.clear();
             dirty = false;
         }
     }
@@ -131,6 +136,7 @@ public final class WaypointStore {
             Files.createDirectories(DIR);
             Data d = new Data();
             d.folders = FOLDERS;
+            d.groups = GROUPS;
             for (Waypoint w : LIST) if (!w.temp || Settings.wpDeath) d.waypoints.add(w);
             Path target = file(key), tmp = DIR.resolve(key + ".json.tmp");
             try (Writer w = Files.newBufferedWriter(tmp)) {
@@ -167,5 +173,32 @@ public final class WaypointStore {
         if (!w.visible) return false;
         Waypoint.Folder f = folder(w.folder);
         return f == null || f.visible;
+    }
+
+    public static Waypoint.Group group(String id) {
+        if (id == null || id.isEmpty()) return null;
+        for (Waypoint.Group g : GROUPS) if (g.id.equals(id)) return g;
+        return null;
+    }
+
+    /** Locked itself or through its folder: no delete, no clear. */
+    public static boolean locked(Waypoint w) {
+        Waypoint.Folder f = folder(w.folder);
+        return w.locked || f != null && f.locked;
+    }
+
+    /** Groups left without any waypoint are removed. */
+    public static void pruneGroups() {
+        GROUPS.removeIf(g -> LIST.stream().noneMatch(w -> w.group.equals(g.id)));
+    }
+
+    /** Removes every waypoint that is not locked. Returns how many. */
+    public static int clearUnlocked() {
+        int n = LIST.size();
+        LIST.removeIf(w -> !locked(w));
+        n -= LIST.size();
+        pruneGroups();
+        save();
+        return n;
     }
 }

@@ -118,13 +118,14 @@ public final class WaypointWorldRenderer {
 
     public static void renderWorld(PoseStack pose, MultiBufferSource consumers, Vec3 cam) {
         Minecraft mc = Minecraft.getInstance();
-        if (!Settings.wpEnabled || Waypoints.hidden || consumers == null || mc.level == null || (WaypointStore.LIST.isEmpty() && !ZoneEditor.zonePicking && !ZoneEditor.blockPicking)) return;
+        if (!Settings.wpEnabled || Waypoints.hidden && Settings.wpHideRange <= 0 || consumers == null || mc.level == null || (WaypointStore.LIST.isEmpty() && !ZoneEditor.zonePicking && !ZoneEditor.blockPicking)) return;
         if (fillType == null) {
             fillType = RenderTypes.debugQuads();
             wallType = RenderTypes.textBackgroundSeeThrough();
         }
         String dim = mc.level.dimension().identifier().toString();
         double max = Settings.wpMaxDistance > 0 ? Settings.wpMaxDistance : 512;
+        double hideMax = Waypoints.hideLimit(Double.MAX_VALUE);
         Matrix4f mat = pose.last().pose();
         if (ZoneEditor.zonePicking && mc.player != null) {
             BlockPos aim = Waypoints.target(mc);
@@ -160,9 +161,10 @@ public final class WaypointWorldRenderer {
         for (int pass = 0; pass < 2; pass++) {
             VertexConsumer vc = null;
             for (Waypoint w : WaypointStore.LIST) {
-                if (!w.block || !WaypointStore.shown(w) || !w.dim.equals(dim) || w.walls != (pass == 1)) continue;
+                if (!w.block || !WaypointStore.shown(w) || !w.dim.equals(dim) || w.walls != (pass == 1) || !LabelStyles.block(w)) continue;
                 double dx = w.x + 0.5 - cam.x, dy = w.y + 0.5 - cam.y, dz = w.z + 0.5 - cam.z;
-                if (!w.area && dx * dx + dy * dy + dz * dz > max * max) continue;
+                double d2 = dx * dx + dy * dy + dz * dz;
+                if (!w.area && d2 > max * max || d2 > hideMax * hideMax) continue;
                 if (vc == null) vc = consumers.getBuffer(pass == 1 ? wallType : fillType);
                 if (w.area && w.blocks != null && !w.blocks.isEmpty()) {
                     drawMesh(vc, mat, cam, mesh(w), argbA(w.color, w.fill), argbA(w.color, w.outline));

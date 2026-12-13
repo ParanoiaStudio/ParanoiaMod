@@ -28,6 +28,7 @@ import java.util.function.DoubleConsumer;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import gg.aurora.waypoint.WaypointsScreen.Field;
+import gg.aurora.waypoint.WaypointsScreen.Line;
 
 /** Right side of {@link WaypointsScreen}: the editor card (one waypoint, a group of them, or a folder) and its widgets. */
 final class WaypointEditor {
@@ -81,6 +82,8 @@ final class WaypointEditor {
         g.enableScissor((int) screen.ex, (int) screen.ey, (int) (screen.ex + screen.ew), (int) (screen.ey + screen.eh));
         if (screen.selected instanceof Waypoint w) waypointCard(g, w, mx, my, a);
         else if (screen.selected instanceof Waypoint.Folder f) folderCard(g, f, mx, my, a);
+        else if (screen.selected instanceof Waypoint.Group gr) groupCard(g, gr, mx, my, a);
+        else if (screen.selected == WaypointsScreen.TOOLS) toolsCard(g, mx, my, a);
         g.disableScissor();
     }
 
@@ -147,6 +150,12 @@ final class WaypointEditor {
             Minecraft.getInstance().keyboardHandler.setClipboard(c);
             gg.aurora.ui.Toasts.push(Icons.COPY, "Coordinates copied", c, false);
         });
+        Waypoint.Group grp = WaypointStore.group(w.group);
+        if (grp != null && !isNew) {
+            String gl = "Group: " + (grp.name.length() > 14 ? grp.name.substring(0, 13) + "…" : grp.name);
+            rx -= 10 + Draw.width(gl, 0.65f);
+            link(g, gl, rx, y + 0.5f, mx, my, a, () -> screen.select(grp));
+        }
         y += L(10, 13);
         if (shaped) { // zone bloc par bloc : les coins ne se modifient pas à la main
             float fh = L(16, 20);
@@ -237,24 +246,31 @@ final class WaypointEditor {
                 screen.select(w);
             });
         } else {
-            float bg = L(4, 8), third = (W - 2 * bg) / 3;
+            float bg = L(4, 8), third = (W - 3 * bg) / 4;
             boolean confirm = System.currentTimeMillis() < confirmDeleteUntil;
-            boolean locked = in != null && in.locked;
+            boolean locked = WaypointStore.locked(w);
             action(g, "Share", x0, by, third, bh, false, false, mx, my, a, () -> sharing = true);
             action(g, "Duplicate", x0 + third + bg, by, third, bh, false, false, mx, my, a, () -> {
                 Waypoint c = w.copy();
                 c.name = w.name + " (copy)";
+                c.locked = false;
                 WaypointStore.LIST.add(c);
                 WaypointStore.save();
                 screen.select(c);
             });
-            action(g, locked ? "Locked" : confirm ? "Sure?" : "Delete", x0 + 2 * (third + bg), by, third, bh, false, !locked, mx, my, a, () -> {
+            action(g, w.locked ? "Unlock" : "Lock", x0 + 2 * (third + bg), by, third, bh, false, false, mx, my, a, () -> {
+                w.locked = !w.locked;
+                screen.changed();
+            });
+            String delLabel = locked ? (w.locked ? "Locked" : "Folder locked") : confirm ? "Sure?" : "Delete";
+            action(g, delLabel, x0 + 3 * (third + bg), by, third, bh, false, !locked, mx, my, a, () -> {
                 if (locked) return;
                 if (!confirm) {
                     confirmDeleteUntil = System.currentTimeMillis() + 2500;
                     return;
                 }
                 WaypointStore.LIST.remove(w);
+                WaypointStore.pruneGroups();
                 WaypointStore.save();
                 screen.select(null);
             });
@@ -337,10 +353,12 @@ final class WaypointEditor {
         // stand-in: common values, or "mixed" markers so that any pick applies to all
         screen.proxy = first.copy();
         screen.proxy.name = first.name;
-        boolean allVisible = true, allBlock = true, allWalls = true;
+        boolean allVisible = true, allBlock = true, allWalls = true, allLocked = true;
         for (Waypoint w : ws) {
             if (!w.folder.equals(first.folder)) screen.proxy.folder = "\u0000";
             if (w.preset != first.preset) screen.proxy.preset = -1;
+            if (!w.style.equals(first.style)) screen.proxy.style = "\u0000";
+            allLocked &= w.locked;
             if (w.color != first.color) screen.proxy.color = -1;
             if (w.iconType != first.iconType) screen.proxy.iconType = -1;
             allVisible &= w.visible;
@@ -350,6 +368,7 @@ final class WaypointEditor {
         screen.proxy.visible = allVisible;
         screen.proxy.block = allBlock;
         screen.proxy.walls = allWalls;
+        screen.proxy.locked = allLocked;
         screen.snap = screen.proxy.copy();
         Waypoint w = screen.proxy;
 
@@ -362,7 +381,7 @@ final class WaypointEditor {
         // ---- top: count + how to select, select all / clear on the right
         int n = ws.size();
         Draw.text(g, n + (n == 1 ? " waypoint selected" : " waypoints selected"), x0, top + 2.5f, 1.15f, Draw.withAlpha(Theme.TEXT, a));
-        Draw.text(g, "Hold and drag in the list  ·  Ctrl / Shift + click  ·  Esc to finish", x0, top + 20.5f + L(0, 3), 0.68f,
+        Draw.text(g, "Right-click drag in the list  ·  Ctrl / Shift + click  ·  Esc to finish", x0, top + 20.5f + L(0, 3), 0.68f,
                 Draw.withAlpha(Theme.TEXT_MUTED, a));
         float lx2 = x0 + W - Draw.width("Clear", 0.65f);
         link(g, "Clear", lx2, top + 4, mx, my, a, () -> {
@@ -378,7 +397,7 @@ final class WaypointEditor {
         y = folderChips(g, w, x0, y + cg, W, mx, my, a);
 
         y += sg;
-        caption(g, "STYLE" + (w.preset >= 0 ? "  ·  " + Waypoint.PRESETS[Math.min(Waypoint.PRESETS.length - 1, w.preset)].toUpperCase(Locale.ROOT) : "  ·  MIXED"), x0, y, a);
+        caption(g, "STYLE  ·  " + styleName(w).toUpperCase(Locale.ROOT), x0, y, a);
         int savedColor = w.color;
         if (w.color < 0) w.color = first.color; // thumbnails need a real color
         y = styles(g, w, x0, y + cg, W, mx, my, a);
@@ -400,7 +419,8 @@ final class WaypointEditor {
         float chipH = L(15, 18), cx = x0;
         cx += chip(g, Icons.EYE, "Shown", w.visible, cx, y, mx, my, a, () -> w.visible = !w.visible) + L(4, 6);
         cx += chip(g, Icons.LAYERS, "Highlight", w.block, cx, y, mx, my, a, () -> w.block = !w.block) + L(4, 6);
-        chip(g, Icons.GLOBE, "Through walls", w.walls, cx, y, mx, my, a, () -> w.walls = !w.walls);
+        cx += chip(g, Icons.GLOBE, "Through walls", w.walls, cx, y, mx, my, a, () -> w.walls = !w.walls) + L(4, 6);
+        chip(g, Icons.LOCK, "Locked", w.locked, cx, y, mx, my, a, () -> w.locked = !w.locked);
         float ssw = (W - 14) / 2, sy = y + chipH + L(5, 10);
         slider(g, "Fill", w.fill, v -> w.fill = (float) v, x0, sy, ssw, mx, my, a);
         slider(g, "Outline", w.outline, v -> w.outline = (float) v, x0 + ssw + 14, sy, ssw, mx, my, a);
@@ -416,20 +436,19 @@ final class WaypointEditor {
 
         // ---- actions on the whole group
         Draw.rect(g, x0, by - 5, W, 1, Draw.withAlpha(0xFFFFFF, 0.06f * a));
-        boolean zones = ws.stream().allMatch(q -> q.area);
-        float bg = L(4, 8), half = zones ? (W - 2 * bg) / 3 : (W - bg) / 2;
+        boolean zones = n >= 2; // merge: zones and plain waypoints alike
+        int nb = zones ? 4 : 3;
+        float bg = L(4, 8), half = (W - (nb - 1) * bg) / nb;
         boolean confirm = System.currentTimeMillis() < confirmDeleteUntil;
         int locked = 0;
-        for (Waypoint q : ws) {
-            Waypoint.Folder f = WaypointStore.folder(q.folder);
-            if (f != null && f.locked) locked++;
-        }
+        for (Waypoint q : ws) if (WaypointStore.locked(q)) locked++;
         int deletable = n - locked;
         action(g, "Duplicate " + n, x0, by, half, bh, false, false, mx, my, a, () -> {
             List<Waypoint> copies = new ArrayList<>();
             for (Waypoint q : ws) {
                 Waypoint c = q.copy();
                 c.name = q.name + " (copy)";
+                c.locked = false;
                 WaypointStore.LIST.add(c);
                 copies.add(c);
             }
@@ -439,37 +458,145 @@ final class WaypointEditor {
         });
         if (zones) { // zones seulement : fusion dans la première sélectionnée, 2e clic pour confirmer
             boolean sure = System.currentTimeMillis() < confirmMergeUntil;
-            action(g, sure ? "Sure? Merge " + n : "Merge " + n, x0 + half + bg, by, half, bh, false, false, mx, my, a, () -> {
-                if (!sure) {
-                    confirmMergeUntil = System.currentTimeMillis() + 2500;
-                    return;
-                }
-                confirmMergeUntil = 0;
-                String err = ZoneEditor.merge(ws);
-                if (err != null) {
-                    gg.aurora.ui.Toasts.push(Icons.INFO, "Merge", err, false);
-                    return;
-                }
-                gg.aurora.ui.Toasts.push(Icons.LAYERS, "Zones merged", ws.get(0).name + " · " + ws.get(0).sizeText(), false);
-                screen.select(ws.get(0));
+            action(g, sure ? "Sure? Merge " + n : "Merge " + n, x0 + half + bg, by, half, bh, false, false, mx, my, a, () -> mergeSel(ws));
+        }
+        // group: far away the selection shows as one label (a trap and its ladders)
+        action(g, "Group " + n, x0 + (zones ? 2 : 1) * (half + bg), by, half, bh, false, false, mx, my, a, () -> groupSel(ws));
+        String del = deletable == 0 ? "Locked" : confirm ? "Sure? Delete " + deletable : "Delete " + deletable + (locked > 0 ? " (" + locked + " locked)" : "");
+        action(g, del, x0 + (zones ? 3 : 2) * (half + bg), by, half, bh, false, deletable > 0, mx, my, a, () -> deleteSel(ws));
+    }
+
+    // ---- actions on a selection (group card buttons and the right-click bar)
+
+    /** 2nd screen.click within 2.5 s merges into the first screen.selected waypoint. */
+    void mergeSel(List<Waypoint> ws) {
+        if (System.currentTimeMillis() >= confirmMergeUntil) {
+            confirmMergeUntil = System.currentTimeMillis() + 2500;
+            return;
+        }
+        confirmMergeUntil = 0;
+        String err = ZoneEditor.merge(ws);
+        if (err != null) {
+            gg.aurora.ui.Toasts.push(Icons.INFO, "Merge", err, false);
+            return;
+        }
+        gg.aurora.ui.Toasts.push(Icons.LAYERS, "Merged", ws.get(0).name + " · " + ws.get(0).sizeText(), false);
+        screen.select(ws.get(0));
+    }
+
+    void groupSel(List<Waypoint> ws) {
+        Waypoint.Group gr = new Waypoint.Group();
+        gr.name = "Group " + (WaypointStore.GROUPS.size() + 1);
+        gr.color = ws.get(0).color;
+        WaypointStore.GROUPS.add(gr);
+        for (Waypoint q : ws) q.group = gr.id;
+        WaypointStore.pruneGroups();
+        WaypointStore.save();
+        screen.select(gr);
+    }
+
+    /** 2nd screen.click within 2.5 s deletes; locked waypoints stay. */
+    void deleteSel(List<Waypoint> ws) {
+        if (ws.stream().allMatch(WaypointStore::locked)) return;
+        if (System.currentTimeMillis() >= confirmDeleteUntil) {
+            confirmDeleteUntil = System.currentTimeMillis() + 2500;
+            return;
+        }
+        for (Waypoint q : ws) if (!WaypointStore.locked(q)) WaypointStore.LIST.remove(q);
+        WaypointStore.pruneGroups();
+        WaypointStore.save();
+        confirmDeleteUntil = 0;
+        screen.multi.clear();
+        screen.selected = null;
+    }
+
+    void templateSel(List<Waypoint> ws) {
+        if (Minecraft.getInstance().player == null) return;
+        Templates.Template t = Templates.create(Minecraft.getInstance(), "Template " + (Templates.all().size() + 1), ws);
+        if (t == null) {
+            gg.aurora.ui.Toasts.push(Icons.INFO, "Template", "None of them is in this dimension", false);
+            return;
+        }
+        gg.aurora.ui.Toasts.push(Icons.LAYERS, "Template saved", t.name + " · in « Templates », top of the menu", false);
+    }
+
+    // ---- right-click box selection: drag over rows, release = action bar
+
+    boolean boxing, bar;
+    double boxX0, boxY0, boxX1, boxY1;
+    float barX, barY;
+    final float[] barRect = new float[4];
+
+    void boxSelect() {
+        screen.multi.clear();
+        screen.multi.addAll(screen.sweepBase);
+        double x0 = Math.min(boxX0, boxX1), x1 = Math.max(boxX0, boxX1), y0 = Math.min(boxY0, boxY1), y1 = Math.max(boxY0, boxY1);
+        if (x1 < screen.lx || x0 > screen.lx + screen.lw) return;
+        float listY = screen.ly + 43;
+        for (Line l : screen.lines) {
+            float ry = listY + l.y() - screen.scroll;
+            if (l.item() instanceof Waypoint w && ry < y1 + 0.5 && ry + l.h() > y0) screen.multi.add(w);
+        }
+    }
+
+    /** Context menu at the release point of a right-screen.click box: actions on the selection. */
+    void selectionBar(GuiGraphics g, int mx, int my, float a) {
+        if (screen.multi.isEmpty()) bar = false;
+        if (!bar || boxing) return;
+        List<Waypoint> ws = new ArrayList<>(screen.multi);
+        int n = ws.size();
+        boolean allLocked = ws.stream().allMatch(q -> q.locked), noDel = ws.stream().allMatch(WaypointStore::locked);
+        boolean sureDel = System.currentTimeMillis() < confirmDeleteUntil, sureMerge = System.currentTimeMillis() < confirmMergeUntil;
+        List<String> labels = new ArrayList<>();
+        List<Runnable> runs = new ArrayList<>();
+        labels.add(allLocked ? "Unlock" : "Lock");
+        runs.add(() -> {
+            for (Waypoint q : ws) q.locked = !allLocked;
+            WaypointStore.save();
+            bar = false;
+        });
+        labels.add("Create group");
+        runs.add(() -> groupSel(ws));
+        if (n >= 2) {
+            labels.add(sureMerge ? "Click again to merge" : "Merge into one zone");
+            runs.add(() -> {
+                mergeSel(ws);
+                bar = System.currentTimeMillis() < confirmMergeUntil; // stays open for the 2nd click
             });
         }
-        String del = deletable == 0 ? "Locked" : confirm ? "Sure? Delete " + deletable : "Delete " + deletable + (locked > 0 ? " (" + locked + " locked)" : "");
-        action(g, del, x0 + (zones ? 2 : 1) * (half + bg), by, half, bh, false, deletable > 0, mx, my, a, () -> {
-            if (deletable == 0) return;
-            if (!confirm) {
-                confirmDeleteUntil = System.currentTimeMillis() + 2500;
-                return;
-            }
-            for (Waypoint q : ws) {
-                Waypoint.Folder f = WaypointStore.folder(q.folder);
-                if (f == null || !f.locked) WaypointStore.LIST.remove(q);
-            }
-            WaypointStore.save();
-            confirmDeleteUntil = 0;
-            screen.multi.clear();
-            screen.selected = null;
+        labels.add("Save as template");
+        runs.add(() -> {
+            templateSel(ws);
+            bar = false;
         });
+        int del = labels.size();
+        labels.add(noDel ? "Locked, cannot delete" : sureDel ? "Click again to delete" : "Delete selected");
+        runs.add(() -> {
+            deleteSel(ws);
+            bar = System.currentTimeMillis() < confirmDeleteUntil;
+        });
+        float rh = 14, pad = 3, w = 0;
+        for (String l : labels) w = Math.max(w, Draw.width(l, 0.75f));
+        w += 18;
+        float h = labels.size() * rh + pad * 2;
+        float x = Math.max(screen.wx + 4, Math.min(screen.wx + screen.ww - 4 - w, barX + 2)), y = Math.max(screen.wy + 4, Math.min(screen.wy + screen.wh - 4 - h, barY + 2));
+        barRect[0] = x;
+        barRect[1] = y;
+        barRect[2] = w;
+        barRect[3] = h;
+        Draw.glow(g, x, y + 2, w, h, 8, Draw.withAlpha(0x000000, 0.55f * a));
+        Draw.rrect(g, x, y, w, h, 4, Draw.withAlpha(0x161616, 0.98f * a));
+        Draw.ring(g, x, y, w, h, 4, Draw.withAlpha(0xFFFFFF, 0.12f * a));
+        hit(x, y, w, h, () -> {}); // the menu's background swallows its clicks (registered before its rows)
+        for (int i = 0; i < labels.size(); i++) {
+            float ry = y + pad + i * rh;
+            boolean off = i == del && noDel, hv = !off && WaypointsScreen.inside(mx, my, x + 2, ry, w - 4, rh);
+            screen.pointer |= hv;
+            if (hv) Draw.rrect(g, x + 2, ry, w - 4, rh, 3, Draw.withAlpha(i == del ? 0x4A2226 : 0x2E2E2E, a));
+            int col = off ? Theme.TEXT_MUTED : i == del ? 0xF0605A : Theme.TEXT;
+            Draw.text(g, labels.get(i), x + 9, ry + 4, 0.75f, Draw.withAlpha(col, a));
+            if (!off) hit(x + 2, ry, w - 4, rh, runs.get(i));
+        }
     }
 
     void folderCard(GuiGraphics g, Waypoint.Folder f, int mx, int my, float a) {
@@ -507,6 +634,152 @@ final class WaypointEditor {
                     WaypointStore.save();
                     screen.select(null);
                 });
+    }
+
+    /** Group: name, color, fold screen.distance; save it as a template, or ungroup. */
+    void groupCard(GuiGraphics g, Waypoint.Group gr, int mx, int my, float a) {
+        float x0 = screen.ex + PAD, top = screen.ey + PAD, W = screen.ew - 2 * PAD;
+        Draw.icon(g, Icons.LAYERS, x0 + 6, top + 9, 12, Draw.withAlpha(gr.color, a));
+        bigField(g, new Field("name", () -> gr.name, v -> gr.name = v, 32, false), x0 + 13, top, W - 13, "Group name", mx, my, a);
+        List<Waypoint> members = new ArrayList<>();
+        for (Waypoint w : WaypointStore.LIST) if (w.group.equals(gr.id)) members.add(w);
+        int n = members.size();
+        Draw.text(g, n + (n == 1 ? " waypoint" : " waypoints") + "  ·  one label from " + gr.collapse + " blocks away", x0 + 16, top + 23.5f, 0.72f,
+                Draw.withAlpha(Theme.TEXT_MUTED, a));
+        float y = top + 46;
+        hair(g, x0, y - 5, W, a);
+        caption(g, "COLOR", x0, y, a);
+        y = colors(g, () -> gr.color, v -> gr.color = v, x0, y + 10, Math.min(W, 200), false, mx, my, a) + 12;
+        sliderStack(g, "Fold into one label beyond", gr.collapse + " blocks", (gr.collapse - 8) / 240f,
+                v -> gr.collapse = 8 + (int) Math.round(v * 20) * 12, x0, y, Math.min(W, 240), mx, my, a);
+        y += 28;
+        chip(g, Icons.CHECK, "Select its waypoints", false, x0, y, mx, my, a, () -> {
+            screen.select(null);
+            screen.multi.addAll(members);
+        });
+        Draw.text(g, "A template pastes this group again later, around you, turned to the way you face.", x0, y + 24, 0.66f,
+                Draw.withAlpha(Theme.TEXT_MUTED, a));
+        Draw.text(g, "Stand where you will stand next time, face a cardinal direction, then save.", x0, y + 33, 0.66f,
+                Draw.withAlpha(Theme.TEXT_MUTED, a));
+
+        float bh = L(17, 21), by = screen.ey + screen.eh - bh - L(7, 10), bg = L(4, 8), half = (W - bg) / 2;
+        Draw.rect(g, x0, by - 5, W, 1, Draw.withAlpha(0xFFFFFF, 0.06f * a));
+        action(g, "Save as template", x0, by, half, bh, true, false, mx, my, a, () -> {
+            if (Minecraft.getInstance().player == null || n == 0) return;
+            Templates.Template t = Templates.create(Minecraft.getInstance(), gr);
+            if (t == null) gg.aurora.ui.Toasts.push(Icons.INFO, "Template", "None of its waypoints is in this dimension", false);
+            else gg.aurora.ui.Toasts.push(Icons.LAYERS, "Template saved", t.name + " · in « Templates », top of the menu", false);
+        });
+        boolean sure = System.currentTimeMillis() < screen.confirmUngroupUntil;
+        action(g, sure ? "Sure? Waypoints stay" : "Ungroup", x0 + half + bg, by, half, bh, false, true, mx, my, a, () -> {
+            if (!sure) {
+                screen.confirmUngroupUntil = System.currentTimeMillis() + 2500;
+                return;
+            }
+            for (Waypoint w : members) w.group = "";
+            WaypointStore.GROUPS.remove(gr);
+            WaypointStore.save();
+            screen.select(null);
+        });
+    }
+
+    /** Templates (paste, delete), Xaero's Minimap import, clear the unlocked waypoints. */
+    void toolsCard(GuiGraphics g, int mx, int my, float a) {
+        float x0 = screen.ex + PAD, top = screen.ey + PAD - cardScroll, W = screen.ew - 2 * PAD;
+        float bh = L(17, 21), by = screen.ey + screen.eh - bh - L(7, 10), rh = 22;
+        g.enableScissor((int) screen.ex, (int) screen.ey, (int) (screen.ex + screen.ew), (int) (by - 6));
+        clipTop = screen.ey;
+        clipBottom = by - 6;
+        Draw.icon(g, Icons.LAYERS, x0 + 6, top + 9, 12, Draw.withAlpha(Theme.TEXT, a));
+        Draw.text(g, "Templates", x0 + 16, top + 2.5f, 1.15f, Draw.withAlpha(Theme.TEXT, a));
+        Draw.text(g, "A set of waypoints saved once, pasted anywhere, turned to face where you look.", x0, top + 18, 0.72f,
+                Draw.withAlpha(Theme.TEXT_MUTED, a));
+        float y = top + 34;
+        List<Templates.Template> ts = Templates.all();
+        String[] steps = {"Right-click and drag over waypoints in the list", "Click « Template » in the bar that opens",
+                "Here: stand where it goes, face the same way, « Paste here »"};
+        if (ts.isEmpty()) { // first use: how to make one, in 3 steps
+            for (int i = 0; i < steps.length; i++) {
+                Draw.rrect(g, x0, y, 13, 13, 6.5f, Draw.withAlpha(0x4DA3FF, 0.9f * a));
+                Draw.centered(g, String.valueOf(i + 1), x0 + 6.5f, y + 3, 0.72f, Draw.withAlpha(0x0B1A2A, a));
+                Draw.text(g, steps[i], x0 + 19, y + 3, 0.78f, Draw.withAlpha(Theme.TEXT_DIM, a));
+                y += 18;
+            }
+            y += 4;
+        } else {
+            caption(g, "SAVED · " + ts.size(), x0, y, a);
+            y += 11;
+        }
+        for (int i = 0; i < ts.size(); i++) {
+            Templates.Template t = ts.get(i);
+            Draw.rrect(g, x0, y, W, rh - 2, 5, Draw.withAlpha(Theme.ROW, 0.7f * a));
+            Draw.text(g, t.name, x0 + 6, y + 3, 0.85f, Draw.withAlpha(Theme.TEXT, a));
+            Draw.text(g, t.waypoints.size() + (t.waypoints.size() == 1 ? " waypoint" : " waypoints") + " · saved facing "
+                    + new String[]{"south", "west", "north", "east"}[Math.floorMod(t.facing, 4)], x0 + 6, y + 12, 0.62f, Draw.withAlpha(Theme.TEXT_MUTED, a));
+            float bw = 46;
+            boolean sure = screen.confirmTemplate == i && System.currentTimeMillis() < screen.confirmTemplateUntil;
+            final int k = i;
+            action(g, sure ? "Sure?" : "Delete", x0 + W - bw - 3, y + 3, bw, rh - 8, false, true, mx, my, a, () -> {
+                if (!sure) {
+                    screen.confirmTemplate = k;
+                    screen.confirmTemplateUntil = System.currentTimeMillis() + 2500;
+                    return;
+                }
+                Templates.all().remove(t);
+                Templates.save();
+                screen.confirmTemplate = -1;
+            });
+            action(g, "Paste here", x0 + W - 2 * bw - 8, y + 3, bw, rh - 8, true, false, mx, my, a, () -> {
+                if (Minecraft.getInstance().player == null) return;
+                int c = Templates.apply(Minecraft.getInstance(), t);
+                gg.aurora.ui.Toasts.push(Icons.LAYERS, "Template pasted", t.name + " · " + c + " waypoints", false);
+                screen.select(WaypointStore.GROUPS.get(WaypointStore.GROUPS.size() - 1));
+            });
+            y += rh;
+        }
+        if (!ts.isEmpty()) {
+            Draw.text(g, "New one: " + steps[0].toLowerCase(Locale.ROOT) + ", then « Template ».", x0, y + 2, 0.68f, Draw.withAlpha(Theme.TEXT_MUTED, a));
+            y += 14;
+        }
+
+        y += 8;
+        caption(g, "IMPORT FROM XAERO'S MINIMAP", x0, y, a);
+        y += 11;
+        if (screen.xaeroWorlds.isEmpty()) {
+            Draw.text(g, "No Xaero waypoints found in .minecraft/xaero/minimap.", x0, y + 2, 0.7f, Draw.withAlpha(Theme.TEXT_MUTED, a));
+            y += 14;
+        }
+        for (java.nio.file.Path p : screen.xaeroWorlds) {
+            Draw.rrect(g, x0, y, W, rh - 2, 5, Draw.withAlpha(Theme.ROW, 0.7f * a));
+            String name = p.getFileName().toString();
+            while (name.length() > 1 && Draw.width(name, 0.8f) > W - 70) name = name.substring(0, name.length() - 2) + "…";
+            Draw.text(g, name, x0 + 6, y + 6, 0.8f, Draw.withAlpha(Theme.TEXT, a));
+            action(g, "Import", x0 + W - 49, y + 3, 46, rh - 8, false, false, mx, my, a, () -> {
+                int c = XaeroImport.importWorld(p);
+                gg.aurora.ui.Toasts.push(Icons.PIN, "Xaero import", c == 0 ? "Nothing new to import" : c + " waypoints, locked, in a new folder", false);
+            });
+            y += rh;
+        }
+        float end = y;
+        g.disableScissor();
+        clipTop = -1e9f;
+        clipBottom = 1e9f;
+        cardMax = end + cardScroll - (by - 8) > 2 ? end + cardScroll - (by - 8) : 0;
+        cardScroll = Math.max(0, Math.min(cardMax, cardScroll));
+
+        Draw.rect(g, x0, by - 5, W, 1, Draw.withAlpha(0xFFFFFF, 0.06f * a));
+        long n = WaypointStore.LIST.stream().filter(w -> !WaypointStore.locked(w)).count();
+        boolean sure = System.currentTimeMillis() < screen.confirmClearUntil;
+        String label = n == 0 ? "Nothing to clear: every waypoint is locked" : sure ? "Sure? Delete " + n + " unlocked waypoints" : "Clear " + n + " unlocked waypoints";
+        action(g, label, x0, by, W, bh, false, n > 0, mx, my, a, () -> {
+            if (n == 0) return;
+            if (!sure) {
+                screen.confirmClearUntil = System.currentTimeMillis() + 2500;
+                return;
+            }
+            WaypointStore.clearUnlocked();
+            screen.confirmClearUntil = 0;
+        });
     }
 
     // ===================================================================== editor widgets
@@ -690,30 +963,65 @@ final class WaypointEditor {
         return cy + h;
     }
 
-    /** The 5 label styles as small live thumbnails. Returns the next y. */
-    float styles(GuiGraphics g, Waypoint w, float x, float y, float colW, int mx, int my, float a) {
+    // ---- styles: the built-in presets, then the player's own (LabelStyles), as one list of indexes
+
+    static int styleCount() {
+        return Waypoint.PRESETS.length + LabelStyles.all().size();
+    }
+
+    static String styleName(int i) {
         int n = Waypoint.PRESETS.length;
+        return i < n ? Waypoint.PRESETS[i] : LabelStyles.all().get(i - n).name;
+    }
+
+    static String styleName(Waypoint w) {
+        if ("\u0000".equals(w.style)) return "Mixed";
+        LabelStyles.Style s = LabelStyles.get(w.style);
+        if (s != null) return s.name;
+        return w.preset < 0 ? "Mixed" : Waypoint.PRESETS[Math.min(Waypoint.PRESETS.length - 1, w.preset)];
+    }
+
+    static boolean styleIs(Waypoint w, int i) {
+        int n = Waypoint.PRESETS.length;
+        return i < n ? LabelStyles.get(w.style) == null && w.preset == i : LabelStyles.all().get(i - n).id.equals(w.style);
+    }
+
+    static void setStyle(Waypoint w, int i) {
+        int n = Waypoint.PRESETS.length;
+        if (i < n) {
+            w.preset = i;
+            w.style = "";
+        } else w.style = LabelStyles.all().get(i - n).id;
+    }
+
+    /** Every label style as small live thumbnails. Returns the next y. */
+    float styles(GuiGraphics g, Waypoint w, float x, float y, float colW, int mx, int my, float a) {
+        int n = styleCount();
         float gp = L(3, 6), tw = (colW - (n - 1) * gp) / n, th = L(24, 36);
         int saved = w.preset;
+        String savedStyle = w.style;
         for (int i = 0; i < n; i++) {
             float tx = x + i * (tw + gp);
-            boolean sel = i == saved, hv = WaypointsScreen.inside(mx, my, tx, y, tw, th);
+            w.preset = saved;
+            w.style = savedStyle;
+            boolean sel = styleIs(w, i), hv = WaypointsScreen.inside(mx, my, tx, y, tw, th);
             screen.pointer |= hv && !sel;
             Draw.rrect(g, tx, y, tw, th, 5, Draw.withAlpha(sel ? Theme.ROW_HOVER : hv ? Draw.lerpColor(Theme.ROW, Theme.ROW_HOVER, 0.5f) : Theme.ROW, 0.95f * a));
             if (sel) Draw.ring(g, tx, y, tw, th, 5, Draw.withAlpha(0xFFFFFF, 0.9f * a));
             g.enableScissor((int) tx + 1, (int) y + 1, (int) (tx + tw - 1), (int) (y + th - 1));
-            w.preset = i;
+            setStyle(w, i);
             WaypointHud.drawLabel(g, Minecraft.getInstance().font, w, tx + tw / 2, y + th / 2 + 7, 24, L(0.5f, 0.6f));
             if (i == Waypoint.NONE) Draw.centered(g, "None", tx + tw / 2, y + th / 2 - 3, 0.6f, Draw.withAlpha(Theme.TEXT_DIM, a));
             g.disableScissor();
-            if (hv) tooltip(g, Waypoint.PRESETS[i], tx + tw / 2, y - 11, a);
+            if (hv) tooltip(g, styleName(i), tx + tw / 2, y - 11, a);
             final int k = i;
             hit(tx, y, tw, th, () -> {
-                w.preset = k;
+                setStyle(w, k);
                 screen.changed();
             });
         }
         w.preset = saved;
+        w.style = savedStyle;
         return y + th;
     }
 
@@ -761,18 +1069,24 @@ final class WaypointEditor {
         screen.pointer |= hv;
         Draw.rrect(g, x, y, s, s, 5, Draw.withAlpha(hv ? Theme.ROW_HOVER : Theme.ROW, 0.95f * a));
         Draw.ring(g, x, y, s, s, 5, Draw.withAlpha(0xFFFFFF, (hv ? 0.3f : 0.14f) * a));
-        ItemStack st = Waypoints.iconStack(w);
-        if (w.iconType == 1 && !st.isEmpty()) g.renderItem(st, Math.round(x + s / 2 - 8), Math.round(y + s / 2 - 8));
+        ItemStack st = w.iconType == 3 ? ItemStack.EMPTY : Waypoints.iconStack(w);
+        boolean img = w.iconType == 3;
+        if (img && LabelStyles.drawImage(g, w.icon, x + s / 2, y + s / 2, s - 6, a)) {
+            // image drawn
+        } else if (w.iconType == 1 && !st.isEmpty()) g.renderItem(st, Math.round(x + s / 2 - 8), Math.round(y + s / 2 - 8));
         else if (w.iconType == 2) Draw.centered(g, w.name.isEmpty() ? "?" : w.name.substring(0, 1).toUpperCase(), x + s / 2, y + 6.5f, 0.9f, Draw.withAlpha(Theme.TEXT, a));
         else Draw.rrect(g, x + s / 2 - 1.5f, y + s / 2 - 1.5f, 3, 3, 1.5f, Draw.withAlpha(Theme.TEXT_MUTED, a));
-        if (hv) tooltip(g, st.isEmpty() ? "Pick an item" : st.getHoverName().getString(), x + s / 2, y - 11, a);
-        hit(x, y, s, s, () -> Minecraft.getInstance().setScreen(new ItemPickerScreen(screen, w.icon, v -> {
-            w.icon = v;
-            w.iconType = 1;
-            screen.changed();
-        })));
-        // kind: none / item / initial, as a small segmented switch
-        String[] kinds = {"None", "Item", "Aa"};
+        if (hv) tooltip(g, img ? (w.icon.isEmpty() ? "Pick an image" : w.icon + " · click: next") : st.isEmpty() ? "Pick an item" : st.getHoverName().getString(), x + s / 2, y - 11, a);
+        hit(x, y, s, s, () -> {
+            if (img) nextImage(w);
+            else Minecraft.getInstance().setScreen(new ItemPickerScreen(screen, w.icon, v -> {
+                w.icon = v;
+                w.iconType = 1;
+                screen.changed();
+            }));
+        });
+        // kind: none / item / initial / image, as a small segmented switch
+        String[] kinds = {"None", "Item", "Aa", "Img"};
         float kx = x + s + L(6, 8), kh = L(14, 17), ky = y + (s - kh) / 2;
         float kw = 0;
         for (String k : kinds) kw += Draw.width(k, 0.72f) + 10;
@@ -786,14 +1100,28 @@ final class WaypointEditor {
             Draw.text(g, kinds[i], cx + 5, ky + kh / 2 - 3.1f, 0.72f, Draw.withAlpha(sel ? 0x000000 : Theme.TEXT_DIM, a));
             final int k = i;
             hit(cx, ky, cw, kh, () -> {
+                if (k == 3 && w.iconType != 3) {
+                    nextImage(w);
+                    return;
+                }
                 w.iconType = k;
                 screen.changed();
             });
             cx += cw;
         }
-        // take the item in hand
+        // take the item in hand (image kind: open the icons folder instead)
         float hx = kx + kw + L(8, 10), hw = kh + 2;
-        if (hx + hw <= x + colW) {
+        if (img && hx + hw <= x + colW) {
+            boolean h3 = WaypointsScreen.inside(mx, my, hx, ky - 1, hw, kh + 2);
+            screen.pointer |= h3;
+            Draw.rrect(g, hx, ky - 1, hw, kh + 2, 5, Draw.withAlpha(h3 ? Theme.ROW_HOVER : Theme.ROW, 0.9f * a));
+            Draw.icon(g, Icons.FOLDER, hx + hw / 2, ky + kh / 2, 8, Draw.withAlpha(Theme.TEXT_DIM, a));
+            if (h3) tooltip(g, "Open the icons folder (PNG)", hx + hw / 2, ky - 12, a);
+            hit(hx, ky - 1, hw, kh + 2, () -> {
+                LabelStyles.reloadImages();
+                LabelStyles.openFolder();
+            });
+        } else if (hx + hw <= x + colW) {
             boolean h3 = WaypointsScreen.inside(mx, my, hx, ky - 1, hw, kh + 2);
             screen.pointer |= h3;
             Draw.rrect(g, hx, ky - 1, hw, kh + 2, 5, Draw.withAlpha(h3 ? Theme.ROW_HOVER : Theme.ROW, 0.9f * a));
@@ -809,6 +1137,20 @@ final class WaypointEditor {
             });
         }
         return y + s;
+    }
+
+    /** Next PNG of the icons folder as the icon; with none there, opens the folder. */
+    void nextImage(Waypoint w) {
+        List<String> imgs = LabelStyles.images();
+        if (imgs.isEmpty()) {
+            gg.aurora.ui.Toasts.push(Icons.INFO, "Image icons", "Put PNG images in this folder, then pick « Img » again", false);
+            LabelStyles.openFolder();
+            return;
+        }
+        int i = w.iconType == 3 ? imgs.indexOf(w.icon) : -1;
+        w.icon = imgs.get((i + 1) % imgs.size());
+        w.iconType = 3;
+        screen.changed();
     }
 
     /** Toggle chip: icon + label, filled when on. Returns its width. */
@@ -902,7 +1244,7 @@ final class WaypointEditor {
         Draw.rrect(g, x, y, wd, h, 5, Draw.withAlpha(open || hv ? Theme.ROW_HOVER : Theme.ROW, 0.95f * a));
         if (open) Draw.ring(g, x, y, wd, h, 5, Draw.withAlpha(0xFFFFFF, 0.5f * a));
         Draw.text(g, "Style", x + 6, y + h / 2 - 3, 0.72f, Draw.withAlpha(Theme.TEXT_MUTED, a));
-        String name = Waypoint.PRESETS[Math.max(0, Math.min(Waypoint.PRESETS.length - 1, w.preset))];
+        String name = styleName(w);
         Draw.text(g, name, x + 10 + Draw.width("Style", 0.72f), y + h / 2 - 3.2f, 0.8f, Draw.withAlpha(Theme.TEXT, a));
         g.pose().pushMatrix();
         g.pose().translate(x + wd - 8, y + h / 2);
@@ -925,43 +1267,63 @@ final class WaypointEditor {
             styleOpen = false;
             return;
         }
-        int n = Waypoint.PRESETS.length;
-        float rh = 22, pw = Math.max(styleW, 150), ph = n * rh + 6;
+        int n = styleCount();
+        // shortcut: no scroll in this menu, rows shrink when there are many styles; a scroll if people make dozens
+        float rh = Math.max(14, Math.min(22, (screen.wh - 40) / (n + 1))), pw = Math.max(styleW, 150), ph = (n + 1) * rh + 6;
         float px = Math.min(styleX, screen.wx + screen.ww - 8 - pw), py = styleY + styleH + 3;
         if (py + ph > screen.wy + screen.wh - 6) py = styleY - 3 - ph;
+        if (py < screen.wy + 6) py = screen.wy + 6;
         Draw.glow(g, px, py + 3, pw, ph, 10, Draw.withAlpha(0x000000, 0.5f * a));
         Draw.rrect(g, px, py, pw, ph, 7, Draw.withAlpha(0x1A1A1A, 0.99f * a));
         Draw.ring(g, px, py, pw, ph, 7, Draw.withAlpha(0xFFFFFF, 0.12f * a));
+        // registered before the rows: clicks are matched last-first, so the rows win and the gaps hit nothing below
+        hit(px, py, pw, ph, () -> {});
         int saved = w.preset;
+        String savedStyle = w.style;
         for (int i = 0; i < n; i++) {
             float ry = py + 3 + i * rh;
-            boolean sel = i == saved, hv = WaypointsScreen.inside(mx, my, px + 3, ry, pw - 6, rh);
+            w.preset = saved;
+            w.style = savedStyle;
+            boolean sel = styleIs(w, i), hv = WaypointsScreen.inside(mx, my, px + 3, ry, pw - 6, rh);
             screen.pointer |= hv;
             if (sel || hv) Draw.rrect(g, px + 3, ry, pw - 6, rh, 5, Draw.withAlpha(sel ? Theme.ROW_HOVER : Theme.ROW, a));
             float tx = px + 7, tw = 62, th = rh - 4;
             Draw.rrect(g, tx, ry + 2, tw, th, 4, Draw.withAlpha(0x2A2F38, a));
             g.enableScissor((int) tx + 1, (int) ry + 3, (int) (tx + tw - 1), (int) (ry + 2 + th - 1));
-            w.preset = i;
+            setStyle(w, i);
             WaypointHud.drawLabel(g, Minecraft.getInstance().font, w, tx + tw / 2, ry + 2 + th / 2 + 6, 24, 0.55f);
             g.disableScissor();
-            Draw.text(g, Waypoint.PRESETS[i], tx + tw + 8, ry + rh / 2 - 3.2f, 0.8f, Draw.withAlpha(sel ? Theme.TEXT : Theme.TEXT_DIM, a));
+            Draw.text(g, styleName(i), tx + tw + 8, ry + rh / 2 - 3.2f, 0.8f, Draw.withAlpha(sel ? Theme.TEXT : Theme.TEXT_DIM, a));
             if (sel) Draw.icon(g, Icons.CHECK, px + pw - 12, ry + rh / 2, 7, Draw.withAlpha(Theme.TEXT, a));
             final int k = i;
             hit(px + 3, ry, pw - 6, rh, () -> {
-                w.preset = k;
+                setStyle(w, k);
                 styleOpen = false;
                 screen.changed();
             });
         }
         w.preset = saved;
-        // un clic à côté ferme le menu sans rien déclencher dessous
-        hit(px, py, pw, ph, () -> {});
+        w.style = savedStyle;
+        float ry = py + 3 + n * rh;
+        boolean hv = WaypointsScreen.inside(mx, my, px + 3, ry, pw - 6, rh);
+        screen.pointer |= hv;
+        if (hv) Draw.rrect(g, px + 3, ry, pw - 6, rh, 5, Draw.withAlpha(Theme.ROW, a));
+        Draw.icon(g, Icons.PENCIL, px + 12, ry + rh / 2, 7, Draw.withAlpha(Theme.TEXT_DIM, a));
+        Draw.text(g, "Make or edit styles…", px + 22, ry + rh / 2 - 3.2f, 0.8f, Draw.withAlpha(Theme.TEXT_DIM, a));
+        hit(px + 3, ry, pw - 6, rh, () -> {
+            styleOpen = false;
+            WaypointStore.save();
+            Minecraft.getInstance().setScreen(new LabelStyleScreen(screen));
+        });
     }
 
     /** Slider en deux lignes (libellé + valeur, puis piste pleine largeur) pour les colonnes étroites. */
     void sliderStack(GuiGraphics g, String label, float v, DoubleConsumer set, float x, float y, float w, int mx, int my, float a) {
+        sliderStack(g, label, v < 0.01f ? "None" : Math.round(v * 100) + "%", v, set, x, y, w, mx, my, a);
+    }
+
+    void sliderStack(GuiGraphics g, String label, String t, float v, DoubleConsumer set, float x, float y, float w, int mx, int my, float a) {
         Draw.text(g, label, x, y, 0.72f, Draw.withAlpha(Theme.TEXT_DIM, a));
-        String t = v < 0.01f ? "None" : Math.round(v * 100) + "%";
         Draw.text(g, t, x + w - Draw.width(t, 0.7f), y, 0.7f, Draw.withAlpha(Theme.TEXT_MUTED, a));
         float ty = y + 10;
         boolean hv = !inert && WaypointsScreen.inside(mx, my, x - 3, ty - 4, w + 6, 11);
