@@ -22,6 +22,8 @@ import { json, fail } from "./http.js";
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const UPLOADS_PER_DAY = 3;
+/** Packs sent while sharing a folder (x-pack-folder: 1): a folder holds up to 32 packs. */
+const FOLDER_UPLOADS_PER_DAY = 40;
 const REPORT_LIMIT = 3;
 const DAY = 86400000;
 
@@ -58,11 +60,19 @@ async function publish(req, env, user) {
   const name = cleanName(req.headers.get("x-pack-name"));
   if (!name) return fail("bad_name", "The name must be 3 to 40 characters");
   if (Number(req.headers.get("content-length") || 0) > MAX_BYTES) return fail("too_big", "Packs are limited to 20 MB", 413);
-  const today = await env.DB.prepare("SELECT COUNT(*) AS n FROM packs WHERE owner = ?1 AND created > ?2").bind(user.uuid, Date.now() - DAY).first();
-  if (today.n >= UPLOADS_PER_DAY) return fail("limit", "You can publish 3 packs per day", 429);
+  const forFolder = req.headers.get("x-pack-folder") === "1";
   const file = await req.arrayBuffer();
   if (file.byteLength > MAX_BYTES) return fail("too_big", "Packs are limited to 20 MB", 413);
   if (!looksLikePack(new Uint8Array(file))) return fail("bad_pack", "This file is not a resource pack");
+  if (forFolder) {
+    // shared again, or by a second folder: the copy already published, not a new one
+    const same = await env.DB.prepare("SELECT id FROM packs WHERE owner = ?1 AND name = ?2 AND size = ?3 AND hidden = 0 LIMIT 1")
+      .bind(user.uuid, name, file.byteLength).first();
+    if (same) return json({ id: same.id });
+  }
+  const limit = forFolder ? FOLDER_UPLOADS_PER_DAY : UPLOADS_PER_DAY;
+  const today = await env.DB.prepare("SELECT COUNT(*) AS n FROM packs WHERE owner = ?1 AND created > ?2").bind(user.uuid, Date.now() - DAY).first();
+  if (today.n >= limit) return fail("limit", `You can publish ${limit} packs per day`, 429);
   const id = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
   await env.PROFILES.put(`pack:${id}`, file);
   await env.DB.prepare("INSERT INTO packs (id, owner, author, name, size, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")

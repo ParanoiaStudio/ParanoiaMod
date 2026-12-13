@@ -94,7 +94,7 @@ public final class CommunityPacks {
     }
 
     /** The name the server keeps for a pack file (same cleaning as the server). */
-    static String serverName(String file) {
+    public static String serverName(String file) {
         return file.replaceAll("§.", "").replaceAll("(?i)\\.zip$", "").replaceAll("[\\x00-\\x1f]", "").trim();
     }
 
@@ -218,36 +218,57 @@ public final class CommunityPacks {
         });
     }
 
+    /** A pack could not be published; the message is for the player. */
+    static final class UploadException extends Exception {
+        UploadException(String message) {
+            super(message);
+        }
+    }
+
+    /** The name a pack file is published under: 3 to 40 characters, as the server wants. */
+    static String publishName(String fileName) {
+        String n = serverName(fileName);
+        if (n.length() > 40) n = n.substring(0, 40).trim();
+        if (n.length() < 3) n = (n + " pack").trim();
+        return n;
+    }
+
+    /**
+     * Sends a zip of the resourcepacks folder and returns its community id (call off the game thread).
+     * {@code forFolder}: sent with a shared folder, the server then returns the copy already published instead of a new one.
+     */
+    static String upload(String fileName, boolean forFolder) throws Exception {
+        Path file = ItemPacks.packDir().resolve(fileName);
+        if (!fileName.toLowerCase(Locale.ROOT).endsWith(".zip") || !Files.isRegularFile(file)) throw new UploadException("Only .zip packs can be published");
+        if (Files.size(file) > MAX_BYTES) throw new UploadException("Packs are limited to 20 MB");
+        PackFix.fix(file); // a pack Minecraft drops would reach everyone broken
+        String name = java.net.URLEncoder.encode(forFolder ? publishName(fileName) : fileName.substring(0, fileName.length() - 4),
+                java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+        HttpRequest.Builder b = request("/v2/packs").header("x-pack-name", name).header("content-type", "application/zip");
+        if (forFolder) b.header("x-pack-folder", "1");
+        HttpResponse<String> r = HTTP.send(b.POST(HttpRequest.BodyPublishers.ofFile(file)).build(), HttpResponse.BodyHandlers.ofString());
+        if (r.statusCode() != 200) throw new UploadException(r.statusCode() == 404 ? "Community packs are not online yet" : message(r));
+        JsonObject o = GSON.fromJson(r.body(), JsonObject.class);
+        if (o == null || !o.has("id")) throw new UploadException("Unexpected answer from the community server");
+        String id = o.get("id").getAsString();
+        // folders shared later point to this id, so friends can download the pack
+        PackProfiles.remember(fileName, id);
+        return id;
+    }
+
     /** Only a zip from the resourcepacks folder; the caller has asked the player first. */
     public static void publish(String fileName, Runnable done) {
         if (busy) return;
         busy = true;
         CompletableFuture.runAsync(() -> {
             try {
-                Path file = ItemPacks.packDir().resolve(fileName);
-                if (!fileName.toLowerCase(Locale.ROOT).endsWith(".zip") || !Files.isRegularFile(file)) {
-                    toast("Pack not published", "Only .zip packs can be published");
-                    return;
-                }
-                if (Files.size(file) > MAX_BYTES) {
-                    toast("Pack not published", "Packs are limited to 20 MB");
-                    return;
-                }
-                PackFix.fix(file); // a pack Minecraft drops would reach everyone broken
-                String name = java.net.URLEncoder.encode(fileName.substring(0, fileName.length() - 4), java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
-                HttpResponse<String> r = HTTP.send(request("/v2/packs").header("x-pack-name", name).header("content-type", "application/zip")
-                        .POST(HttpRequest.BodyPublishers.ofFile(file)).build(), HttpResponse.BodyHandlers.ofString());
-                if (r.statusCode() == 200) {
-                    // folders shared later point to this id, so friends can download the pack
-                    JsonObject o = GSON.fromJson(r.body(), JsonObject.class);
-                    if (o != null && o.has("id")) PackProfiles.remember(fileName, o.get("id").getAsString());
-                    Minecraft.getInstance().execute(() -> {
-                        Toasts.push(Icons.CHECK, "Pack published", fileName, false);
-                        done.run();
-                    });
-                } else {
-                    toast("Pack not published", r.statusCode() == 404 ? "Community packs are not online yet" : message(r));
-                }
+                upload(fileName, false);
+                Minecraft.getInstance().execute(() -> {
+                    Toasts.push(Icons.CHECK, "Pack published", fileName, false);
+                    done.run();
+                });
+            } catch (UploadException e) {
+                toast("Pack not published", e.getMessage());
             } catch (IllegalStateException e) {
                 toast("Pack not published", "Sign in with your Minecraft account first");
             } catch (Exception e) {

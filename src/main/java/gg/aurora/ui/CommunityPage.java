@@ -418,13 +418,23 @@ final class CommunityPage {
 
     void confirmShare(gg.aurora.PackProfiles.Profile p) {
         var title = net.minecraft.network.chat.Component.literal("Share « " + p.name() + " »?");
-        var body = net.minecraft.network.chat.Component.literal("Every Paranoia player will see this list of packs with your Minecraft name. "
-                + "Packs that are in Community download by themselves for them; the others they need already."
-                + (p.itemCount() > 0 ? " Its item styles are shared too, with the packs they use." : ""));
+        var out = gg.aurora.PackProfiles.unpublished(p);
+        List<String> send = out.get(0), stay = out.get(1);
+        StringBuilder text = new StringBuilder("Every Paranoia player will see this folder with your Minecraft name"
+                + (p.itemCount() > 0 ? ", its item styles included" : "") + ". Packs that are in Community download by themselves for them.");
+        if (!send.isEmpty()) text.append("\n\n").append(send.size() == 1 ? "This pack is not in Community yet and will be published there"
+                : "These " + send.size() + " packs are not in Community yet and will be published there").append(" (public, under your name): ")
+                .append(names(send)).append('.');
+        if (!stay.isEmpty()) text.append("\n\n").append(stay.size() == 1 ? "This pack cannot be sent" : "These packs cannot be sent")
+                .append(" (folder, missing here or over 20 MB), players need ").append(stay.size() == 1 ? "it" : "them").append(" already: ")
+                .append(names(stay)).append('.');
+        var body = net.minecraft.network.chat.Component.literal(text.toString());
         Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(ok -> {
             Minecraft.getInstance().setScreen(screen.host());
             if (!ok) return;
             if (gg.aurora.CommunityPacks.list.isEmpty()) gg.aurora.CommunityPacks.refresh(false);
+            if (!send.isEmpty()) Toasts.push(Icons.INFO, "Sharing « " + p.name() + " »", "Publishing " + send.size()
+                    + (send.size() == 1 ? " pack" : " packs") + " to Community first…", false);
             gg.aurora.PackProfiles.publish(p, () -> Minecraft.getInstance().execute(() -> {
                 screen.profilesView = screen.publishing = false;
                 screen.openFolder = null;
@@ -433,6 +443,13 @@ final class CommunityPage {
                 gg.aurora.PackProfiles.refresh(true);
             }));
         }, title, body));
+    }
+
+    /** « A, B, C and 4 more », pack names without colour codes or .zip. */
+    private static String names(List<String> files) {
+        List<String> n = new ArrayList<>();
+        for (int i = 0; i < Math.min(5, files.size()); i++) n.add(gg.aurora.CommunityPacks.serverName(files.get(i)));
+        return String.join(", ", n) + (files.size() > 5 ? " and " + (files.size() - 5) + " more" : "");
     }
 
     void open(gg.aurora.PackProfiles.Shared s) {

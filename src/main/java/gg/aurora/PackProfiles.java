@@ -143,6 +143,8 @@ public final class PackProfiles {
     /** Turns a folder on in place of the one before: its packs in its order and its item styles (none when it has none). */
     public static void turnOn(Profile p) {
         boolean items = !p.items().equals(Settings.itemPacks);
+        // item styles read the zips directly: one zipped inside a folder would give nothing
+        for (String file : new java.util.LinkedHashSet<>(ItemPacks.mapping(p.items()).values())) if (safeFile(file)) items |= PackFix.fix(ItemPacks.packDir().resolve(file));
         Settings.itemPacks = p.items();
         Settings.activeFolder = p.name();
         Config.save();
@@ -278,6 +280,17 @@ public final class PackProfiles {
         PackRepository repo = mc.getResourcePackRepository();
         repo.reload();
         var available = repo.getAvailableIds();
+        // a pack Minecraft dropped (zipped in a folder, format lines 1.21.9+ refuses): repaired, then read again
+        boolean repaired = false;
+        for (String id : ids) {
+            if (!id.startsWith("file/") || available.contains(id) || moved(id, available) != null) continue;
+            String file = id.substring(5);
+            if (!file.contains("/") && !file.contains("\\") && !file.contains("..")) repaired |= PackFix.fix(ItemPacks.packDir().resolve(file));
+        }
+        if (repaired) {
+            repo.reload();
+            available = repo.getAvailableIds();
+        }
         List<String> keep = new ArrayList<>();
         int missing = 0;
         for (String id : ids) {
@@ -382,7 +395,39 @@ public final class PackProfiles {
         });
     }
 
-    /** Shares a local profile; packs that are community packs carry their id so others can download them. */
+    /** Files of the resourcepacks folder a folder needs (its packs, then the ones its item styles use), each once. */
+    private static java.util.LinkedHashSet<String> files(Profile p) {
+        var out = new java.util.LinkedHashSet<String>();
+        for (String id : p.packs()) if (id.startsWith("file/") && listed(id)) out.add(id.substring(5));
+        out.addAll(ItemPacks.mapping(p.items()).values());
+        out.remove(ItemPacks.VANILLA);
+        return out;
+    }
+
+    /** What sharing a folder would publish: { packs it sends to Community, packs players must already have }. */
+    public static List<List<String>> unpublished(Profile p) {
+        List<String> send = new ArrayList<>(), stay = new ArrayList<>();
+        for (String file : files(p)) {
+            if (communityId("file/" + file) != null) continue;
+            (publishable(file) ? send : stay).add(file);
+        }
+        return List.of(send, stay);
+    }
+
+    /** A zip of the resourcepacks folder under the community size limit. */
+    private static boolean publishable(String file) {
+        try {
+            Path f = ItemPacks.packDir().resolve(file);
+            return safeFile(file) && Files.isRegularFile(f) && Files.size(f) <= MAX_BYTES;
+        } catch (java.io.IOException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Shares a local profile; packs that are community packs carry their id so others can download them.
+     * The others are published to Community first (the player agreed in the share dialog), as long as the server takes them.
+     */
     public static void publish(Profile p, Runnable done) {
         if (busy) {
             toast("Folder not shared", "Still sending the last one, try again in a moment");
@@ -391,8 +436,8 @@ public final class PackProfiles {
         JsonObject body = new JsonObject();
         body.addProperty("name", p.name());
         JsonArray packs = new JsonArray();
-        List<JsonObject> noId = new ArrayList<>();
-        int local = 0;
+        // file name -> the entries that name it (a pack can be on and used by item styles), filled with the id once known
+        Map<String, List<JsonObject>> noId = new LinkedHashMap<>();
         // vanilla and the mods' packs are on for everyone: only the chosen ones travel
         for (String id : p.packs()) {
             if (!listed(id)) continue;
@@ -400,10 +445,7 @@ public final class PackProfiles {
             j.addProperty("name", id);
             String cid = communityId(id);
             if (cid != null) j.addProperty("id", cid);
-            else if (id.startsWith("file/")) {
-                local++;
-                noId.add(j);
-            }
+            else if (id.startsWith("file/")) noId.computeIfAbsent(id.substring(5), k -> new ArrayList<>()).add(j);
             packs.add(j);
         }
         body.add("packs", packs);
@@ -416,10 +458,7 @@ public final class PackProfiles {
                 j.addProperty("name", file);
                 String cid = communityId("file/" + file);
                 if (cid != null) j.addProperty("id", cid);
-                else if (!p.packs().contains("file/" + file)) {
-                    local++;
-                    noId.add(j);
-                }
+                else if (!ItemPacks.VANILLA.equals(file)) noId.computeIfAbsent(file, k -> new ArrayList<>()).add(j);
                 used.add(j);
             }
             items.add("packs", used);
@@ -429,33 +468,43 @@ public final class PackProfiles {
             toast("Folder not shared", "It is empty: add packs or item styles first");
             return;
         }
-        int localCount = local;
         busy = true;
         CompletableFuture.runAsync(() -> {
             try {
-                // packs I published but never seen in the list this session: look their id up, or friends could not download them
-                int onlyHere = localCount;
+                List<String> left = new ArrayList<>();
+                String stopped = null;
                 if (!noId.isEmpty()) {
+                    // packs I published but never seen in the list this session: look their id up first
                     List<CommunityPacks.Entry> mine = CommunityPacks.fetchNewest();
-                    for (JsonObject j : noId) {
-                        String n = j.get("name").getAsString(), file = n.startsWith("file/") ? n.substring(5) : n;
-                        String cid = match(file, mine);
-                        if (cid == null) continue;
-                        j.addProperty("id", cid);
+                    for (var e : noId.entrySet()) {
+                        String file = e.getKey(), cid = match(file, mine);
+                        if (cid == null && stopped == null && publishable(file)) {
+                            try {
+                                cid = CommunityPacks.upload(file, true);
+                            } catch (CommunityPacks.UploadException x) {
+                                Aurora.LOGGER.warn("Pack not published with folder {}: {} ({})", p.name(), file, x.getMessage());
+                                if (x.getMessage().startsWith("You can publish")) stopped = x.getMessage(); // the daily limit: the next ones would fail too
+                            }
+                        }
+                        if (cid == null) {
+                            left.add(CommunityPacks.serverName(file));
+                            continue;
+                        }
+                        for (JsonObject j : e.getValue()) j.addProperty("id", cid);
                         remember(file, cid);
-                        onlyHere--;
                     }
                 }
-                int left = onlyHere;
                 HttpResponse<String> r = HTTP.send(request("/v2/packs/profiles").header("content-type", "application/json")
                         .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(body))).build(), HttpResponse.BodyHandlers.ofString());
                 if (r.statusCode() != 200) {
                     toast("Folder not shared", r.statusCode() == 404 ? "Shared folders are not online yet" : message(r));
                     return;
                 }
+                String why = stopped;
                 Minecraft.getInstance().execute(() -> {
-                    Toasts.push(Icons.CHECK, "Folder shared", left == 0 ? p.name()
-                            : left + (left == 1 ? " pack is" : " packs are") + " not in Community: publish them so friends get them", false);
+                    if (left.isEmpty()) Toasts.push(Icons.CHECK, "Folder shared", p.name(), false);
+                    else Toasts.push(Icons.INFO, "Folder shared, " + left.size() + (left.size() == 1 ? " pack" : " packs") + " not sent",
+                            String.join(", ", left) + (why != null ? ": " + why : ": players need " + (left.size() == 1 ? "it" : "them") + " already"), false);
                     done.run();
                 });
             } catch (IllegalStateException e) {
