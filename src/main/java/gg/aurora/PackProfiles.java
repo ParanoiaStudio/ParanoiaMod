@@ -146,44 +146,85 @@ public final class PackProfiles {
     }
 
     /**
-     * {@code download}: its packs missing here that are known community packs (from the folder it was copied from)
-     * download first, then the folder is turned on again with them; the others are named.
+     * {@code download}: its packs missing here download first, then the folder is turned on again with them. Their community
+     * ids come from the folder it was copied from, read again from Community (its author may have shared it again since,
+     * with the packs this time). The packs nobody sent are named.
      */
     private static void turnOn(Profile p, boolean download) {
         List<String> missing = turnOnQuiet(p);
-        List<String[]> need = download ? knownMissing(p) : List.of();
-        if (need.isEmpty() || busy) {
+        List<String> absent = download && !busy ? absent(p) : List.of();
+        if (absent.isEmpty()) {
             warnMissing(missing);
             return;
         }
         busy = true;
-        Toasts.push(Icons.INFO, "Downloading " + need.size() + (need.size() == 1 ? " pack" : " packs"), "for « " + p.name() + " »", false);
         CompletableFuture.runAsync(() -> {
+            int got = 0;
             try {
-                fetch(need);
+                List<String[]> need = withIds(absent);
+                if (need.size() < absent.size()) {
+                    learnIds(p.name()); // ids unknown here: the shared folder of that name may have them now
+                    need = withIds(absent);
+                }
+                if (!need.isEmpty()) {
+                    int n = need.size();
+                    Minecraft.getInstance().execute(() -> Toasts.push(Icons.INFO, "Downloading " + n + (n == 1 ? " pack" : " packs"),
+                            "for « " + p.name() + " »", false));
+                    got = n - fetch(need);
+                }
             } catch (Exception e) {
                 Aurora.LOGGER.warn("Folder packs not downloaded: {}", e.toString());
             } finally {
                 busy = false;
             }
+            boolean any = got > 0;
             Minecraft.getInstance().execute(() -> {
                 if (!isActive(p)) return; // another folder went on meanwhile
+                if (!any) {
+                    warnMissing(missing);
+                    return;
+                }
                 Profile now = find(p.name());
                 turnOn(now != null ? now : p, false);
             });
         });
     }
 
-    /** { "file/name", community id } of the folder's packs that are not here but have a known community id. */
-    private static synchronized List<String[]> knownMissing(Profile p) {
+    /** The folder's pack files that are not in the resourcepacks folder (game thread: reads the pack list). */
+    private static List<String> absent(Profile p) {
+        List<String> out = new ArrayList<>();
+        for (String file : files(p)) {
+            if (safeFile(file) && !here(file) && !present("file/" + file) && !present(movedName("file/" + file))) out.add(file);
+        }
+        return out;
+    }
+
+    /** { "file/name", community id } of these files whose community id is known. */
+    private static synchronized List<String[]> withIds(List<String> files) {
         if (profiles == null) load();
         List<String[]> out = new ArrayList<>();
-        for (String file : files(p)) {
-            if (!safeFile(file) || here(file) || present("file/" + file) || present(movedName("file/" + file))) continue;
+        for (String file : files) {
             String cid = known.get(file);
             if (cid != null) out.add(new String[]{"file/" + file, cid});
         }
         return out;
+    }
+
+    /** Learns the pack ids of the shared folder of this name (newest first), off the game thread. */
+    private static void learnIds(String name) throws Exception {
+        HttpResponse<String> r = HTTP.send(request("/v2/packs/profiles?sort=new").GET().build(), HttpResponse.BodyHandlers.ofString());
+        if (r.statusCode() != 200) return;
+        for (JsonElement e : GSON.fromJson(r.body(), JsonObject.class).getAsJsonArray("profiles")) {
+            Shared s = new Shared(e.getAsJsonObject());
+            if (!s.name.equalsIgnoreCase(name)) continue;
+            synchronized (PackProfiles.class) {
+                if (profiles == null) load();
+                for (String[] p : s.packs) if (p[1] != null && p[0].startsWith("file/") && safeFile(p[0].substring(5))) known.put(p[0].substring(5), p[1]);
+                for (String[] p : s.itemPacks) if (p[1] != null && safeFile(p[0])) known.put(p[0], p[1]);
+                save();
+            }
+            return;
+        }
     }
 
     /** {@link #turnOn} without the toast: returns the names of its packs that are not here. */
@@ -666,6 +707,13 @@ public final class PackProfiles {
             remember(file, cid);
         }
         return failed;
+    }
+
+    /** A shared folder as a folder (not saved), to share it again from its page. */
+    public static Profile asProfile(Shared s) {
+        List<String> ids = new ArrayList<>();
+        for (String[] p : s.packs) ids.add(p[0]);
+        return new Profile(s.name, List.copyOf(ids), s.items);
     }
 
     /** Copies a community profile into the local list (packs and item styles) without enabling it. */
