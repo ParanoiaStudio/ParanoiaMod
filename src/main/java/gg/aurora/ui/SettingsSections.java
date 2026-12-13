@@ -206,12 +206,18 @@ public final class SettingsSections {
                 group("Other players"),
                 new Rows.Toggle("Other players' nametags", "Show gradients of mod players", () -> Settings.showOthers, v -> Settings.showOthers = v),
                 new Rows.Choice("Imported capes and shields of others", new String[]{"Everyone", "Friends", "Nobody"}, () -> Settings.importedCapes, i -> Settings.importedCapes = i),
+                new Rows.Choice("Paranoia skins of others", new String[]{"Everyone", "Friends", "Nobody"}, () -> Settings.otherSkins, i -> Settings.otherSkins = i),
                 new Rows.Toggle("Logo Paranoia", "Logo before the name of mod players", () -> Settings.showLogos, v -> Settings.showLogos = v),
                 new Rows.Toggle("Discord ranks", "Badge and name color of Paranoia Discord boosters and roles", () -> Settings.showDiscordRanks, v -> Settings.showDiscordRanks = v),
                 group("You"),
                 new Rows.Toggle("Share my imported cape and shield", "Sent to the Paranoia server so other players see them",
                         () -> Settings.shareImportedCape, v -> {
                             Settings.shareImportedCape = v;
+                            NametagSync.markDirty();
+                        }),
+                new Rows.Toggle("Share my Paranoia skin", "Other mod players see the skin picked in the wardrobe",
+                        () -> Settings.shareSkin, v -> {
+                            Settings.shareSkin = v;
                             NametagSync.markDirty();
                         }),
                 group("Server"),

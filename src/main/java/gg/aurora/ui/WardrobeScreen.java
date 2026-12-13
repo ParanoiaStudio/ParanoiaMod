@@ -33,15 +33,15 @@ public class WardrobeScreen extends SubScreen {
             Cosmetics.Type.BACK, Cosmetics.Type.PET, Cosmetics.Type.SHIELD};
     private static final String[] LABELS = {"Cape", "Cape", "Wings", "Aura", "Head", "Back", "Pet", "Shield"};
     static final String[] MODE_SHORT = {"Fixed", "Scroll", "Pulse", "Wave"};
-    /** Pages below the categories (tab 1 and 2). */
-    private static final String[][] EXTRA = {{"Store", Icons.BAG}, {"Rewards", Icons.GIFT}};
+    /** Rows below the categories: the Skin screen, then the pages of tab 1 and 2. */
+    private static final String[][] EXTRA = {{"Skin", Icons.PERSON}, {"Store", Icons.BAG}, {"Rewards", Icons.GIFT}};
     /** Column header height, outer padding, gap between columns. */
     private static final float HH = 22, PAD = 6, GAP = 6;
 
     int category;
     private float catTop, catX, catW, catRow = 21;
     private final float[] profileCard = new float[4], backRect = new float[4];
-    private final float[][] extraRects = new float[2][4];
+    private final float[][] extraRects = new float[3][4];
 
     int tab;
     private long tabShownAt = System.nanoTime();
@@ -213,7 +213,7 @@ public class WardrobeScreen extends SubScreen {
             }
         } else {
             float x = cx0, w = wx + ww - PAD - cx0;
-            placeholder(g, x, top + slide, w, bottom - top, EXTRA[tab - 1][0],
+            placeholder(g, x, top + slide, w, bottom - top, EXTRA[tab][0],
                     tab == 1 ? "Shop capes are coming soon." : "Daily streaks and goals coming soon.", ca);
         }
 
@@ -319,7 +319,7 @@ public class WardrobeScreen extends SubScreen {
         Draw.rect(g, x + 4, ey - 3.5f, w - 8, 0.8f, Draw.withAlpha(0xFFFFFF, 0.08f * a));
         for (int i = 0; i < EXTRA.length; i++) {
             float ry = ey + 2 + i * catRow;
-            boolean active = tab == i + 1;
+            boolean active = i > 0 && tab == i;
             boolean hv = inside(mx, my, x, ry, w, rowH);
             float e = rowHv("extra" + i, hv && !active);
             if (active) Draw.rrect(g, x + 2, ry, w - 4, rowH, 4, Draw.withAlpha(accent, 0.22f * a));
@@ -855,9 +855,12 @@ public class WardrobeScreen extends SubScreen {
         for (int i = 0; i < EXTRA.length; i++) {
             float[] r = extraRects[i];
             if (inside(mx, my, r[0], r[1], r[2], r[3])) {
-                if (tab != i + 1) {
+                if (i == 0) {
+                    click(1.1f);
+                    minecraft.setScreen(new SkinScreen(host()));
+                } else if (tab != i) {
                     click(1.05f);
-                    tab = i + 1;
+                    tab = i;
                     tabShownAt = System.nanoTime();
                     searchFocused = false;
                 }

@@ -52,7 +52,7 @@ final class WardrobeModel {
         var gp = Minecraft.getInstance().getGameProfile();
         if (skin == null) skin = Minecraft.getInstance().getSkinManager().createLookup(gp, false);
         AvatarRenderState s = avatar;
-        s.skin = withCape(skin.get());
+        s.skin = withCape(gg.aurora.Skins.mine(skin.get()));
         // Cape / Elytra toggle, as on the in-game player
         s.chestEquipment = screen.category == 0 && Settings.elytraCape
                 ? new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ELYTRA) : net.minecraft.world.item.ItemStack.EMPTY;

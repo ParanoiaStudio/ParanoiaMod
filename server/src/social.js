@@ -204,6 +204,8 @@ async function profile(req, env, user) {
     elytra: cosmetic(b.elytra),
     shield: cosmetic(b.shield),
     trail: cosmetic(b.trail),
+    skin: cosmetic(b.skin),
+    skinModel: b.skinModel === "slim" ? "slim" : "wide",
     mini: mini(b.mini),
   };
   await env.DB.prepare(

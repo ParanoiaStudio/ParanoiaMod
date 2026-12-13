@@ -8,7 +8,7 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.world.entity.player.PlayerSkin;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-/** Cape Paranoia : la nôtre (wardrobe) et celle des autres joueurs du mod (profil partagé). */
+/** Skin et cape Paranoia : les nôtres (wardrobe) et ceux des autres joueurs du mod (profil partagé). */
 @Mixin(AbstractClientPlayer.class)
 public class AbstractClientPlayerMixin {
     /** Skin + cape déjà combinés (évite un nouvel objet à chaque appel : plusieurs fois par joueur et par image). */
@@ -26,6 +26,7 @@ public class AbstractClientPlayerMixin {
     @ModifyReturnValue(method = "getSkin", at = @At("RETURN"))
     private PlayerSkin aurora$cape(PlayerSkin s) {
         AbstractClientPlayer self = (AbstractClientPlayer) (Object) this;
+        s = gg.aurora.Skins.worn(self, s);
         if (!gg.aurora.Settings.showCapes || s == null) return s; // capes Paranoia masquées : la cape vanilla du joueur reste
         Capes.Cape cape;
         if (self == Minecraft.getInstance().player) {

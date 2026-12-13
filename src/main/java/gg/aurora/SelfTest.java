@@ -35,6 +35,7 @@ public final class SelfTest {
             new Case("Module menu", gg.aurora.ui.ClickGuiScreen::new),
             new Case("Keyboard", () -> new gg.aurora.ui.KeyboardScreen(null)),
             new Case("Wardrobe", () -> new gg.aurora.ui.WardrobeScreen(null)),
+            new Case("Skin", () -> new gg.aurora.ui.SkinScreen(null)),
             new Case("Friends", () -> new gg.aurora.ui.FriendsScreen(null)),
             new Case("Settings", () -> new gg.aurora.ui.SettingsScreen(null)),
             new Case("HUD editor", () -> new gg.aurora.ui.HudEditScreen(null)),

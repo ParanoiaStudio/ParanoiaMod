@@ -34,9 +34,9 @@ public final class NametagSync {
     /** Serveur officiel, utilisé quand aucune autre adresse n'est saisie dans les paramètres. */
     public static final String DEFAULT_API = "https://paranoia-nametags.paranoiaclient-fr.workers.dev";
 
-    /** Profil public d'un joueur du mod. Chaînes vides = rien d'équipé. */
+    /** Profil public d'un joueur du mod. Chaînes vides = rien d'équipé. skin : code « u_… » du skin Paranoia. */
     public record Profile(NametagStyle style, String cape, String wings, String aura, String halo, String pet, String shield,
-                          String trail, String discord, String back, Mini mini) {}
+                          String trail, String discord, String back, Mini mini, String skin, String skinModel) {}
 
     /** Réglages du mini skin d'un autre joueur (taille, tête, équipement, cosmétiques du mini). */
     public record Mini(float head, float size, String helmet, String chest, String legs, String boots, String main, String off,
@@ -142,6 +142,8 @@ public final class NametagSync {
         // imported shields go through the server as « u_… », like the capes
         body.addProperty("shield", gg.aurora.Shields.isImported(Settings.shieldDesign) ? gg.aurora.Media.sharedShieldCode(Settings.shieldDesign) : Settings.shieldDesign);
         body.addProperty("trail", gg.aurora.module.ClientModules.trailCode());
+        body.addProperty("skin", gg.aurora.Media.sharedSkinCode());
+        body.addProperty("skinModel", Settings.skinSlim ? "slim" : "wide");
         if (Settings.pet.equals("mini_skin")) {
             JsonObject m = new JsonObject();
             m.addProperty("head", Settings.miniHead);
@@ -219,7 +221,8 @@ public final class NametagSync {
                             gg.aurora.DiscordRanks.put(id, o.has("discord") && o.get("discord").isJsonObject() ? o.getAsJsonObject("discord") : null);
                             p = new Profile(st, str(o, "cape"), str(o, "wings"), str(o, "aura"), str(o, "halo"), str(o, "pet"),
                                     str(o, "shield"), str(o, "trail"), discord, str(o, "back"),
-                                    Mini.from(o.has("mini") && o.get("mini").isJsonObject() ? o.getAsJsonObject("mini") : null));
+                                    Mini.from(o.has("mini") && o.get("mini").isJsonObject() ? o.getAsJsonObject("mini") : null),
+                                    str(o, "skin"), str(o, "skinModel"));
                         }
                         CACHE.put(id, new Entry(p, now));
                     }
