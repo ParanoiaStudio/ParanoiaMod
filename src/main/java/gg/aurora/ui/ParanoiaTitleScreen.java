@@ -749,7 +749,7 @@ public class ParanoiaTitleScreen extends Screen {
             int fg = Draw.lerpColor(Theme.TEXT, quit ? 0xFFFFFF : 0x000000, e);
             float tx = ix + 10;
             if (i == 0 && skin != null) {
-                PlayerFaceRenderer.draw(g, skin.get(), Math.round(tx), Math.round(iy + ih / 2 - 5.5f), 11);
+                PlayerFaceRenderer.draw(g, gg.aurora.Skins.mine(skin.get()), Math.round(tx), Math.round(iy + ih / 2 - 5.5f), 11);
                 tx += 15;
             } else if (icons[i] != null) {
                 Draw.icon(g, icons[i], tx + 5, iy + ih / 2, 10, Draw.withAlpha(fg, a));
@@ -1057,7 +1057,7 @@ public class ParanoiaTitleScreen extends Screen {
     private void renderAvatar(GuiGraphics g, int mx, int my, float cx, float feetY, float scale, float walk, float lift) {
         AvatarRenderState s = avatar;
         refreshSkin();
-        s.skin = skin.get();
+        s.skin = gg.aurora.Skins.mine(skin.get());
         s.entityType = EntityType.PLAYER;
         s.id = CosmeticsLayer.PREVIEW_ID;
         s.showHat = s.showJacket = s.showLeftPants = s.showRightPants = s.showLeftSleeve = s.showRightSleeve = true;

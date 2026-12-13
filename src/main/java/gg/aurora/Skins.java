@@ -258,6 +258,135 @@ public final class Skins {
     private static void changed() {
         Config.save();
         NametagSync.markDirty();
+        if (Settings.skinMojang && !Settings.skin.isEmpty() && onRemoteServer(Minecraft.getInstance())) {
+            Toasts.push(Icons.INFO, "Skin", "Mod players see it now, everyone else after you leave this server", false);
+        }
+    }
+
+    // ===================================================================== compte Minecraft
+
+    private static final String SERVICES = "https://api.minecraftservices.com/minecraft/profile";
+    private static volatile boolean mojangBusy;
+    private static volatile long mojangRetryAt;
+    private static int mojangTicks;
+
+    /** Le skin porté est-il déjà sur le compte Minecraft ? */
+    public static boolean onAccount() {
+        String want = wanted();
+        return want != null && want.equals(Settings.skinMojangApplied);
+    }
+
+    /** Sur un serveur multijoueur (pas en solo) : un changement de skin Mojang n'y serait vu qu'à la reconnexion. */
+    private static boolean onRemoteServer(Minecraft mc) {
+        return mc.getConnection() != null && !mc.isLocalServer();
+    }
+
+    /** Ce qui doit être sur le compte Minecraft (« nom|modèle|date du fichier »), ou null s'il n'y a rien à envoyer. */
+    private static String wanted() {
+        if (Settings.skin.isEmpty()) return null;
+        Path f = file(Settings.skin);
+        return f == null ? null : Settings.skin + "|" + (Settings.skinSlim ? "slim" : "classic") + "|" + stamp(f);
+    }
+
+    /**
+     * Comme Essential : le skin choisi est mis sur le compte Minecraft (API officielle de Mojang), mais seulement
+     * hors d'un serveur multijoueur, donc à la déconnexion si on joue en ligne. Les joueurs sans le mod le voient
+     * à la connexion suivante. Le jeton du jeu ne part que vers Mojang.
+     */
+    public static void tick(Minecraft mc) {
+        if (++mojangTicks % 20 != 0 || !Settings.skinMojang || mojangBusy || System.currentTimeMillis() < mojangRetryAt) return;
+        String want = wanted();
+        if (want == null || want.equals(Settings.skinMojangApplied) || onRemoteServer(mc) || mc.getUser() == null) return;
+        String token = mc.getUser().getAccessToken();
+        if (token == null || token.length() < 20) {
+            mojangRetryAt = Long.MAX_VALUE; // compte hors ligne : rien à faire pour cette session
+            return;
+        }
+        Path f = file(Settings.skin);
+        boolean slim = Settings.skinSlim, first = Settings.skinMojangApplied.isEmpty();
+        mojangBusy = true;
+        Thread t = new Thread(() -> {
+            try {
+                if (first) keepAccountSkin(token);
+                int code = uploadToMojang(token, Files.readAllBytes(f), slim);
+                if (code == 200) {
+                    mc.execute(() -> {
+                        Settings.skinMojangApplied = want;
+                        Config.save();
+                        Toasts.push(Icons.CHECK, "Skin", "Now on your Minecraft account: everyone sees it on your next join", false);
+                    });
+                } else if (code == 401) {
+                    mojangRetryAt = System.currentTimeMillis() + 10 * 60_000;
+                    fail("Minecraft session expired: restart the game to apply your skin to your account");
+                } else {
+                    mojangRetryAt = System.currentTimeMillis() + (code == 429 ? 60_000 : 5 * 60_000);
+                    Aurora.LOGGER.warn("Skin refused by Mojang ({})", code);
+                }
+            } catch (Exception e) {
+                mojangRetryAt = System.currentTimeMillis() + 60_000;
+                Aurora.LOGGER.warn("Skin not sent to Mojang: {}", e.toString());
+            } finally {
+                mojangBusy = false;
+            }
+        }, "Paranoia skin upload");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** POST multipart du PNG et du modèle sur le compte. Renvoie le code HTTP. */
+    private static int uploadToMojang(String token, byte[] png, boolean slim) throws Exception {
+        String b = "----ParanoiaSkin" + Long.toHexString(System.nanoTime());
+        var out = new java.io.ByteArrayOutputStream();
+        out.write(("--" + b + "\r\nContent-Disposition: form-data; name=\"variant\"\r\n\r\n" + (slim ? "slim" : "classic") + "\r\n"
+                + "--" + b + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"skin.png\"\r\nContent-Type: image/png\r\n\r\n")
+                .getBytes(StandardCharsets.UTF_8));
+        out.write(png);
+        out.write(("\r\n--" + b + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        HttpResponse<String> r = HTTP.send(HttpRequest.newBuilder(URI.create(SERVICES + "/skins")).timeout(Duration.ofSeconds(20))
+                .header("authorization", "Bearer " + token).header("content-type", "multipart/form-data; boundary=" + b)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray())).build(), HttpResponse.BodyHandlers.ofString());
+        return r.statusCode();
+    }
+
+    /**
+     * Avant le tout premier envoi : copie le skin actuel du compte dans la bibliothèque (« mojang_… »), pour qu'il
+     * ne soit jamais perdu.
+     */
+    private static void keepAccountSkin(String token) {
+        try {
+            HttpResponse<String> r = HTTP.send(HttpRequest.newBuilder(URI.create(SERVICES)).timeout(Duration.ofSeconds(10))
+                    .header("authorization", "Bearer " + token).GET().build(), HttpResponse.BodyHandlers.ofString());
+            if (r.statusCode() != 200) return;
+            JsonObject prof = GSON.fromJson(r.body(), JsonObject.class);
+            if (!prof.has("skins")) return;
+            for (var e : prof.getAsJsonArray("skins")) {
+                JsonObject sk = e.getAsJsonObject();
+                if (!sk.has("state") || !"ACTIVE".equals(sk.get("state").getAsString())) continue;
+                String u = sk.get("url").getAsString().replaceFirst("^http://", "https://");
+                if (!u.startsWith("https://textures.minecraft.net/texture/")) return;
+                String tail = u.substring(u.lastIndexOf('/') + 1).replaceAll("[^a-z0-9]", "");
+                String name = "mojang_" + tail.substring(0, Math.min(10, tail.length()));
+                if (file(name) != null) return;
+                HttpResponse<byte[]> png = HTTP.send(HttpRequest.newBuilder(URI.create(u)).timeout(Duration.ofSeconds(10)).GET().build(),
+                        HttpResponse.BodyHandlers.ofByteArray());
+                if (png.statusCode() != 200 || png.body().length > 1 << 20) return;
+                int[] px;
+                int w, h;
+                try (NativeImage img = NativeImage.read(png.body())) {
+                    w = img.getWidth();
+                    h = img.getHeight();
+                    px = img.getPixels();
+                }
+                int[] norm = normalize(w, h, px);
+                if (norm == null) return;
+                Files.createDirectories(folder());
+                Files.write(folder().resolve(name + ".png"), Media.png(64, 64, norm));
+                Minecraft.getInstance().execute(Skins::scan);
+                return;
+            }
+        } catch (Exception e) {
+            Aurora.LOGGER.warn("Account skin not kept: {}", e.toString());
+        }
     }
 
     // ===================================================================== import
