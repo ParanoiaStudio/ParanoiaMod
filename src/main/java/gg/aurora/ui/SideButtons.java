@@ -21,7 +21,7 @@ import java.util.function.Supplier;
  * Square icon buttons on both sides of the vanilla button column (Esc menu, vanilla title screen), the way
  * Flashback and Essential do it: vanilla buttons keep their place and their action.
  * <p>
- * Left side: the client (menu, wardrobe, mods). Right side: people and sharing (friends, host, pictures), 3 and 3.
+ * Left side: the client (menu, wardrobe, mods, skins). Right side: people and sharing (friends, host, pictures), 3 and 3.
  * Each button takes the first free slot next to a column row; a slot covered by another mod's widget
  * (Mod Menu, Flashback, Essential...) is skipped, first by moving one step outwards, then to the next row.
  * The real widget is a vanilla Button that draws nothing (click, keyboard focus and narration for free); the look is
@@ -64,6 +64,7 @@ public final class SideButtons {
         if (!both) specs.add(new Spec(Icons.GHOST, "Paranoia Client", true, () -> new ClickGuiScreen(screen)));
         specs.add(new Spec(Icons.ARMOR, "Wardrobe", true, () -> new WardrobeScreen(screen)));
         if (!both) specs.add(new Spec(Icons.LAYERS, "Mods", true, () -> new ModsScreen(screen)));
+        specs.add(new Spec(Icons.PERSON, "Skins", true, () -> new SkinScreen(screen)));
         specs.add(new Spec(Icons.FRIENDS, "Friends", false, () -> new FriendsScreen(screen)));
         if (gg.aurora.Host.canHost()) specs.add(new Spec(Icons.GLOBE, "Host", false, () -> new HostScreen(screen)));
         specs.add(new Spec(Icons.IMAGE, "Pictures", false, () -> new PicturesScreen(screen)));
@@ -78,6 +79,7 @@ public final class SideButtons {
         specs.add(new Spec(Icons.ARMOR, "Wardrobe", true, () -> new WardrobeScreen(screen)));
         if (!both || !net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("modmenu"))
             specs.add(new Spec(Icons.LAYERS, "Mods", true, () -> new ModsScreen(screen)));
+        specs.add(new Spec(Icons.PERSON, "Skins", true, () -> new SkinScreen(screen)));
         specs.add(new Spec(Icons.FRIENDS, "Friends", false, () -> new FriendsScreen(screen)));
         if (gg.aurora.Host.available()) specs.add(new Spec(Icons.GLOBE, "Host world", false, () -> {
             gg.aurora.Host.hostNextWorld();

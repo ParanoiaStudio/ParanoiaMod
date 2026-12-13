@@ -146,6 +146,14 @@ await expect("pas de bouclier", A, "GET", "/v2/shield/" + C.uuid, undefined, {},
 for (const u of [B, C, D]) await expect("signalement bouclier", u, "POST", "/v2/shield/" + A.uuid + "/report", undefined, {}, 200);
 await expect("bouclier masqué après 3 signalements", B, "GET", "/v2/shield/" + A.uuid, undefined, {}, 404);
 await expect("bouclier supprimé", A, "POST", "/v2/shield/delete", undefined, {}, 200);
+await expect("skin pas au bon format", A, "POST", "/v2/skin", png(64, 32), {}, 400);
+await expect("skin envoyé", A, "POST", "/v2/skin", png(64, 64), {}, 200);
+const kr = await expect("skin lu", B, "GET", "/v2/skin/" + A.uuid, undefined, {}, 200);
+if (!kr.headers.get("x-skin-hash")) throw new Error("skin sans empreinte");
+await expect("pas de skin", A, "GET", "/v2/skin/" + C.uuid, undefined, {}, 404);
+for (const u of [B, C, D]) await expect("signalement skin", u, "POST", "/v2/skin/" + A.uuid + "/report", undefined, {}, 200);
+await expect("skin masqué après 3 signalements", B, "GET", "/v2/skin/" + A.uuid, undefined, {}, 404);
+await expect("skin supprimé", A, "POST", "/v2/skin/delete", undefined, {}, 200);
 
 console.log(`${ok} réussis, ${bad} échecs`);
 process.exit(bad ? 1 : 0);

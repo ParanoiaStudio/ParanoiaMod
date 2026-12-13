@@ -113,6 +113,16 @@ public final class Settings {
     public static boolean shareImportedCape = true;
     /** Capes importées des autres joueurs : 0 tous, 1 amis seulement, 2 personne. */
     public static int importedCapes = 0;
+    /** Skin Paranoia porté (fichier de config/aurora/skins sans « .png »), vide = skin du compte Mojang. */
+    public static String skin = "";
+    /** Skin Paranoia : modèle aux bras fins (Alex) plutôt que larges (Steve). */
+    public static boolean skinSlim = false;
+    /** Skins Paranoia en favoris, et les derniers portés (du plus récent au plus ancien), séparés par des virgules. */
+    public static String skinFavorites = "", skinRecent = "";
+    /** Mon skin Paranoia est envoyé au serveur pour que les autres joueurs du mod le voient. */
+    public static boolean shareSkin = true;
+    /** Skins Paranoia des autres joueurs : 0 tous, 1 amis seulement, 2 personne. */
+    public static int otherSkins = 0;
     /** Mini skin (familier) : pseudo Minecraft dont on affiche le skin. */
     public static String petSkin = "";
     /** Mini skin : tête agrandie, taille, inventaire (ids d'objets) et cosmétiques du mini. */

@@ -17,6 +17,12 @@ import { json, fail } from "./http.js";
  *   GET  /v2/shield/:uuid         the image, as sent
  *   POST /v2/shield/:uuid/report  hidden after REPORT_LIMIT different accounts report it
  *
+ * Skins (64x64 PNG, worn by the player in the eyes of the other mod players):
+ *   POST /v2/skin                 PNG as body, up to 64 KB
+ *   POST /v2/skin/delete          removes it
+ *   GET  /v2/skin/:uuid           the PNG, with x-skin-hash
+ *   POST /v2/skin/:uuid/report    hidden after REPORT_LIMIT different accounts report it
+ *
  * Pictures in private messages (kept 7 days, readable only by the sender and the friend it was sent to):
  *   POST /v2/media                PNG as body, header x-to: friend uuid  ->  { id }
  *   GET  /v2/media/:id            the PNG
@@ -165,6 +171,31 @@ async function shieldGet(env, uuid) {
   return new Response(value, { headers: { "content-type": ct, "cache-control": "no-store", "x-shield-hash": metadata.hash || "" } });
 }
 
+const SKIN_MAX = 64 * 1024;
+
+async function skinUpload(req, env, user) {
+  if (Number(req.headers.get("content-length") || 0) > SKIN_MAX) return fail("too_big", "Skins are limited to 64 KB", 413);
+  const day = Math.floor(Date.now() / 86400000);
+  if (!(await allow(env, `skinup:${user.uuid}:${day}`, CAPE_UPLOADS_PER_DAY, 90000))) return fail("limit", "Too many skin uploads today", 429);
+  const bytes = new Uint8Array(await req.arrayBuffer());
+  if (bytes.length > SKIN_MAX) return fail("too_big", "Skins are limited to 64 KB", 413);
+  const size = pngSize(bytes);
+  if (!size || size.w !== 64 || size.h !== 64) return fail("bad_skin", "This is not a 64x64 skin");
+  const hash = await sha(bytes);
+  await env.PROFILES.put(`skin:${user.uuid}`, bytes, { metadata: { hash, at: Date.now() } });
+  await env.PROFILES.delete(`skinreports:${user.uuid}`);
+  return json({ ok: true, hash });
+}
+
+async function skinGet(env, uuid) {
+  if (!UUID.test(uuid)) return fail("bad_request", "Invalid player");
+  const reports = await env.PROFILES.get(`skinreports:${uuid}`, "json");
+  if (Array.isArray(reports) && reports.length >= REPORT_LIMIT) return fail("hidden", "This skin was reported", 404);
+  const { value, metadata } = await env.PROFILES.getWithMetadata(`skin:${uuid}`, "arrayBuffer");
+  if (!value || !metadata) return fail("not_found", "No skin", 404);
+  return new Response(value, { headers: { "content-type": "image/png", "cache-control": "no-store", "x-skin-hash": metadata.hash || "" } });
+}
+
 async function report(env, user, key, uuid) {
   if (!UUID.test(uuid) || uuid === user.uuid) return fail("bad_request", "Invalid player");
   const list = (await env.PROFILES.get(key, "json")) || [];
@@ -264,6 +295,16 @@ export async function media(request, env, user, pathname) {
   if (sh) {
     if (m === "GET" && !sh[2]) return shieldGet(env, sh[1]);
     if (m === "POST" && sh[2]) return report(env, user, `shieldreports:${sh[1]}`, sh[1]);
+  }
+  if (m === "POST" && pathname === "/v2/skin") return skinUpload(request, env, user);
+  if (m === "POST" && pathname === "/v2/skin/delete") {
+    await env.PROFILES.delete(`skin:${user.uuid}`);
+    return json({ ok: true });
+  }
+  const sk = pathname.match(/^\/v2\/skin\/([0-9a-f]{32})(\/report)?$/);
+  if (sk) {
+    if (m === "GET" && !sk[2]) return skinGet(env, sk[1]);
+    if (m === "POST" && sk[2]) return report(env, user, `skinreports:${sk[1]}`, sk[1]);
   }
   if (m === "POST" && pathname === "/v2/media") return mediaUpload(request, env, user);
   if (m === "GET" && pathname === "/v2/gif/search") return gifSearch(request, env, user);

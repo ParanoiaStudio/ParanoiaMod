@@ -66,6 +66,7 @@ Aperçu 3D du joueur, catégories à gauche, cartes à droite. Tout ce qui est �
 - **Back** (4, modèles 3D) : Electric guitar, Katana, AK-47, Mace.
 - **Pets** (12) : 4 méduses, UFO et UFO Mars, Verity / Falsity / Lovity / Negity (roulent au sol), Shenron (dragon serpent de 44 segments), **Mini skin**.
 - **Shields** (5) : Obsidian, Paranoia, Royal, Frost, Blood.
+- **Skins** (bouton du menu Échap et de l'écran titre, et entrée « Skin » de la Wardrobe) : changer de skin dans le jeu sans toucher au compte Mojang. Écran à la Essential : skins en pied par sections Favoris / Library (les derniers portés d'abord, plus le skin Mojang) / Mojang history (anciens skins du compte enregistrés par le serveur, un clic les copie et les porte), grand aperçu à faire tourner avec flèches précédent / suivant, modèle Classic / Slim (deviné, modifiable). « + Add Skin » : fichier PNG (64x64, ou ancien 64x32 converti), skin actuel d'un pseudo, image collée (Ctrl+V). Skins enregistrés dans `config/aurora/skins`. Le skin porté est envoyé au serveur (64 Ko) et vu par les autres joueurs du mod en une quinzaine de secondes (réglage « tous / amis / personne » côté spectateur, signalement, masqué à 3 signalements). Les joueurs sans le mod voient toujours le skin Mojang.
 - Qualité des cosmétiques (High / Balanced / Performance), interrupteurs d'affichage par type (capes, ailes, auras, tête, dos, pets, boucliers, traînées).
 
 ### Mini skin
@@ -95,7 +96,7 @@ Petite copie (taille réglable 25–70 %, tête agrandie 100–180 %) du skin d'
 
 ## 9. Réglages (Settings)
 
-Sections : Interface (menu titre, packs par objet, élytre-cape, menu dans le monde et sa taille, animations et leur vitesse, flou, étoiles, sons), Rendering (profil de performance Quality / Balanced / Max perf, Boost Light / Strong / Extreme, Boost automatique sous un seuil de FPS, herbes / fleurs / débris au sol masqués, carte graphique, upscaling FSR 1.0 avec qualité et netteté, statut DLSS), Cosmetics (affichage par type, qualité, particules), Waypoints, Theme (7 couleurs d'accent avec aperçu en direct), HUD, Profiles (jeux de réglages), Account (Discord), Social (nametags des autres, capes importées des autres, partage de sa cape, logo, serveur), Keys (clavier visuel, raccourcis du client et de chaque module), About (version, mise à jour).
+Sections : Interface (menu titre, packs par objet, élytre-cape, menu dans le monde et sa taille, animations et leur vitesse, flou, étoiles, sons), Rendering (profil de performance Quality / Balanced / Max perf, Boost Light / Strong / Extreme, Boost automatique sous un seuil de FPS, herbes / fleurs / débris au sol masqués, carte graphique, upscaling FSR 1.0 avec qualité et netteté, statut DLSS), Cosmetics (affichage par type, qualité, particules), Waypoints, Theme (7 couleurs d'accent avec aperçu en direct), HUD, Profiles (jeux de réglages), Account (Discord), Social (nametags des autres, capes importées des autres, skins des autres, partage de sa cape et de son skin, logo, serveur), Keys (clavier visuel, raccourcis du client et de chaque module), About (version, mise à jour).
 
 ## 10. Performance
 
@@ -108,7 +109,7 @@ Sections : Interface (menu titre, packs par objet, élytre-cape, menu dans le mo
 
 KV `PROFILES` + base D1 `paranoia-social`.
 - `v1` : santé, profils publics (nametag, cosmétiques), mise à jour du mod (`/v1/update`, `/v1/update/jar`).
-- `v2` : authentification par challenge signé Mojang, profil et synchro, recherche de joueurs, amis (demande, réponse, retrait), messages et historique, boîte de réception, présence en direct (`/v2/live`, `/v2/live/who`), Discord (start, callback, unlink), capes importées (envoi 512 Ko / 24 images, lecture, suppression, signalement), images de messages (PNG ≤ 1 Mo, 7 jours, expéditeur et destinataire seulement, limite horaire), packs communautaires (liste, fichier, like, vues, signalement, suppression).
+- `v2` : authentification par challenge signé Mojang, profil et synchro, recherche de joueurs, amis (demande, réponse, retrait), messages et historique, boîte de réception, présence en direct (`/v2/live`, `/v2/live/who`), Discord (start, callback, unlink), capes importées (envoi 512 Ko / 24 images, lecture, suppression, signalement), skins (PNG 64x64 ≤ 64 Ko, lecture, suppression, signalement), images de messages (PNG ≤ 1 Mo, 7 jours, expéditeur et destinataire seulement, limite horaire), packs communautaires (liste, fichier, like, vues, signalement, suppression).
 - `v2/page` : pages de joueur (lecture par UUID ou pseudo avec comptage des vues, sauvegarde bio / pose / légende / Discord, bannière et visuel PNG ou GIF ≤ 512 Ko, like, historique des skins Mojang signalés par le mod) ; la liaison Discord enregistre aussi la bannière et la couleur d'accent.
 - Tests locaux : `server/test/media_test.mjs` (32 cas) ; routes `page` vérifiées avec `wrangler dev` et deux comptes de dev.
 

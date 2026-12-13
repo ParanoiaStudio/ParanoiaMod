@@ -482,6 +482,104 @@ public final class Media {
         });
     }
 
+    // ===================================================================== skins Paranoia
+
+    /** Skin déjà envoyé : « nom|date de modification » -> code « u_empreinte ». */
+    private static final Map<String, String> SHARED_SKINS = new ConcurrentHashMap<>();
+    private static final int SKIN_MAX = 64 * 1024;
+
+    /**
+     * Code à publier dans le profil pour le skin Paranoia porté (« u_… »), ou vide (aucun, partage coupé, envoi en
+     * cours). Le premier appel lance l'envoi du PNG ; à la fin, le profil est republié.
+     */
+    public static String sharedSkinCode() {
+        if (Settings.skin.isEmpty() || !Settings.shareSkin) return "";
+        Path file = Skins.file(Settings.skin);
+        if (file == null) return "";
+        long stamp;
+        try {
+            stamp = Files.getLastModifiedTime(file).toMillis();
+        } catch (java.io.IOException e) {
+            return "";
+        }
+        String key = Settings.skin + "|" + stamp;
+        String code = SHARED_SKINS.get(key);
+        if (code != null) return code;
+        if (UPLOADING.add("skin|" + key)) {
+            EXEC.execute(() -> {
+                try {
+                    byte[] body = Files.readAllBytes(file);
+                    if (body.length <= SKIN_MAX) {
+                        HttpResponse<String> r = HTTP.send(req("/v2/skin").header("content-type", "image/png")
+                                .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build(), HttpResponse.BodyHandlers.ofString());
+                        var o = r.statusCode() == 200 ? new com.google.gson.Gson().fromJson(r.body(), com.google.gson.JsonObject.class) : null;
+                        if (o != null && o.has("hash")) {
+                            SHARED_SKINS.put(key, "u_" + o.get("hash").getAsString());
+                            gg.aurora.nametag.NametagSync.markDirty();
+                        } else {
+                            Aurora.LOGGER.warn("Skin share refused ({})", r.statusCode());
+                        }
+                    }
+                } catch (Exception e) {
+                    Aurora.LOGGER.warn("Skin share failed: {}", e.toString());
+                }
+                if (!SHARED_SKINS.containsKey(key)) EXEC.execute(() -> {
+                    try {
+                        Thread.sleep(60_000);
+                    } catch (InterruptedException ignored) {
+                    }
+                    UPLOADING.remove("skin|" + key);
+                });
+            });
+        }
+        return "";
+    }
+
+    /**
+     * Skin Paranoia d'un autre joueur (code « u_… » de son profil), ou null (réglage, téléchargement en cours,
+     * signalé). Appelé à chaque image pour chaque joueur : une lecture de map après la première fois.
+     */
+    public static ClientAsset.Texture remoteSkin(UUID owner, String code) {
+        if (!(Settings.otherSkins == 0 || Settings.otherSkins == 1 && Friends.isFriend(owner))) return null;
+        String key = "skin|" + owner + "|" + code;
+        RemoteCape c = REMOTE.get(key);
+        if (c == null) {
+            if (REMOTE.size() > 256) return null;
+            c = new RemoteCape();
+            REMOTE.put(key, c);
+            downloadSkin(owner, key, c);
+            return null;
+        }
+        if (c.failed) {
+            if (System.currentTimeMillis() > c.retryAt) {
+                c.failed = false;
+                downloadSkin(owner, key, c);
+            }
+            return null;
+        }
+        return c.asset;
+    }
+
+    private static void downloadSkin(UUID owner, String key, RemoteCape c) {
+        EXEC.execute(() -> {
+            try {
+                String raw = owner.toString().replace("-", "");
+                HttpResponse<byte[]> r = HTTP.send(req("/v2/skin/" + raw).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+                if (r.statusCode() != 200 || r.body().length > SKIN_MAX) throw new java.io.IOException("status " + r.statusCode());
+                NativeImage img = NativeImage.read(r.body());
+                if (img.getWidth() != 64 || img.getHeight() != 64) {
+                    img.close();
+                    throw new java.io.IOException("bad skin size");
+                }
+                Skins.opaque(img);
+                show(raw, key, c, img, null, null);
+            } catch (Exception e) {
+                c.failed = true;
+                c.retryAt = System.currentTimeMillis() + 120_000;
+            }
+        });
+    }
+
     // ===================================================================== images en message privé
 
     /** Image de message : une texture par image (GIF animé) et leurs délais en ms. */
