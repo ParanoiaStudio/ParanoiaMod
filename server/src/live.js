@@ -14,7 +14,7 @@
  */
 
 import { decorate, refreshRoles } from "./discord_roles.js";
-import { json } from "./social.js";
+import { json } from "./http.js";
 
 const UUID = /^[0-9a-f]{32}$/;
 const EMOTES = ["wave", "dance", "point", "clap", "salute", "facepalm"];

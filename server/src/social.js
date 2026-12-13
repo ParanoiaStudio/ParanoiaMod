@@ -4,6 +4,7 @@ import { packs } from "./packs.js";
 import { media } from "./media.js";
 import { pages } from "./pages.js";
 import { host, invitesFor } from "./host.js";
+import { json, fail } from "./http.js";
 
 /**
  * API sociale Paranoia (Cloudflare D1) : comptes vérifiés par Mojang, demandes d'ami,
@@ -22,15 +23,6 @@ const HISTORY_DAYS = 30; // conservation des messages privés
 const ONLINE_MS = 180000; // en ligne si vu il y a moins de 3 min
 const NAME = /^[A-Za-z0-9_]{1,16}$/;
 const UUID = /^[0-9a-f]{32}$/;
-
-export function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8" },
-  });
-}
-
-const fail = (code, message, status = 400) => json({ error: code, message }, status);
 
 function token() {
   const b = new Uint8Array(32);

@@ -1,4 +1,4 @@
-import { json } from "./social.js";
+import { json, fail } from "./http.js";
 import { discordInfo } from "./live.js";
 
 /**
@@ -20,7 +20,6 @@ import { discordInfo } from "./live.js";
  * Les badges sont calculés ici à partir de données vérifiables, jamais envoyés par le client.
  */
 
-const fail = (code, message, status = 400) => json({ error: code, message }, status);
 const UUID = /^[0-9a-f]{32}$/;
 const NAME = /^[A-Za-z0-9_]{1,16}$/;
 const POSES = new Set(["stand", "walk", "sneak", "swing", "fly"]);

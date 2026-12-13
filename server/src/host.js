@@ -2,14 +2,11 @@
  * Inviter des amis dans son monde solo (façon Essential). Le jeu passe par le tunnel e4mc embarqué
  * dans le mod ; ici on ne garde que les invitations : qui est invité, et à quelle adresse e4mc.
  */
+import { json, fail } from "./http.js";
 
 const INVITE_MS = 6 * 3600000;
 const UUID = /^[0-9a-f]{32}$/;
 const ADDRESS = /^[a-z0-9.-]{1,120}(:\d{1,5})?$/;
-
-const json = (data, status = 200) =>
-  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8" } });
-const fail = (code, message, status = 400) => json({ error: code, message }, status);
 
 /** Routes /v2/host/*, ou null. */
 export async function host(request, env, user, pathname) {

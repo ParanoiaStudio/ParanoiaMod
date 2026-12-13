@@ -1,4 +1,4 @@
-import { json } from "./social.js";
+import { json, fail } from "./http.js";
 
 /**
  * Community texture packs. Metadata and counters live in D1, the zip in KV (limit 25 MiB per value).
@@ -25,7 +25,6 @@ const UPLOADS_PER_DAY = 3;
 const REPORT_LIMIT = 3;
 const DAY = 86400000;
 
-const fail = (code, message, status = 400) => json({ error: code, message }, status);
 
 function cleanName(raw) {
   const name = decodeURIComponent(String(raw || ""))

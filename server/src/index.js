@@ -12,17 +12,11 @@
 
 import { social } from "./social.js";
 import { fairplay } from "./fairplay.js";
+import { json } from "./http.js";
 
 const MODES = ["static", "scroll", "pulse", "wave"];
 const HEX = /^[0-9a-fA-F]{6}$/;
 const UUID = /^[0-9a-f]{32}$/;
-
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8" },
-  });
-}
 
 function cleanStyle(style) {
   if (!style || typeof style !== "object") return null;

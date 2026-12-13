@@ -1,4 +1,4 @@
-import { json } from "./social.js";
+import { json, fail } from "./http.js";
 
 /**
  * Player images, stored in KV.
@@ -33,7 +33,6 @@ const MEDIA_PER_HOUR = 30;
 const UUID = /^[0-9a-f]{32}$/;
 const ID = /^[0-9a-f]{16}$/;
 
-const fail = (code, message, status = 400) => json({ error: code, message }, status);
 
 /** PNG signature, and the size read from the IHDR chunk. */
 function pngSize(b) {
