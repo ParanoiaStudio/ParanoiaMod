@@ -510,7 +510,13 @@ final class CommunityPage {
         float gy = hy + 36, gh = bottom - gy - 2;
         // packs the item styles use that are not here yet: the gallery can only draw files on this computer
         int missing = 0, lost = 0;
-        for (String[] p : s.itemPacks) {
+        if (s.mine) {
+            // its author has the files: what counts is which packs went without an id (players cannot download those)
+            java.util.Set<String> unsent = new java.util.HashSet<>();
+            for (String[] p : s.packs) if (p[1] == null && p[0].startsWith("file/")) unsent.add(p[0].substring(5));
+            for (String[] p : s.itemPacks) if (p[1] == null) unsent.add(p[0]);
+            lost = unsent.size();
+        } else for (String[] p : s.itemPacks) {
             if (gg.aurora.PackProfiles.here(p[0])) continue;
             if (p[1] != null) missing++;
             else lost++;
@@ -549,10 +555,19 @@ final class CommunityPage {
         cy += 14;
         if (missing + lost > 0) {
             String note = missing > 0 ? missing + (missing == 1 ? " pack isn't" : " packs aren't") + " on your computer: those items show vanilla for now."
-                    : lost + (lost == 1 ? " pack isn't" : " packs aren't") + " in Community: those items show vanilla.";
+                    : lost + (lost == 1 ? " pack wasn't" : " packs weren't") + " sent with this folder: "
+                    + (f.mine ? "players see those items vanilla until you send them." : "those items show vanilla. Ask " + f.author + " to share it again.");
             Draw.text(g, fit(note, 0.72f, w - 150), x, cy + 4, 0.72f, Draw.withAlpha(Theme.TEXT_DIM, a));
             if (missing > 0 && gg.aurora.PackProfiles.busy) {
                 Draw.text(g, "Downloading…", x + w - Draw.width("Downloading…", 0.75f), cy + 4, 0.75f, Draw.withAlpha(Theme.TEXT_DIM, a));
+            } else if (missing == 0 && f.mine) {
+                // shared before its packs went with it: send them now, then players download them
+                float dw = Draw.width("Send its packs", 0.78f) + 20;
+                ghost(g, mx, my, a, "Send its packs", x + w - dw, cy, dw, () -> {
+                    screen.click(1.05f);
+                    var local = gg.aurora.PackProfiles.find(f.name);
+                    confirmShare(local != null ? local : gg.aurora.PackProfiles.asProfile(f));
+                });
             } else if (missing > 0) {
                 float dw = Draw.width("Download to preview", 0.78f) + 20;
                 ghost(g, mx, my, a, "Download to preview", x + w - dw, cy, dw, () -> {
