@@ -70,6 +70,7 @@ public class ItemPacksScreen extends SubScreen {
         super(parent, "Textures per item");
         this.vanilla = vanilla;
         this.packs = new ArrayList<>(ItemPacks.available());
+        gg.aurora.PackFix.release = this::release;
         Thread t = new Thread(this::scan, "Paranoia textures");
         t.setDaemon(true);
         t.start();
@@ -96,6 +97,12 @@ public class ItemPacksScreen extends SubScreen {
             coverage.put(p, s);
         }
         scanned = true;
+    }
+
+    /** Closes a pack zip this screen reads, so it can be rewritten (it opens again on its next use). */
+    void release(String name) {
+        PackResources r = opened.remove(name);
+        if (r != null) r.close();
     }
 
     PackResources pack(String name) {
@@ -359,7 +366,13 @@ public class ItemPacksScreen extends SubScreen {
         if (vanilla != null) button(g, mx, my, a, x + 9 + hw, fy + 47, hw, "Pack screen", () -> {
             WorldPanel.bypassPacks = true;
             try {
-                minecraft.setScreen(vanilla);
+                // built now: the one caught in Options holds the packs on back then, and its Done would turn off
+                // every pack or folder installed from Community since
+                var repo = minecraft.getResourcePackRepository();
+                minecraft.setScreen(new net.minecraft.client.gui.screens.packs.PackSelectionScreen(repo, r -> {
+                    minecraft.options.updateResourcePacks(r);
+                    minecraft.setScreen(parent);
+                }, minecraft.getResourcePackDirectory(), net.minecraft.network.chat.Component.translatable("resourcePack.title")));
             } finally {
                 WorldPanel.bypassPacks = false;
             }
@@ -769,6 +782,7 @@ public class ItemPacksScreen extends SubScreen {
         if (!(minecraft.screen instanceof ItemPickerScreen)) {
             opened.values().forEach(PackResources::close);
             opened.clear();
+            gg.aurora.PackFix.release = n -> {};
         }
     }
 }
