@@ -3,7 +3,7 @@
 //   node server/test/pack_upload_test.mjs
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { packs } from "../src/packs.js";
+import { packs, looksLikePack } from "../src/packs.js";
 
 const sql = new DatabaseSync(":memory:");
 const schema = readFileSync(new URL("../schema.sql", import.meta.url), "utf8");
@@ -53,6 +53,27 @@ check("même nom mais autre contenu : nouveau pack", r.status === 200 && r.body.
 
 for (let i = 0; i < 40; i++) r = await publish("Bulk " + i, zip(100 + i), true);
 check("quota des dossiers atteint à 40 par jour", r.status === 429 && /40/.test(r.body.message), r);
+
+// a pack with thousands of files: pack.mcmeta is listed early in a central directory far bigger than 256 KB
+{
+  const enc = new TextEncoder();
+  const dir = enc.encode("PK\x01\x02pack.mcmeta" + "PK\x01\x02assets/minecraft/textures/x.png".repeat(15000));
+  const big = (name) => {
+    const head = new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...new Array(100).fill(0)]);
+    const d = name === "pack.mcmeta" ? dir : enc.encode(new TextDecoder().decode(dir).replace("pack.mcmeta", "other.json"));
+    const end = new Uint8Array(22);
+    end.set([0x50, 0x4b, 0x05, 0x06]);
+    new DataView(end.buffer).setUint32(12, d.length, true);
+    new DataView(end.buffer).setUint32(16, head.length, true);
+    const out = new Uint8Array(head.length + d.length + 22);
+    out.set(head);
+    out.set(d, head.length);
+    out.set(end, head.length + d.length);
+    return out;
+  };
+  check("pack à grand répertoire accepté", dir.length > 262144 && looksLikePack(big("pack.mcmeta")));
+  check("zip sans pack.mcmeta refusé", !looksLikePack(big("other")));
+}
 
 console.log(`${ok} réussis, ${bad} échecs`);
 process.exit(bad ? 1 : 0);

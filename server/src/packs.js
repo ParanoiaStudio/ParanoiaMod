@@ -38,11 +38,22 @@ function cleanName(raw) {
   return name.length >= 3 && name.length <= 40 ? name : null;
 }
 
-/** A resource pack: zip magic, and pack.mcmeta in the central directory at the end of the file. */
-function looksLikePack(bytes) {
+/**
+ * A resource pack: zip magic, and pack.mcmeta in the central directory. Its place comes from the end record, so packs
+ * with thousands of files (a directory far bigger than the tail) pass; without a readable end record, the tail is read.
+ */
+export function looksLikePack(bytes) {
   if (bytes.length < 22 || bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 0x03 || bytes[3] !== 0x04) return false;
-  const tail = bytes.subarray(Math.max(0, bytes.length - 262144));
-  return new TextDecoder("latin1").decode(tail).includes("pack.mcmeta");
+  const latin1 = (a, b) => new TextDecoder("latin1").decode(bytes.subarray(a, b));
+  const u32 = (i) => (bytes[i] | (bytes[i + 1] << 8) | (bytes[i + 2] << 16) | (bytes[i + 3] << 24)) >>> 0;
+  // end of central directory record: 22 bytes plus a comment of up to 65535
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 65535); i--) {
+    if (bytes[i] !== 0x50 || bytes[i + 1] !== 0x4b || bytes[i + 2] !== 0x05 || bytes[i + 3] !== 0x06) continue;
+    const size = u32(i + 12), offset = u32(i + 16);
+    if (size !== 0xffffffff && offset !== 0xffffffff && offset + size <= i) return latin1(offset, offset + size).includes("pack.mcmeta");
+    break;
+  }
+  return latin1(Math.max(0, bytes.length - 262144), bytes.length).includes("pack.mcmeta");
 }
 
 async function list(req, env, user) {
