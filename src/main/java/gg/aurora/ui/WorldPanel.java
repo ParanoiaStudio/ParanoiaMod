@@ -8,7 +8,7 @@ import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import gg.aurora.AuroraClient;
+import gg.aurora.Aurora;
 import gg.aurora.Settings;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -239,7 +239,7 @@ public final class WorldPanel {
             rendering = false;
             redirect = null;
             failed = true;
-            AuroraClient.LOGGER.error("Menu dans le monde désactivé après une erreur (menu écran à la place)", e);
+            Aurora.LOGGER.error("Menu dans le monde désactivé après une erreur (menu écran à la place)", e);
             Screen s = hosted;
             hosted = null;
             mc.setScreen(s);

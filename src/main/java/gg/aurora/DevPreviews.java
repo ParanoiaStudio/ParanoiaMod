@@ -99,9 +99,9 @@ public final class DevPreviews {
         LIST.add(p("draw_crosshair", FIRST, 0, 5));
         LIST.add(p("custom_fov", FIRST, 0, 5));
         LIST.add(p("zoom", FIRST, 0, 2, 50, () -> zombie(mc, 12), tt -> {
-            if (tt >= 20 && AuroraClient.zoomKey != null) AuroraClient.zoomKey.setDown(true);
+            if (tt >= 20 && AuroraKeys.zoom != null) AuroraKeys.zoom.setDown(true);
         }, () -> {
-            if (AuroraClient.zoomKey != null) AuroraClient.zoomKey.setDown(false);
+            if (AuroraKeys.zoom != null) AuroraKeys.zoom.setDown(false);
             killMobs.run();
         }));
         // main et objets
@@ -214,7 +214,7 @@ public final class DevPreviews {
             gg.aurora.module.PerfModules.HUD_CACHE.enabled = true;
             Module m = Modules.byId(pv.id());
             if (m != null) m.enabled = true;
-            else AuroraClient.LOGGER.warn("devprev: module inconnu {}", pv.id());
+            else Aurora.LOGGER.warn("devprev: module inconnu {}", pv.id());
             mc.options.setCameraType(pv.cam() == FIRST ? CameraType.FIRST_PERSON : pv.cam() == BACK ? CameraType.THIRD_PERSON_BACK : CameraType.THIRD_PERSON_FRONT);
             // image propre : pas de HUD ni de chat, sauf pour les effets de la main (la main disparaît avec le HUD)
             mc.options.hideGui = !HAND.contains(pv.id());

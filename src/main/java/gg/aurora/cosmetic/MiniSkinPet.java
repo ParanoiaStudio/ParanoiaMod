@@ -1,6 +1,7 @@
 package gg.aurora.cosmetic;
 
 import com.mojang.authlib.GameProfile;
+import gg.aurora.Aurora;
 import gg.aurora.Capes;
 import gg.aurora.Settings;
 import net.minecraft.client.Minecraft;
@@ -171,7 +172,7 @@ public final class MiniSkinPet {
             try {
                 var found = mc.services().profileResolver().fetchByName(name);
                 if (found.isEmpty()) {
-                    gg.aurora.AuroraClient.LOGGER.info("Mini skin : pseudo introuvable « {} »", name);
+                    Aurora.LOGGER.info("Mini skin : pseudo introuvable « {} »", name);
                     SKINS.put(name, MISSING);
                     return;
                 }
@@ -179,12 +180,12 @@ public final class MiniSkinPet {
                 GameProfile gp = full != null ? full.profile() : found.get();
                 mc.getSkinManager().get(gp).whenComplete((o, err) -> {
                     boolean ok = err == null && o != null && o.isPresent();
-                    if (!ok) gg.aurora.AuroraClient.LOGGER.warn("Mini skin : pas de skin pour « {} » ({})", name, err == null ? "vide" : err.toString());
-                    else gg.aurora.AuroraClient.LOGGER.info("Mini skin : skin de « {} » chargé", name);
+                    if (!ok) Aurora.LOGGER.warn("Mini skin : pas de skin pour « {} » ({})", name, err == null ? "vide" : err.toString());
+                    else Aurora.LOGGER.info("Mini skin : skin de « {} » chargé", name);
                     SKINS.put(name, ok ? o.get() : MISSING);
                 });
             } catch (Exception e) {
-                gg.aurora.AuroraClient.LOGGER.warn("Mini skin : skin de « {} » indisponible ({})", name, e.toString());
+                Aurora.LOGGER.warn("Mini skin : skin de « {} » indisponible ({})", name, e.toString());
                 SKINS.put(name, MISSING);
             }
         }, net.minecraft.util.Util.backgroundExecutor());

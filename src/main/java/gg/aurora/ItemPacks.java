@@ -273,7 +273,7 @@ public final class ItemPacks {
                     : new FilePackResources.FileResourcesSupplier(p).openPrimary(info);
             //?}
         } catch (Exception e) {
-            AuroraClient.LOGGER.warn("Pack illisible : {}", name);
+            Aurora.LOGGER.warn("Pack illisible : {}", name);
             return null;
         }
     }
@@ -512,7 +512,7 @@ public final class ItemPacks {
             opened.values().forEach(PackResources::close);
             return null;
         }
-        AuroraClient.LOGGER.info("Packs par objet : {} fichiers depuis {} pack(s)", files.size(), opened.size());
+        Aurora.LOGGER.info("Packs par objet : {} fichiers depuis {} pack(s)", files.size(), opened.size());
         return new Layer(files, new ArrayList<>(opened.values()));
     }
 

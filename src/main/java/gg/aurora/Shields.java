@@ -125,7 +125,7 @@ public final class Shields {
             LOADED.put(id, l);
             return l;
         } catch (Exception e) {
-            AuroraClient.LOGGER.warn("Imported shield {} unreadable: {}", id, e.toString());
+            Aurora.LOGGER.warn("Imported shield {} unreadable: {}", id, e.toString());
             FAILED.add(id);
             return null;
         }
@@ -196,7 +196,7 @@ public final class Shields {
                 keepSource(slug(name), Files.readAllBytes(src));
                 Minecraft.getInstance().execute(() -> crop(name, frames));
             } catch (Exception e) {
-                AuroraClient.LOGGER.warn("Shield import failed", e);
+                Aurora.LOGGER.warn("Shield import failed", e);
                 fail("This file is not a readable PNG, JPEG or GIF");
             }
         }, "Paranoia shield import");
@@ -242,7 +242,7 @@ public final class Shields {
                 return slug;
             }).whenComplete((slug, err) -> mc.execute(() -> {
                 if (err != null) {
-                    AuroraClient.LOGGER.warn("Shield build failed", err);
+                    Aurora.LOGGER.warn("Shield build failed", err);
                     fail("Could not build the shield");
                     return;
                 }
@@ -272,7 +272,7 @@ public final class Shields {
                 for (String e : new String[]{".gif", ".jpg", ".png"}) Files.deleteIfExists(sources().resolve(slug + e));
                 Files.write(sources().resolve(slug + ext), data);
             } catch (Exception e) {
-                AuroraClient.LOGGER.warn("Shield source not kept: {}", e.toString());
+                Aurora.LOGGER.warn("Shield source not kept: {}", e.toString());
             }
         });
     }
@@ -312,7 +312,7 @@ public final class Shields {
                 CapeImport.Frames f = frames;
                 Minecraft.getInstance().execute(() -> crop(base + ".png", f));
             } catch (Exception e) {
-                AuroraClient.LOGGER.warn("Shield recrop failed", e);
+                Aurora.LOGGER.warn("Shield recrop failed", e);
                 fail("The picture of this shield could not be read");
             }
         }, "Paranoia shield recrop");
@@ -330,7 +330,7 @@ public final class Shields {
             Files.deleteIfExists(folder().resolve(base + ".anim"));
             for (String e : new String[]{".gif", ".jpg", ".png"}) Files.deleteIfExists(sources().resolve(base + e));
         } catch (java.io.IOException e) {
-            AuroraClient.LOGGER.warn("Shield delete failed", e);
+            Aurora.LOGGER.warn("Shield delete failed", e);
             gg.aurora.ui.Toasts.push(gg.aurora.ui.Icons.INFO, "Shield not deleted", "The file is in use or protected", false);
             return;
         }

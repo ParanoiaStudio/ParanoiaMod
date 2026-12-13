@@ -127,7 +127,7 @@ public final class PackProfiles {
             Files.createDirectories(file().getParent());
             Files.writeString(file(), GSON.toJson(o));
         } catch (java.io.IOException e) {
-            AuroraClient.LOGGER.warn("Pack profiles not saved: {}", e.toString());
+            Aurora.LOGGER.warn("Pack profiles not saved: {}", e.toString());
         }
     }
 
@@ -330,7 +330,7 @@ public final class PackProfiles {
     }
 
     private static void toast(String title, String text) {
-        AuroraClient.LOGGER.warn("{}: {}", title, text);
+        Aurora.LOGGER.warn("{}: {}", title, text);
         Minecraft.getInstance().execute(() -> Toasts.push(Icons.INFO, title, text, false));
     }
 

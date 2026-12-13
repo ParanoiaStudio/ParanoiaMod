@@ -16,15 +16,10 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionResult;
 import org.lwjgl.glfw.GLFW;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+
+import static gg.aurora.Aurora.MOD_ID;
 
 public class AuroraClient implements ClientModInitializer {
-    public static final String MOD_ID = "aurora";
-    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
-
-    public static KeyMapping menuKey;
-    public static KeyMapping zoomKey;
     private static boolean optionsSynced;
 
     private static net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement deferredScoreboard, deferredBossBar;
@@ -69,9 +64,9 @@ public class AuroraClient implements ClientModInitializer {
         Updater.checkAsync(false);
 
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
-        menuKey = KeyBindingHelper.registerKeyBinding(
+        AuroraKeys.menu = KeyBindingHelper.registerKeyBinding(
                 new KeyMapping("key.aurora.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
-        zoomKey = KeyBindingHelper.registerKeyBinding(
+        AuroraKeys.zoom = KeyBindingHelper.registerKeyBinding(
                 new KeyMapping("key.aurora.zoom", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_C, category));
         gg.aurora.waypoint.Waypoints.init(category);
         gg.aurora.module.MusicModule.init(category);
@@ -121,7 +116,7 @@ public class AuroraClient implements ClientModInitializer {
                 Borderless.init(mc);
                 optionsSynced = true;
             }
-            while (menuKey.consumeClick()) {
+            while (AuroraKeys.menu.consumeClick()) {
                 if (gg.aurora.ui.WorldPanel.open()) gg.aurora.ui.WorldPanel.close();
                 else if (mc.screen == null) mc.setScreen(new gg.aurora.ui.ClickGuiScreen());
             }

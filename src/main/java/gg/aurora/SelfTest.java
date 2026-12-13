@@ -174,7 +174,7 @@ public final class SelfTest {
             Files.createDirectories(dir);
             Files.writeString(dir.resolve("selftest.txt"), OUT.toString());
         } catch (java.io.IOException e) {
-            AuroraClient.LOGGER.error("selftest report", e);
+            Aurora.LOGGER.error("selftest report", e);
         }
         mc.stop();
         return false;

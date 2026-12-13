@@ -92,7 +92,7 @@ public final class Media {
                         gg.aurora.nametag.NametagSync.markDirty();
                     }
                 } catch (Exception e) {
-                    AuroraClient.LOGGER.warn("Cape share failed: {}", e.toString());
+                    Aurora.LOGGER.warn("Cape share failed: {}", e.toString());
                 }
                 // an error is retried at the next profile publication, not in a loop
                 if (!SHARED.containsKey(key)) EXEC.execute(() -> {
@@ -144,7 +144,7 @@ public final class Media {
                         .header("x-cape-frames", String.valueOf(keep)).header("x-cape-delays", ds.toString())
                         .POST(HttpRequest.BodyPublishers.ofByteArray(bytes)).build(), HttpResponse.BodyHandlers.ofString());
                 if (r.statusCode() != 200) {
-                    AuroraClient.LOGGER.warn("Cape share refused ({})", r.statusCode());
+                    Aurora.LOGGER.warn("Cape share refused ({})", r.statusCode());
                     return null;
                 }
                 var o = new com.google.gson.Gson().fromJson(r.body(), com.google.gson.JsonObject.class);
@@ -167,10 +167,10 @@ public final class Media {
             if (gif == null) return;
             HttpResponse<String> r = HTTP.send(req("/v2/cape/face").header("content-type", "image/gif")
                     .POST(HttpRequest.BodyPublishers.ofByteArray(gif)).build(), HttpResponse.BodyHandlers.ofString());
-            if (r.statusCode() != 200) AuroraClient.LOGGER.warn("Cape GIF refused ({})", r.statusCode());
+            if (r.statusCode() != 200) Aurora.LOGGER.warn("Cape GIF refused ({})", r.statusCode());
         } catch (Exception e) {
             // the PNG is there: others still see the cape, only less smooth
-            AuroraClient.LOGGER.warn("Cape GIF not sent: {}", e.toString());
+            Aurora.LOGGER.warn("Cape GIF not sent: {}", e.toString());
         }
     }
 
@@ -259,7 +259,7 @@ public final class Media {
                 try {
                     built = remoteFace(raw);
                 } catch (Exception e) {
-                    AuroraClient.LOGGER.debug("Cape GIF of {} not used: {}", raw, e.toString());
+                    Aurora.LOGGER.debug("Cape GIF of {} not used: {}", raw, e.toString());
                 }
                 if (built != null) {
                     int w = built.w(), fh = built.h(), n = built.argb().size();
@@ -366,7 +366,7 @@ public final class Media {
                         gg.aurora.nametag.NametagSync.markDirty();
                     }
                 } catch (Exception e) {
-                    AuroraClient.LOGGER.warn("Shield share failed: {}", e.toString());
+                    Aurora.LOGGER.warn("Shield share failed: {}", e.toString());
                 }
                 if (!SHARED_SHIELDS.containsKey(key)) EXEC.execute(() -> {
                     try {
@@ -408,7 +408,7 @@ public final class Media {
         HttpResponse<String> r = HTTP.send(req("/v2/shield").header("content-type", type)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(body)).build(), HttpResponse.BodyHandlers.ofString());
         if (r.statusCode() != 200) {
-            AuroraClient.LOGGER.warn("Shield share refused ({})", r.statusCode());
+            Aurora.LOGGER.warn("Shield share refused ({})", r.statusCode());
             return null;
         }
         var o = new com.google.gson.Gson().fromJson(r.body(), com.google.gson.JsonObject.class);
@@ -605,7 +605,7 @@ public final class Media {
                     Minecraft.getInstance().execute(() -> Friends.send(to, "[img:" + id + "]", e -> {}));
                 }
             } catch (Exception e) {
-                AuroraClient.LOGGER.warn("GIF send failed: {}", e.toString());
+                Aurora.LOGGER.warn("GIF send failed: {}", e.toString());
                 err = "GIF not sent";
             }
             String result = err;
@@ -692,7 +692,7 @@ public final class Media {
                     Minecraft.getInstance().execute(() -> Friends.send(to, "[img:" + id + "]", e -> {}));
                 }
             } catch (Exception e) {
-                AuroraClient.LOGGER.warn("Picture send failed: {}", e.toString());
+                Aurora.LOGGER.warn("Picture send failed: {}", e.toString());
                 err = "Picture not sent";
             }
             String result = err;

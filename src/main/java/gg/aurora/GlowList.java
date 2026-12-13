@@ -43,7 +43,7 @@ public final class GlowList {
                     if (read != null) lists.putAll(read);
                 }
             } catch (Exception e) {
-                AuroraClient.LOGGER.warn("Friend Glow : liste illisible ({})", e.toString());
+                Aurora.LOGGER.warn("Friend Glow : liste illisible ({})", e.toString());
             }
         }
         return lists;
@@ -72,7 +72,7 @@ public final class GlowList {
         try {
             Files.writeString(FILE, GSON.toJson(lists), StandardCharsets.UTF_8);
         } catch (Exception e) {
-            AuroraClient.LOGGER.warn("Friend Glow : sauvegarde impossible ({})", e.toString());
+            Aurora.LOGGER.warn("Friend Glow : sauvegarde impossible ({})", e.toString());
         }
     }
 }

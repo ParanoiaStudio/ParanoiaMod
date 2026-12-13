@@ -12,7 +12,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import gg.aurora.AuroraClient;
+import gg.aurora.Aurora;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
@@ -147,7 +147,7 @@ public final class Panel3D {
         failed = true;
         active = false;
         captured = false;
-        AuroraClient.LOGGER.error("Menu 3D désactivé après une erreur de rendu (animation 2D à la place)", e);
+        Aurora.LOGGER.error("Menu 3D désactivé après une erreur de rendu (animation 2D à la place)", e);
     }
 
     private static float easeOutCubic(float t) {

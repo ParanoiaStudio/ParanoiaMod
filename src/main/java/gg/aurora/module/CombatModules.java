@@ -2,6 +2,7 @@ package gg.aurora.module;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import gg.aurora.Aurora;
 import gg.aurora.mixin.GameRendererAccessor;
 import gg.aurora.render.Filters;
 import gg.aurora.ui.Icons;
@@ -145,7 +146,7 @@ public final class CombatModules {
             tex.upload();
             appliedHit = want;
         } catch (RuntimeException e) {
-            gg.aurora.AuroraClient.LOGGER.warn("Hit Color: {}", e.toString());
+            Aurora.LOGGER.warn("Hit Color: {}", e.toString());
             appliedHit = want;
         }
     }

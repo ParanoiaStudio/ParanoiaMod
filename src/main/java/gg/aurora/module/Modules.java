@@ -1,6 +1,6 @@
 package gg.aurora.module;
 
-import gg.aurora.AuroraClient;
+import gg.aurora.AuroraKeys;
 import gg.aurora.ui.Draw;
 import gg.aurora.ui.HudKit;
 import gg.aurora.ui.Icons;
@@ -250,7 +250,7 @@ public final class Modules {
 
     /** Molette pendant le zoom : zoome plus ou moins. true = molette consommée. */
     public static boolean zoomScroll(double dy) {
-        boolean on = ZOOM.enabled && AuroraClient.zoomKey != null && AuroraClient.zoomKey.isDown() && mc().screen == null;
+        boolean on = ZOOM.enabled && AuroraKeys.zoom != null && AuroraKeys.zoom.isDown() && mc().screen == null;
         if (!on || dy == 0 || !ZOOM.flag("scroll", true)) return false;
         zoomScroll = (float) Math.max(0.35, Math.min(4, zoomScroll * (dy > 0 ? 1.15 : 1 / 1.15)));
         return true;
@@ -395,7 +395,7 @@ public final class Modules {
      * aient la même allure. Fait aussi glisser la main hors de l'écran.
      */
     public static float zoomFactor() {
-        boolean on = ZOOM.enabled && AuroraClient.zoomKey != null && AuroraClient.zoomKey.isDown() && mc().screen == null;
+        boolean on = ZOOM.enabled && AuroraKeys.zoom != null && AuroraKeys.zoom.isDown() && mc().screen == null;
         if (!on) zoomScroll = 1;
         float targetZoom = on ? 1f / ((float) ZOOM.opt("factor", 4) * zoomScroll) : 1f;
         boolean cine = on && ZOOM.flag("cinematic", false);

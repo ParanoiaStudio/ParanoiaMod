@@ -9,7 +9,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import gg.aurora.AuroraClient;
+import gg.aurora.Aurora;
 import gg.aurora.module.CombatModules;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -76,7 +76,7 @@ public final class Filters {
             TexCopy.copy(tmp, main);
         } catch (RuntimeException e) {
             failed = true;
-            AuroraClient.LOGGER.error("Filtres désactivés après une erreur de rendu", e);
+            Aurora.LOGGER.error("Filtres désactivés après une erreur de rendu", e);
         }
     }
 }

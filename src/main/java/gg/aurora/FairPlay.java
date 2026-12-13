@@ -120,7 +120,7 @@ public final class FairPlay {
                 // liste changée pendant la partie : réappliquée au prochain tick
                 Minecraft.getInstance().execute(() -> currentHost = null);
             } catch (Exception e) {
-                AuroraClient.LOGGER.debug("Fair-play list: {}", e.toString());
+                Aurora.LOGGER.debug("Fair-play list: {}", e.toString());
             }
         }, "Paranoia fair-play");
         t.setDaemon(true);

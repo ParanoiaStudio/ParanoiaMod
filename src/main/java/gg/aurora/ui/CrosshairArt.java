@@ -1,7 +1,7 @@
 package gg.aurora.ui;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import gg.aurora.AuroraClient;
+import gg.aurora.Aurora;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -35,7 +35,7 @@ public final class CrosshairArt {
                     return;
                 }
             } catch (Exception e) {
-                AuroraClient.LOGGER.warn("Viseur dessiné illisible : {}", e.toString());
+                Aurora.LOGGER.warn("Viseur dessiné illisible : {}", e.toString());
             }
         }
         pixels = Presets.pixel(0, 16);
@@ -63,7 +63,7 @@ public final class CrosshairArt {
                 img.writeToFile(FILE);
             }
         } catch (Exception e) {
-            AuroraClient.LOGGER.warn("Impossible d'enregistrer le viseur : {}", e.toString());
+            Aurora.LOGGER.warn("Impossible d'enregistrer le viseur : {}", e.toString());
         }
         upload();
     }

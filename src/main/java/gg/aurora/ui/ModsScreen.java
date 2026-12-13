@@ -1,6 +1,7 @@
 package gg.aurora.ui;
 
 import static gg.aurora.ui.Draw.fit;
+import gg.aurora.Aurora;
 import gg.aurora.HotLoader;
 import gg.aurora.ModManager;
 import gg.aurora.ModManager.Hit;
@@ -363,7 +364,7 @@ public class ModsScreen extends SubScreen {
             java.nio.file.Files.createDirectories(ModManager.modsFolder());
             net.minecraft.util.Util.getPlatform().openPath(ModManager.modsFolder());
         } catch (Exception e) {
-            gg.aurora.AuroraClient.LOGGER.warn("Could not open the mods folder: {}", e.toString());
+            Aurora.LOGGER.warn("Could not open the mods folder: {}", e.toString());
         }
         ModManager.toast(Icons.FOLDER, "Mods folder opened", "Or drop jars on this screen: they start without a restart when they can");
     }
@@ -391,7 +392,7 @@ public class ModsScreen extends SubScreen {
             Screen s = (Screen) Class.forName("gg.paranoia.dynamic.runtime.ui.DynamicModsScreen").getConstructor(Screen.class).newInstance(this);
             minecraft.setScreen(s);
         } catch (ReflectiveOperationException | LinkageError e) {
-            gg.aurora.AuroraClient.LOGGER.warn("Hot mods manager unavailable", e);
+            Aurora.LOGGER.warn("Hot mods manager unavailable", e);
         }
     }
 

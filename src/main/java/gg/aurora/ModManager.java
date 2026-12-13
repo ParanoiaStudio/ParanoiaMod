@@ -106,7 +106,7 @@ public final class ModManager {
 
         /** Paranoia itself: managed by its own updater. */
         public boolean self() {
-            return AuroraClient.MOD_ID.equals(modId);
+            return Aurora.MOD_ID.equals(modId);
         }
     }
 
@@ -260,7 +260,7 @@ public final class ModManager {
                 toast(Icons.UNDO, i.name, "Change taken back, nothing happens at restart");
             } catch (Exception e) {
                 toast(Icons.INFO, "Could not undo", i.name);
-                AuroraClient.LOGGER.warn("Mod manager undo: {}", e.toString());
+                Aurora.LOGGER.warn("Mod manager undo: {}", e.toString());
             } finally {
                 i.working = false;
             }
@@ -453,7 +453,7 @@ public final class ModManager {
                 }
             } catch (Exception e) {
                 error = "Could not reach Modrinth";
-                AuroraClient.LOGGER.warn("Mod manager scan: {}", e.toString());
+                Aurora.LOGGER.warn("Mod manager scan: {}", e.toString());
             } finally {
                 scanning = false;
             }
@@ -531,7 +531,7 @@ public final class ModManager {
                 error = null;
             } catch (Exception e) {
                 error = "Could not reach Modrinth";
-                AuroraClient.LOGGER.warn("Mod manager search: {}", e.toString());
+                Aurora.LOGGER.warn("Mod manager search: {}", e.toString());
             } finally {
                 searching = false;
             }
@@ -569,7 +569,7 @@ public final class ModManager {
                 results = all;
                 page.forEach(ModManager::queueCheck);
             } catch (Exception e) {
-                AuroraClient.LOGGER.warn("Mod manager next page: {}", e.toString());
+                Aurora.LOGGER.warn("Mod manager next page: {}", e.toString());
             } finally {
                 loadingMore = false;
             }
@@ -620,7 +620,7 @@ public final class ModManager {
             } catch (Exception e) {
                 h.verdictWhy = "could not be checked";
                 h.verdict = Verdict.UNKNOWN;
-                AuroraClient.LOGGER.debug("Mod check {}: {}", h.title, e.toString());
+                Aurora.LOGGER.debug("Mod check {}: {}", h.title, e.toString());
             }
         });
     }
@@ -730,7 +730,7 @@ public final class ModManager {
                     }
                 }
             } catch (Exception e) {
-                AuroraClient.LOGGER.warn("Mod check cache: {}", e.toString());
+                Aurora.LOGGER.warn("Mod check cache: {}", e.toString());
             }
             verdictsRead = true;
         }
@@ -803,7 +803,7 @@ public final class ModManager {
                 } catch (Exception e) {
                     d.failed = true;
                     details.remove(id);
-                    AuroraClient.LOGGER.warn("Mod manager project page: {}", e.toString());
+                    Aurora.LOGGER.warn("Mod manager project page: {}", e.toString());
                 } finally {
                     d.loaded = true;
                 }
@@ -866,7 +866,7 @@ public final class ModManager {
             } catch (Exception e) {
                 h.state = null;
                 toast(Icons.INFO, "Install failed", h.title);
-                AuroraClient.LOGGER.warn("Mod manager install: {}", e.toString());
+                Aurora.LOGGER.warn("Mod manager install: {}", e.toString());
             } finally {
                 h.progress = -1;
             }
@@ -903,7 +903,7 @@ public final class ModManager {
                 h.state = null;
                 h.progress = -1;
                 toast(Icons.INFO, "Download failed", h.title);
-                AuroraClient.LOGGER.warn("Mod manager pack: {}", e.toString());
+                Aurora.LOGGER.warn("Mod manager pack: {}", e.toString());
             }
         });
     }
@@ -950,7 +950,7 @@ public final class ModManager {
                         return;
                     }
                     // the runtime brought the old version back: the new jar waits for the restart, like before
-                    AuroraClient.LOGGER.info("Hot mods: {} cannot be updated now ({}), at restart instead", i.name, HotBridge.reason(a));
+                    Aurora.LOGGER.info("Hot mods: {} cannot be updated now ({}), at restart instead", i.name, HotBridge.reason(a));
                 }
                 if (i.loaded && sameFile) {
                     // same name as the jar in use: staged, swapped once the game is closed
@@ -969,7 +969,7 @@ public final class ModManager {
                 toast(Icons.CHECK, i.name + " updated", "Restart to load " + v.versionNumber);
             } catch (Exception e) {
                 toast(Icons.INFO, "Update failed", i.name);
-                AuroraClient.LOGGER.warn("Mod manager update: {}", e.toString());
+                Aurora.LOGGER.warn("Mod manager update: {}", e.toString());
             } finally {
                 i.working = false;
             }
@@ -1003,7 +1003,7 @@ public final class ModManager {
                         toast(Icons.BOLT, i.name + (i.enabled ? " turned off" : " is running"), "No restart");
                         return;
                     }
-                    AuroraClient.LOGGER.info("Hot mods: {} cannot change now ({}), at restart instead", i.name, HotBridge.reason(a));
+                    Aurora.LOGGER.info("Hot mods: {} cannot change now ({}), at restart instead", i.name, HotBridge.reason(a));
                 }
                 if (i.loaded) {
                     queue(i.path, i.path, target);
@@ -1062,7 +1062,7 @@ public final class ModManager {
             changed = true;
             return why;
         } catch (Exception e) {
-            AuroraClient.LOGGER.warn("Hot load failed", e);
+            Aurora.LOGGER.warn("Hot load failed", e);
             jars.forEach(p -> refused.put(p, "could not load it live"));
             changed = true;
             return "could not load it live";
@@ -1130,7 +1130,7 @@ public final class ModManager {
                         scan();
                         return;
                     }
-                    AuroraClient.LOGGER.info("Hot mods: {} cannot be removed now ({}), at restart instead", i.name, HotBridge.reason(a));
+                    Aurora.LOGGER.info("Hot mods: {} cannot be removed now ({}), at restart instead", i.name, HotBridge.reason(a));
                 }
                 retire(i.path);
                 if (i.loaded) i.pending = "Removed at restart";
@@ -1194,11 +1194,11 @@ public final class ModManager {
             // javaw : pas de fenêtre console pour l'assistant
             Path javaw = Path.of(javaExe).resolveSibling("javaw.exe");
             if (Files.exists(javaw)) javaExe = javaw.toString();
-            String cp = String.join(java.io.File.pathSeparator, FabricLoader.getInstance().getModContainer(AuroraClient.MOD_ID)
+            String cp = String.join(java.io.File.pathSeparator, FabricLoader.getInstance().getModContainer(Aurora.MOD_ID)
                     .map(m -> m.getOrigin().getPaths().stream().map(Path::toString).toList()).orElse(List.of()));
             startDetached(List.of(javaExe, "-cp", cp, ModSwap.class.getName(), file.toAbsolutePath().toString()));
         } catch (Exception e) {
-            AuroraClient.LOGGER.warn("Mod manager: could not hand over pending changes: {}", e.toString());
+            Aurora.LOGGER.warn("Mod manager: could not hand over pending changes: {}", e.toString());
         }
     }
 
@@ -1222,7 +1222,7 @@ public final class ModManager {
                     .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
             if (p.waitFor(15, java.util.concurrent.TimeUnit.SECONDS) && p.exitValue() == 0) return;
             p.destroy();
-            AuroraClient.LOGGER.warn("Detached start through WMI failed, falling back to start");
+            Aurora.LOGGER.warn("Detached start through WMI failed, falling back to start");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }

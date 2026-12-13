@@ -3,7 +3,7 @@ package gg.aurora.render;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
-import gg.aurora.AuroraClient;
+import gg.aurora.Aurora;
 import gg.aurora.ui.WorldPanel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -59,7 +59,7 @@ public final class HudCache {
             } catch (RuntimeException e) {
                 failed = true;
                 WorldPanel.redirect = null;
-                AuroraClient.LOGGER.error("HUD en cache désactivé après une erreur (rendu direct)", e);
+                Aurora.LOGGER.error("HUD en cache désactivé après une erreur (rendu direct)", e);
                 paint.accept(g);
                 return;
             }

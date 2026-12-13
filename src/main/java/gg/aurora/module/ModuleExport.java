@@ -3,7 +3,7 @@ package gg.aurora.module;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import gg.aurora.AuroraClient;
+import gg.aurora.Aurora;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.nio.charset.StandardCharsets;
@@ -22,7 +22,7 @@ public final class ModuleExport {
     public static void write() {
         JsonObject root = new JsonObject();
         root.addProperty("schema", 1);
-        root.addProperty("modVersion", FabricLoader.getInstance().getModContainer(AuroraClient.MOD_ID)
+        root.addProperty("modVersion", FabricLoader.getInstance().getModContainer(Aurora.MOD_ID)
                 .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("0"));
 
         JsonArray categories = new JsonArray();
@@ -55,7 +55,7 @@ public final class ModuleExport {
             Files.writeString(tmp, new GsonBuilder().setPrettyPrinting().create().toJson(root), StandardCharsets.UTF_8);
             Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (Exception e) {
-            AuroraClient.LOGGER.warn("Impossible d'écrire {}", file, e);
+            Aurora.LOGGER.warn("Impossible d'écrire {}", file, e);
         }
     }
 }

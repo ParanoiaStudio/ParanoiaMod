@@ -1,5 +1,6 @@
 package gg.aurora.ui;
 
+import gg.aurora.Aurora;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.entrypoint.EntrypointContainer;
 import net.minecraft.client.Minecraft;
@@ -63,13 +64,13 @@ public final class ModConfigs {
     /** True when the mod offers a settings screen (Paranoia always does). */
     public static boolean has(String modId) {
         if (modId == null) return false;
-        return gg.aurora.AuroraClient.MOD_ID.equals(modId) || factories().containsKey(modId);
+        return Aurora.MOD_ID.equals(modId) || factories().containsKey(modId);
     }
 
     /** Opens the mod's settings over {@code parent}. False when it has none after all. */
     public static boolean open(String modId, Screen parent) {
         Minecraft mc = Minecraft.getInstance();
-        if (gg.aurora.AuroraClient.MOD_ID.equals(modId)) {
+        if (Aurora.MOD_ID.equals(modId)) {
             mc.setScreen(ClickGuiScreen.settings(parent));
             return true;
         }
@@ -83,7 +84,7 @@ public final class ModConfigs {
                 return true;
             }
         } catch (Throwable t) {
-            gg.aurora.AuroraClient.LOGGER.warn("Settings of {} could not open: {}", modId, t.toString());
+            Aurora.LOGGER.warn("Settings of {} could not open: {}", modId, t.toString());
         }
         Toasts.push(Icons.INFO, "No settings", "This mod has no settings screen", false);
         return false;

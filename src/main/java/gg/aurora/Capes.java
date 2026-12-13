@@ -196,7 +196,7 @@ public final class Capes {
             String bad = problem(img.getWidth(), delays == null ? img.getHeight() : frameH);
             if (bad != null) {
                 img.close();
-                AuroraClient.LOGGER.warn("Imported cape {}: {}", c.name(), bad);
+                Aurora.LOGGER.warn("Imported cape {}: {}", c.name(), bad);
                 return false;
             }
             Anim old = ANIMS.remove(c.id());
@@ -225,7 +225,7 @@ public final class Capes {
             LOADED_IMPORTS.add(c.id());
             return true;
         } catch (Exception e) {
-            AuroraClient.LOGGER.warn("Imported cape {} unreadable", c.name());
+            Aurora.LOGGER.warn("Imported cape {} unreadable", c.name());
             return false;
         }
     }
@@ -282,7 +282,7 @@ public final class Capes {
                 CapeImport.Frames frames = CapeImport.decode(src);
                 Minecraft.getInstance().execute(() -> imported(src, frames, null));
             } catch (Exception e) {
-                AuroraClient.LOGGER.warn("Cape import failed", e);
+                Aurora.LOGGER.warn("Cape import failed", e);
                 fail("This file is not a readable PNG or GIF");
             }
         }, "Paranoia cape import");
@@ -410,7 +410,7 @@ public final class Capes {
                 CapeImport.Frames frames = CapeImport.decode(tmp);
                 mc.execute(() -> done.accept(frames, null));
             } catch (Exception e) {
-                AuroraClient.LOGGER.warn("Image link failed: {}", e.toString());
+                Aurora.LOGGER.warn("Image link failed: {}", e.toString());
                 mc.execute(() -> done.accept(null, "Could not download this link"));
             } finally {
                 if (tmp != null) {
@@ -454,7 +454,7 @@ public final class Capes {
             java.util.concurrent.CompletableFuture.supplyAsync(() -> CapeImport.build(frames, r[0], r[1], r[2], r[3]))
                     .whenComplete((cape, err) -> {
                         if (err != null) {
-                            AuroraClient.LOGGER.warn("Cape build failed", err);
+                            Aurora.LOGGER.warn("Cape build failed", err);
                             fail("Could not build the cape");
                         } else {
                             mc.execute(() -> saveAsync(base, cape));
@@ -478,7 +478,7 @@ public final class Capes {
                 for (String e : new String[]{".gif", ".jpg", ".png"}) java.nio.file.Files.deleteIfExists(sources().resolve(slug + e));
                 java.nio.file.Files.write(sources().resolve(slug + ext), data);
             } catch (Exception e) {
-                AuroraClient.LOGGER.warn("Cape source not kept: {}", e.toString());
+                Aurora.LOGGER.warn("Cape source not kept: {}", e.toString());
             }
         });
     }
@@ -509,7 +509,7 @@ public final class Capes {
                 CapeImport.Frames f = frames;
                 Minecraft.getInstance().execute(() -> crop(base, f));
             } catch (Exception e) {
-                AuroraClient.LOGGER.warn("Cape recrop failed", e);
+                Aurora.LOGGER.warn("Cape recrop failed", e);
                 fail("The picture of this cape could not be read");
             }
         }, "Paranoia cape recrop");
@@ -537,7 +537,7 @@ public final class Capes {
             java.nio.file.Files.deleteIfExists(folder().resolve(base + ".anim"));
             for (String e : new String[]{".gif", ".jpg", ".png"}) java.nio.file.Files.deleteIfExists(sources().resolve(base + e));
         } catch (java.io.IOException e) {
-            AuroraClient.LOGGER.warn("Cape delete failed", e);
+            Aurora.LOGGER.warn("Cape delete failed", e);
             gg.aurora.ui.Toasts.push(gg.aurora.ui.Icons.INFO, "Cape not deleted", "The file is in use or protected", false);
             return;
         }
@@ -563,7 +563,7 @@ public final class Capes {
             }
         }).whenComplete((v, err) -> Minecraft.getInstance().execute(() -> {
             if (err != null) {
-                AuroraClient.LOGGER.warn("Cape save failed", err);
+                Aurora.LOGGER.warn("Cape save failed", err);
                 gg.aurora.ui.Toasts.push(gg.aurora.ui.Icons.INFO, "Cape not imported", "Could not write the file", false);
                 return;
             }
@@ -598,7 +598,7 @@ public final class Capes {
                     mc.getTextureManager().register(c.texture(), new DynamicTexture(() -> "Paranoia cape " + c.name(), img));
                     LOADED.add(c.hash());
                 } catch (Exception e) {
-                    AuroraClient.LOGGER.warn("Cape {} illisible", c.name());
+                    Aurora.LOGGER.warn("Cape {} illisible", c.name());
                 }
             });
         });

@@ -5,6 +5,7 @@ import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import gg.aurora.Aurora;
 import gg.aurora.mixin.RenderPipelinesAccessor;
 import gg.aurora.mixin.RenderSetupAccessor;
 import gg.aurora.mixin.RenderTypeAccessor;
@@ -144,7 +145,7 @@ public final class HandGlow {
 
     /** Erreur GPU sur le chemin instancié : retour définitif à l'ancien chemin. */
     public static void instancingFailed(RuntimeException e) {
-        if (!instFailed) gg.aurora.AuroraClient.LOGGER.warn("Hand Aura instanciée désactivée : {}", e.toString());
+        if (!instFailed) Aurora.LOGGER.warn("Hand Aura instanciée désactivée : {}", e.toString());
         instFailed = true;
     }
 
@@ -233,7 +234,7 @@ public final class HandGlow {
                 // un rendu de lueur raté ne doit jamais faire planter le jeu
                 if (!warned) {
                     warned = true;
-                    gg.aurora.AuroraClient.LOGGER.warn("Hand Aura : {}", e.toString());
+                    Aurora.LOGGER.warn("Hand Aura : {}", e.toString());
                 }
             }
             return null;

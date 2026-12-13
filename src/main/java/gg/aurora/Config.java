@@ -94,12 +94,12 @@ public final class Config {
                 }
                 } catch (Exception e) {
                     // une entrée abîmée ne fait pas perdre les autres
-                    AuroraClient.LOGGER.warn("Module ignoré dans la config : {}", m.id);
+                    Aurora.LOGGER.warn("Module ignoré dans la config : {}", m.id);
                 }
             }
             return true;
         } catch (Exception e) {
-            AuroraClient.LOGGER.warn("Impossible de lire {}", file, e);
+            Aurora.LOGGER.warn("Impossible de lire {}", file, e);
             return false;
         }
     }
@@ -181,7 +181,7 @@ public final class Config {
                 Files.move(tmp, FILE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (Exception e) {
-            AuroraClient.LOGGER.warn("Impossible d'écrire {}", FILE, e);
+            Aurora.LOGGER.warn("Impossible d'écrire {}", FILE, e);
         }
     }
 
@@ -207,7 +207,7 @@ public final class Config {
                 else if (t == String.class) f.set(null, v.getAsString());
                 else if (t.isEnum()) f.set(null, Enum.valueOf((Class) t, v.getAsString()));
             } catch (Exception e) {
-                AuroraClient.LOGGER.warn("Paramètre ignoré : {}", f.getName());
+                Aurora.LOGGER.warn("Paramètre ignoré : {}", f.getName());
             }
         }
     }

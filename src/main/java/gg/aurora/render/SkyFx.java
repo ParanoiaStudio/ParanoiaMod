@@ -5,6 +5,7 @@ import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import gg.aurora.Aurora;
 import gg.aurora.mixin.RenderPipelinesAccessor;
 import gg.aurora.mixin.RenderTypeInvoker;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
@@ -97,7 +98,7 @@ public final class SkyFx {
             equiReady = true;
         } catch (RuntimeException e) {
             equiFailed = true;
-            gg.aurora.AuroraClient.LOGGER.error("Ciel en texture (packs de shaders) désactivé", e);
+            Aurora.LOGGER.error("Ciel en texture (packs de shaders) désactivé", e);
         }
     }
 
@@ -178,7 +179,7 @@ public final class SkyFx {
                     mc.getTextureManager().register(USER_TEX, new net.minecraft.client.renderer.texture.DynamicTexture(() -> "Paranoia sky", img));
                     userReady = true;
                 } catch (java.io.IOException | RuntimeException e) {
-                    gg.aurora.AuroraClient.LOGGER.warn("Sky image unreadable: {}", name);
+                    Aurora.LOGGER.warn("Sky image unreadable: {}", name);
                 }
             }
         }

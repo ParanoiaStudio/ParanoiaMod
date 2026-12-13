@@ -106,7 +106,7 @@ public final class LastPlace {
             // pleine taille : la réduction intégrée plante sous VulkanMod, on réduit nous-mêmes hors du rendu
             Screenshot.takeScreenshot(target, img -> IO.execute(() -> save(img, key, info)));
         } catch (RuntimeException e) {
-            AuroraClient.LOGGER.warn("Souvenirs du menu : capture impossible", e);
+            Aurora.LOGGER.warn("Souvenirs du menu : capture impossible", e);
         }
     }
 
@@ -173,7 +173,7 @@ public final class LastPlace {
             Files.move(tmp, DIR.resolve(name + ".png"), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             prune();
         } catch (IOException | RuntimeException e) {
-            AuroraClient.LOGGER.warn("Souvenirs du menu : enregistrement impossible", e);
+            Aurora.LOGGER.warn("Souvenirs du menu : enregistrement impossible", e);
         }
     }
 

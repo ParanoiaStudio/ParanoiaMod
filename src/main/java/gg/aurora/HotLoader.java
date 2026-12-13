@@ -375,7 +375,7 @@ public final class HotLoader {
             try {
                 selectMixins();
             } catch (Exception e) {
-                AuroraClient.LOGGER.warn("Hot load: mixins not selected", e);
+                Aurora.LOGGER.warn("Hot load: mixins not selected", e);
                 warnings.add("its game changes apply after a restart");
                 return new Result(names, warnings); // no entrypoints without their mixins
             }
@@ -415,7 +415,7 @@ public final class HotLoader {
                     if (a == null) throw new IllegalStateException("no language adapter " + e.getAdapter());
                     call.call(a.create(u.container, e.getValue(), type));
                 } catch (Throwable t) {
-                    AuroraClient.LOGGER.warn("Hot load: {} entrypoint of {} failed", key, u.meta.getId(), t);
+                    Aurora.LOGGER.warn("Hot load: {} entrypoint of {} failed", key, u.meta.getId(), t);
                     warnings.add(u.meta.getName() + " did not fully start");
                 }
             }

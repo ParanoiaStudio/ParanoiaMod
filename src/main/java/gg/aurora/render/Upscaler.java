@@ -10,7 +10,7 @@ import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import gg.aurora.AuroraClient;
+import gg.aurora.Aurora;
 import gg.aurora.Settings;
 import gg.aurora.mixin.MinecraftAccessor;
 import net.minecraft.client.Minecraft;
@@ -134,7 +134,7 @@ public final class Upscaler {
 
     private static void fail(RuntimeException e) {
         failed = true;
-        AuroraClient.LOGGER.error("FSR désactivé après une erreur de rendu", e);
+        Aurora.LOGGER.error("FSR désactivé après une erreur de rendu", e);
     }
 
     private static void pass(RenderPipeline pipeline, GpuTextureView src, GpuTextureView dst) {

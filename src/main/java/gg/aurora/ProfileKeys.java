@@ -41,7 +41,7 @@ public record ProfileKeys(long expiresAt, byte[] publicKeyDer, byte[] mojangSign
             ProfilePublicKey.Data d = kp.get().publicKey().data();
             return new ProfileKeys(d.expiresAt().toEpochMilli(), d.key().getEncoded(), d.keySignature(), kp.get().privateKey());
         } catch (Exception e) {
-            AuroraClient.LOGGER.warn("Clé de profil Mojang indisponible : {}", e.toString());
+            Aurora.LOGGER.warn("Clé de profil Mojang indisponible : {}", e.toString());
             return null;
         }
     }
@@ -68,7 +68,7 @@ public record ProfileKeys(long expiresAt, byte[] publicKeyDer, byte[] mojangSign
             s.update(payload);
             return new ProfileKeys(expires.toEpochMilli(), player.getPublic().getEncoded(), s.sign(), player.getPrivate());
         } catch (Exception e) {
-            AuroraClient.LOGGER.warn("Fausse clé de test : {}", e.toString());
+            Aurora.LOGGER.warn("Fausse clé de test : {}", e.toString());
             return null;
         }
     }

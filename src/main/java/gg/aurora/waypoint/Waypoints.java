@@ -5,7 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import gg.aurora.AuroraClient;
+import gg.aurora.Aurora;
 import gg.aurora.Settings;
 import gg.aurora.ui.Draw;
 import gg.aurora.ui.Toasts;
@@ -592,7 +592,7 @@ public final class Waypoints {
             }
         } catch (Exception e) {
             // fichier abîmé : mis de côté au lieu d'être écrasé par une liste vide
-            AuroraClient.LOGGER.warn("Waypoints illisibles ({}): {}", f, e.toString());
+            Aurora.LOGGER.warn("Waypoints illisibles ({}): {}", f, e.toString());
             try {
                 Path aside = f.resolveSibling(f.getFileName().toString().replace(".json", ".broken-" + System.currentTimeMillis() + ".json"));
                 Files.move(f, aside);
@@ -639,7 +639,7 @@ public final class Waypoints {
                 Files.move(tmp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (Exception e) {
-            AuroraClient.LOGGER.warn("Sauvegarde des waypoints impossible: {}", e.toString());
+            Aurora.LOGGER.warn("Sauvegarde des waypoints impossible: {}", e.toString());
         }
     }
 

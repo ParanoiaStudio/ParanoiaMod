@@ -45,7 +45,7 @@ final class StoreShots {
             run(mc);
         } catch (Throwable t) {
             check("no exception", false, t.toString());
-            AuroraClient.LOGGER.warn("[store] failed", t);
+            Aurora.LOGGER.warn("[store] failed", t);
             finish(mc);
         }
     }
@@ -243,7 +243,7 @@ final class StoreShots {
     private static void check(String name, boolean ok, String detail) {
         if (!ok) failed++;
         String s = (ok ? "PASS " : "FAIL ") + name + (detail.isEmpty() ? "" : "  [" + detail + "]");
-        AuroraClient.LOGGER.info("[store] {}", s);
+        Aurora.LOGGER.info("[store] {}", s);
         out.add(s);
     }
 
@@ -258,7 +258,7 @@ final class StoreShots {
             Path dir = Files.createDirectories(mc.gameDirectory.toPath().resolve("screenshots"));
             Files.write(dir.resolve("store-report.txt"), out);
         } catch (Exception e) {
-            AuroraClient.LOGGER.warn("store report not written", e);
+            Aurora.LOGGER.warn("store report not written", e);
         }
         mc.stop();
     }

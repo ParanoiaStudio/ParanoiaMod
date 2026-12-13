@@ -1,5 +1,6 @@
 package gg.aurora.ui;
 
+import gg.aurora.AuroraKeys;
 import gg.aurora.Settings;
 import gg.aurora.nametag.NametagSync;
 import gg.aurora.render.Upscaler;
@@ -232,8 +233,8 @@ public final class SettingsSections {
         r.add(new Rows.Toggle("Visual keyboard", "Options › Controls › Key Binds opens the keyboard", () -> Settings.visualKeyboard, v -> Settings.visualKeyboard = v));
         r.add(group("Client · click, then press a key (Backspace clears)"));
         Object[][] keys = {
-                {"Open the Paranoia menu", gg.aurora.AuroraClient.menuKey},
-                {"Zoom", gg.aurora.AuroraClient.zoomKey},
+                {"Open the Paranoia menu", AuroraKeys.menu},
+                {"Zoom", AuroraKeys.zoom},
                 {"Waypoints menu", gg.aurora.waypoint.Waypoints.openKey},
                 {"New waypoint", gg.aurora.waypoint.Waypoints.addKey},
                 {"Zone waypoint (2 corners)", gg.aurora.waypoint.Waypoints.zoneKey},

@@ -1,6 +1,6 @@
 package gg.aurora.module;
 
-import gg.aurora.AuroraClient;
+import gg.aurora.Aurora;
 import gg.aurora.Config;
 import gg.aurora.Settings;
 import gg.aurora.ui.Icons;
@@ -204,7 +204,7 @@ public final class ClientTools {
             new ProcessBuilder("powershell", "-NoProfile", "-STA", "-Command", cmd).redirectErrorStream(true).start();
             Minecraft.getInstance().execute(() -> Toasts.push(Icons.CHECK, "Screenshot", "Copied to clipboard", false));
         } catch (IOException e) {
-            AuroraClient.LOGGER.debug("Clipboard: {}", e.toString());
+            Aurora.LOGGER.debug("Clipboard: {}", e.toString());
         }
     }
 

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTexture;
 
+import gg.aurora.Aurora;
 import java.lang.reflect.Method;
 
 /**
@@ -29,7 +30,7 @@ public final class TexCopy {
                 vkBlit = util.getMethod("blitFramebuffer", img, img);
             } catch (ReflectiveOperationException | LinkageError e) {
                 vkFailed = true;
-                gg.aurora.AuroraClient.LOGGER.warn("VulkanMod blit not found: screen effects stay off under Vulkan", e);
+                Aurora.LOGGER.warn("VulkanMod blit not found: screen effects stay off under Vulkan", e);
             }
         }
     }

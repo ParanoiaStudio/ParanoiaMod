@@ -224,7 +224,7 @@ public final class Boost {
         try {
             ((OptionInstanceAccessor) (Object) option).aurora$setValue(value);
         } catch (Exception ex) {
-            AuroraClient.LOGGER.warn("Boost : option non appliquée ({})", value);
+            Aurora.LOGGER.warn("Boost : option non appliquée ({})", value);
         }
     }
 
@@ -233,7 +233,7 @@ public final class Boost {
         try {
             option.set(value);
         } catch (Exception ex) {
-            AuroraClient.LOGGER.warn("Boost : option non appliquée ({})", value);
+            Aurora.LOGGER.warn("Boost : option non appliquée ({})", value);
         }
     }
 
@@ -453,7 +453,7 @@ public final class Boost {
             try {
                 cfg.getClass().getMethod(method).invoke(cfg);
             } catch (Throwable t) {
-                AuroraClient.LOGGER.warn("Boost : config de mod non enregistrée ({})", t.toString());
+                Aurora.LOGGER.warn("Boost : config de mod non enregistrée ({})", t.toString());
             }
         }
     }
@@ -543,7 +543,7 @@ public final class Boost {
             try {
                 opts.getClass().getMethod("writeToDisk", opts.getClass()).invoke(null, opts);
             } catch (Throwable t) {
-                AuroraClient.LOGGER.warn("Boost : options Sodium non enregistrées ({})", t.toString());
+                Aurora.LOGGER.warn("Boost : options Sodium non enregistrées ({})", t.toString());
             }
         }
     }

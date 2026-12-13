@@ -159,7 +159,7 @@ public final class Host {
                 }
             } catch (Exception e) {
                 err = "Server unreachable";
-                AuroraClient.LOGGER.warn("Host : {}", e.toString());
+                Aurora.LOGGER.warn("Host : {}", e.toString());
             }
             String e2 = err;
             mc.execute(() -> done.accept(e2));

@@ -11,7 +11,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import gg.aurora.AuroraClient;
+import gg.aurora.Aurora;
 import gg.aurora.module.VisualModules;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -126,7 +126,7 @@ public final class PostFx {
             TexCopy.copy(tmp, main);
         } catch (RuntimeException e) {
             shockFailed = true;
-            AuroraClient.LOGGER.error("Shockwaves off after a render error", e);
+            Aurora.LOGGER.error("Shockwaves off after a render error", e);
         }
     }
 
@@ -193,7 +193,7 @@ public final class PostFx {
             gg.aurora.Prof.stop(gg.aurora.Prof.SSR_COPY, t2);
         } catch (RuntimeException e) {
             ssrFailed = true;
-            AuroraClient.LOGGER.error("Reflets du sol désactivés après une erreur de rendu", e);
+            Aurora.LOGGER.error("Reflets du sol désactivés après une erreur de rendu", e);
         }
     }
 
@@ -269,7 +269,7 @@ public final class PostFx {
             TexCopy.copy(tmp, main);
         } catch (RuntimeException e) {
             blurFailed = true;
-            AuroraClient.LOGGER.error("Motion blur désactivé après une erreur de rendu", e);
+            Aurora.LOGGER.error("Motion blur désactivé après une erreur de rendu", e);
         }
     }
 }

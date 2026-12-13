@@ -1,6 +1,7 @@
 package gg.aurora.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import gg.aurora.Aurora;
 import gg.aurora.module.CombatModules;
 import gg.aurora.module.ShieldModules;
 import gg.aurora.module.VisualModules;
@@ -119,7 +120,7 @@ public abstract class HandMixin {
                 } catch (RuntimeException e) {
                     aurora$glowStack = new PoseStack();
                     aurora$glowFailed = true;
-                    gg.aurora.AuroraClient.LOGGER.warn("Hand Aura désactivée pour cette session (conflit avec un autre mod) : {}", e.toString());
+                    Aurora.LOGGER.warn("Hand Aura désactivée pour cette session (conflit avec un autre mod) : {}", e.toString());
                 } finally {
                     if (!copy.isEmpty()) aurora$glowStack = new PoseStack(); // pile restée ouverte : on repart d'une neuve
                     aurora$depth = savedDepth;

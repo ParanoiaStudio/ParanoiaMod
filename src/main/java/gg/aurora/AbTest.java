@@ -99,6 +99,6 @@ public final class AbTest {
             sb.append(String.format(java.util.Locale.ROOT, "  %-28s moyenne %7.1f µs  médiane %7.1f µs  1%%-pire %7.1f µs  (±%.1f µs, %d images)  écart vs A %+7.1f µs%n",
                     names[v], mean, median, low, 1.96 * se, f.length, mean - base));
         }
-        AuroraClient.LOGGER.info(sb.toString());
+        Aurora.LOGGER.info(sb.toString());
     }
 }

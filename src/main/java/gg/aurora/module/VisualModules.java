@@ -3,6 +3,7 @@ package gg.aurora.module;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import gg.aurora.Aurora;
 import gg.aurora.render.FxRender;
 import gg.aurora.ui.Draw;
 import gg.aurora.ui.Icons;
@@ -472,7 +473,7 @@ public final class VisualModules {
                 }
                 tm.register(id, new DynamicTexture(() -> "aurora_glint", img));
             } catch (Exception e) {
-                gg.aurora.AuroraClient.LOGGER.warn("Custom Glint : {}", e.toString());
+                Aurora.LOGGER.warn("Custom Glint : {}", e.toString());
             }
         }
     }

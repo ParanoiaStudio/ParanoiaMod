@@ -1,6 +1,7 @@
 package gg.aurora.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import gg.aurora.Aurora;
 import gg.aurora.module.ExtraModules;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.Model;
@@ -100,7 +101,7 @@ public final class FriendGlow {
             // une lueur ratée ne doit jamais faire planter le jeu
             if (!warned) {
                 warned = true;
-                gg.aurora.AuroraClient.LOGGER.warn("Friend Glow : {}", ex.toString());
+                Aurora.LOGGER.warn("Friend Glow : {}", ex.toString());
             }
         } finally {
             active = false;

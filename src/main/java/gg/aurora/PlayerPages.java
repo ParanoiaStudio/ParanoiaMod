@@ -333,7 +333,7 @@ public final class PlayerPages {
             try {
                 if (Friends.ensureSession()) Friends.http("POST", "/v2/page/stats", body);
             } catch (Exception e) {
-                AuroraClient.LOGGER.debug("Stats report: {}", e.toString());
+                Aurora.LOGGER.debug("Stats report: {}", e.toString());
             }
         });
     }
@@ -445,7 +445,7 @@ public final class PlayerPages {
                 b.addProperty("model", "slim".equals(tex.skin().getMetadata("model")) ? "slim" : "wide");
                 if (Friends.ensureSession()) Friends.http("POST", "/v2/page/skin", b);
             } catch (Exception e) {
-                AuroraClient.LOGGER.debug("Skin report: {}", e.toString());
+                Aurora.LOGGER.debug("Skin report: {}", e.toString());
                 skinReported = false;
             }
         });
@@ -562,7 +562,7 @@ public final class PlayerPages {
                     IMAGES.put(key, new Anim(ids, delays, fw, fh, false));
                 });
             } catch (Exception e) {
-                AuroraClient.LOGGER.debug("Page image {}: {}", key, e.toString());
+                Aurora.LOGGER.debug("Page image {}: {}", key, e.toString());
                 IMAGES.put(key, FAILED_IMG);
             }
         });

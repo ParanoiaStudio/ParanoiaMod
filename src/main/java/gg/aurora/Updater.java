@@ -38,13 +38,13 @@ public final class Updater {
     private static volatile Path pending;
 
     public static String currentVersion() {
-        return FabricLoader.getInstance().getModContainer(AuroraClient.MOD_ID)
+        return FabricLoader.getInstance().getModContainer(Aurora.MOD_ID)
                 .map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("0");
     }
 
     /** Jar du mod actuellement chargé (absent en développement). */
     private static Optional<Path> currentJar() {
-        Optional<ModContainer> m = FabricLoader.getInstance().getModContainer(AuroraClient.MOD_ID);
+        Optional<ModContainer> m = FabricLoader.getInstance().getModContainer(Aurora.MOD_ID);
         if (m.isEmpty()) return Optional.empty();
         for (Path p : m.get().getOrigin().getPaths()) {
             if (p.toString().toLowerCase().endsWith(".jar") && Files.isRegularFile(p)) return Optional.of(p);
@@ -151,7 +151,7 @@ public final class Updater {
             Toasts.push(Icons.GIFT, "Update " + latest, "It installs when you close the game", true);
         } catch (Exception e) {
             status = "Check failed";
-            AuroraClient.LOGGER.warn("Mise à jour : {}", e.toString());
+            Aurora.LOGGER.warn("Mise à jour : {}", e.toString());
         }
     }
 
@@ -178,7 +178,7 @@ public final class Updater {
             }
             pb.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
         } catch (Exception e) {
-            AuroraClient.LOGGER.warn("Installation de la mise à jour impossible : {}", e.toString());
+            Aurora.LOGGER.warn("Installation de la mise à jour impossible : {}", e.toString());
         }
     }
 }

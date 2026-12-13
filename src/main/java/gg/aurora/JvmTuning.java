@@ -158,7 +158,7 @@ public final class JvmTuning {
         if (!optimizeNextLaunch) return jvmArgs;
         List<String> out = new ArrayList<>(missing());
         out.addAll(jvmArgs);
-        AuroraClient.LOGGER.info("Restart with JVM options from OneLauncher: {}", out);
+        Aurora.LOGGER.info("Restart with JVM options from OneLauncher: {}", out);
         return out;
     }
 
@@ -209,15 +209,15 @@ public final class JvmTuning {
                     if (dedicated) {
                         if (GPU_DEDICATED.equals(current)) continue;
                         run(List.of(reg(), "add", GPU_KEY, "/v", name, "/t", "REG_SZ", "/d", GPU_DEDICATED, "/f"));
-                        AuroraClient.LOGGER.info("Dedicated GPU preference set for {}", name);
+                        Aurora.LOGGER.info("Dedicated GPU preference set for {}", name);
                     } else if (GPU_DEDICATED.equals(current)) {
                         // seulement « GPU dédié » : un autre choix fait dans Windows (économie d'énergie) reste
                         run(List.of(reg(), "delete", GPU_KEY, "/v", name, "/f"));
-                        AuroraClient.LOGGER.info("Dedicated GPU preference removed for {}", name);
+                        Aurora.LOGGER.info("Dedicated GPU preference removed for {}", name);
                     }
                 }
             } catch (Exception e) {
-                AuroraClient.LOGGER.warn("GPU preference: {}", e.toString());
+                Aurora.LOGGER.warn("GPU preference: {}", e.toString());
             }
         }, "Paranoia-GpuPreference");
         t.setDaemon(true);

@@ -1,7 +1,7 @@
 package gg.aurora.render;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
-import gg.aurora.AuroraClient;
+import gg.aurora.Aurora;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.lang.reflect.Method;
@@ -35,7 +35,7 @@ public final class IrisCompat {
             return true;
         } catch (Throwable t) {
             broken = true;
-            AuroraClient.LOGGER.warn("API Iris indisponible : {}", t.toString());
+            Aurora.LOGGER.warn("API Iris indisponible : {}", t.toString());
             return false;
         }
     }
@@ -57,7 +57,7 @@ public final class IrisCompat {
             Object p = programClass.getField(program).get(null);
             assign.invoke(api, pipeline, p);
         } catch (Throwable t) {
-            AuroraClient.LOGGER.warn("Iris : programme {} non assigné à {} ({})", program, pipeline.getLocation(), t.toString());
+            Aurora.LOGGER.warn("Iris : programme {} non assigné à {} ({})", program, pipeline.getLocation(), t.toString());
         }
     }
 }

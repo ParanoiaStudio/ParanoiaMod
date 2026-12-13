@@ -3,6 +3,7 @@ package gg.aurora.ui;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.NativeImage;
+import gg.aurora.Aurora;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -52,7 +53,7 @@ public final class ModIcons {
         try {
             javax.imageio.spi.IIORegistry.getDefaultInstance().registerServiceProvider(new com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi());
         } catch (Throwable t) {
-            gg.aurora.AuroraClient.LOGGER.warn("WebP pictures unavailable: {}", t.toString());
+            Aurora.LOGGER.warn("WebP pictures unavailable: {}", t.toString());
         }
     }
 

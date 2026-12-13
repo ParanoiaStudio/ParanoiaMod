@@ -71,10 +71,10 @@ final class HotBridge {
             Method m = Class.forName(API).getMethod(name, types);
             return (String) m.invoke(null, args);
         } catch (java.lang.reflect.InvocationTargetException e) {
-            AuroraClient.LOGGER.warn("Hot mods runtime: {} failed", name, e.getCause());
+            Aurora.LOGGER.warn("Hot mods runtime: {} failed", name, e.getCause());
             return "FAILED\t" + e.getCause();
         } catch (ReflectiveOperationException | LinkageError e) {
-            AuroraClient.LOGGER.warn("Hot mods runtime unavailable ({})", e.toString());
+            Aurora.LOGGER.warn("Hot mods runtime unavailable ({})", e.toString());
             return "FAILED\tthe hot mods runtime does not offer " + name + " (an older version?)";
         }
     }

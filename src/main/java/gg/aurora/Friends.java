@@ -257,7 +257,7 @@ public final class Friends {
         }
         if (r.code() != 200) {
             status = r.message();
-            AuroraClient.LOGGER.warn("Social : connexion refusée ({}) : {}", r.code(), r.message());
+            Aurora.LOGGER.warn("Social : connexion refusée ({}) : {}", r.code(), r.message());
             return false;
         }
         Settings.socialToken = r.body().get("token").getAsString();
@@ -509,7 +509,7 @@ public final class Friends {
                 PlayerPages.reportSkin();
             } catch (Exception e) {
                 status = "Offline";
-                AuroraClient.LOGGER.warn("Social : {}", e.toString());
+                Aurora.LOGGER.warn("Social : {}", e.toString());
             } finally {
                 busy = false;
             }
@@ -538,7 +538,7 @@ public final class Friends {
                 }
                 if (!fresh.isEmpty()) Minecraft.getInstance().execute(() -> apply(friends, incoming, outgoing, fresh));
             } catch (Exception e) {
-                AuroraClient.LOGGER.debug("Inbox: {}", e.toString());
+                Aurora.LOGGER.debug("Inbox: {}", e.toString());
             } finally {
                 inboxBusy = false;
             }

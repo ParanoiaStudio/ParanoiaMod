@@ -1,6 +1,6 @@
 package gg.aurora.render;
 
-import gg.aurora.AuroraClient;
+import gg.aurora.Aurora;
 import net.minecraft.client.Minecraft;
 
 import java.io.IOException;
@@ -125,7 +125,7 @@ public final class LagWatch {
             for (int i = 0; i < Math.min(4, top.size()); i++) sb.append("  x").append(top.get(i).getValue()).append('\n').append(top.get(i).getKey());
             Files.writeString(log, sb, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (IOException e) {
-            AuroraClient.LOGGER.warn("LagWatch: {}", e.toString());
+            Aurora.LOGGER.warn("LagWatch: {}", e.toString());
         }
     }
 }

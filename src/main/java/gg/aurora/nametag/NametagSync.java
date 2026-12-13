@@ -3,7 +3,7 @@ package gg.aurora.nametag;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import gg.aurora.AuroraClient;
+import gg.aurora.Aurora;
 import gg.aurora.Settings;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -182,7 +182,7 @@ public final class NametagSync {
                 status = res.statusCode() == 200 ? "Connected • profile published" : "Refused (" + res.statusCode() + ")";
             } catch (Exception e) {
                 status = "Offline";
-                AuroraClient.LOGGER.warn("Profil : publication impossible : {}", e.toString());
+                Aurora.LOGGER.warn("Profil : publication impossible : {}", e.toString());
             }
         });
     }
@@ -225,7 +225,7 @@ public final class NametagSync {
                     }
                 }
             } catch (Exception e) {
-                AuroraClient.LOGGER.debug("Profils : recherche impossible : {}", e.toString());
+                Aurora.LOGGER.debug("Profils : recherche impossible : {}", e.toString());
             } finally {
                 busy.set(false);
             }

@@ -2,7 +2,7 @@ package gg.aurora.media;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import gg.aurora.AuroraClient;
+import gg.aurora.Aurora;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.BufferedReader;
@@ -82,7 +82,7 @@ public final class MediaBridge {
             t.setDaemon(true);
             t.start();
         } catch (Exception e) {
-            AuroraClient.LOGGER.warn("Now Playing : impossible de lancer le lecteur d'état ({})", e.toString());
+            Aurora.LOGGER.warn("Now Playing : impossible de lancer le lecteur d'état ({})", e.toString());
             backoff();
         }
     }

@@ -1,6 +1,7 @@
 package gg.aurora.mixin;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import gg.aurora.Aurora;
 import gg.aurora.module.WorldModules;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -73,7 +74,7 @@ public class SkyRendererMixin {
         } catch (RuntimeException e) {
             // moteur de rendu incompatible (shader refusé) : ciel vanilla plutôt qu'un crash
             aurora$skyFailed = true;
-            gg.aurora.AuroraClient.LOGGER.error("Ciel personnalisé désactivé : shader refusé par le moteur de rendu", e);
+            Aurora.LOGGER.error("Ciel personnalisé désactivé : shader refusé par le moteur de rendu", e);
         } finally {
             mv.popMatrix();
             gg.aurora.Prof.stop(gg.aurora.Prof.SKY, skyT);

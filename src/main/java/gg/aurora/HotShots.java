@@ -109,7 +109,7 @@ final class HotShots {
     private static void check(String name, boolean ok, String detail) {
         if (!ok) failed++;
         String s = (ok ? "PASS " : "FAIL ") + name + (detail.isEmpty() ? "" : "  [" + detail + "]");
-        AuroraClient.LOGGER.info("[hotshot] {}", s);
+        Aurora.LOGGER.info("[hotshot] {}", s);
         out.add(s);
     }
 
@@ -123,7 +123,7 @@ final class HotShots {
             Path dir = Files.createDirectories(mc.gameDirectory.toPath().resolve("screenshots"));
             Files.write(dir.resolve("hot-report.txt"), out);
         } catch (Exception e) {
-            AuroraClient.LOGGER.warn("hot report not written", e);
+            Aurora.LOGGER.warn("hot report not written", e);
         }
         mc.stop();
     }

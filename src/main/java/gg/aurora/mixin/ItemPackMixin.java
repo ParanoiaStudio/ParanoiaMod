@@ -1,5 +1,6 @@
 package gg.aurora.mixin;
 
+import gg.aurora.Aurora;
 import gg.aurora.ItemPacks;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackType;
@@ -30,7 +31,7 @@ public class ItemPackMixin {
             out.add(layer);
             return out;
         } catch (RuntimeException e) {
-            gg.aurora.AuroraClient.LOGGER.error("Packs par objet ignorés", e);
+            Aurora.LOGGER.error("Packs par objet ignorés", e);
             return packs;
         }
     }

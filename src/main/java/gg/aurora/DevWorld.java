@@ -103,7 +103,7 @@ public final class DevWorld {
                 gg.aurora.waypoint.Waypoints.setBlocks(z, cells);
                 String code = gg.aurora.waypoint.WaypointShare.encode(z, true);
                 var back = gg.aurora.waypoint.WaypointShare.decode(code);
-                AuroraClient.LOGGER.info("[devwpui] code {} chars, blocks {} -> {}, preset {} icon {}", code.length(), z.blocks.size(),
+                Aurora.LOGGER.info("[devwpui] code {} chars, blocks {} -> {}, preset {} icon {}", code.length(), z.blocks.size(),
                         back == null ? -1 : back.blocks.size(), back == null ? -1 : back.preset, back == null ? "?" : back.icon);
                 try { // code annonçant une zone 1024³ sans les octets : doit être refusé sans allouer
                     var raw = new java.io.ByteArrayOutputStream(); var o = new java.io.DataOutputStream(raw);
@@ -111,7 +111,7 @@ public final class DevWorld {
                     o.writeByte(2); o.writeInt(0); o.writeInt(0); o.writeInt(0); o.writeShort(1023); o.writeShort(1023); o.writeShort(1023);
                     var d = new java.util.zip.Deflater(9, true); d.setInput(raw.toByteArray()); d.finish(); byte[] buf = new byte[256]; int n = d.deflate(buf); d.end();
                     var bomb = gg.aurora.waypoint.WaypointShare.decode("pwp2:" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(java.util.Arrays.copyOf(buf, n)));
-                    AuroraClient.LOGGER.info("[devwpui] oversized code rejected: {}", bomb == null);
+                    Aurora.LOGGER.info("[devwpui] oversized code rejected: {}", bomb == null);
                 } catch (java.io.IOException e) { throw new RuntimeException(e); }
                 gg.aurora.waypoint.WaypointShare.copy(z);
                 gg.aurora.waypoint.WaypointShare.importClipboard(null); }
@@ -133,7 +133,7 @@ public final class DevWorld {
                 String r2 = gg.aurora.waypoint.Waypoints.merge(java.util.List.of(b1, b2));
                 var c1 = box.apply(new int[]{40, 200, 0, 40, 200, 0}, "Dev M5"); var c2 = box.apply(new int[]{43, 200, 0, 43, 200, 0}, "Dev M6");
                 String r3 = gg.aurora.waypoint.Waypoints.merge(java.util.List.of(c1, c2));
-                AuroraClient.LOGGER.info("[devwpui] merge boxes: err={} box={} size={} | L: err={} blocks={} | apart: err={} | M2 removed={}", r1, a1.blocks == null,
+                Aurora.LOGGER.info("[devwpui] merge boxes: err={} box={} size={} | L: err={} blocks={} | apart: err={} | M2 removed={}", r1, a1.blocks == null,
                         a1.sizeText(), r2, b1.blocks == null ? -1 : b1.blocks.size(), r3, !gg.aurora.waypoint.Waypoints.LIST.contains(a2));
                 var sc = new gg.aurora.waypoint.WaypointsScreen(null, null); mc.setScreen(sc);
                 sc.debugMulti(gg.aurora.waypoint.Waypoints.LIST.stream().filter(w -> w.name.equals("Dev Zone") || w.name.equals("Dev Shape")).toList()); }
@@ -174,7 +174,7 @@ public final class DevWorld {
                     p.setXRot((float) Math.toDegrees(-Math.atan2(d.y, Math.hypot(d.x, d.z))));
                 }
                 gg.aurora.waypoint.Pings.Target t = gg.aurora.waypoint.Pings.aim(mc);
-                AuroraClient.LOGGER.info("devping aim: {}", t);
+                Aurora.LOGGER.info("devping aim: {}", t);
                 gg.aurora.waypoint.Pings.choose(t, t != null ? t.auto() : gg.aurora.waypoint.Pings.Kind.GO);
                 p.setXRot(12); p.setYRot(-25);
                 gg.aurora.waypoint.Pings.Target t2 = gg.aurora.waypoint.Pings.aim(mc);
@@ -222,7 +222,7 @@ public final class DevWorld {
                     var f = CapeImport.decode(src);
                     CapeImport.save(Capes.folder(), "devtest", CapeImport.build(f, 0, 0, f.w(), f.h()));
                     Capes.scanImported(); Settings.cape = "imported_devtest";
-                } catch (Exception e) { AuroraClient.LOGGER.error("devcape", e); }
+                } catch (Exception e) { Aurora.LOGGER.error("devcape", e); }
                 cmd(mc, "gamemode creative @p"); cmd(mc, "item replace entity @p armor.chest with elytra"); cmd(mc, "kill @e[type=!player]");
                 Settings.elytraCape = true;
                 mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK); cmd(mc, "execute as @p at @s run tp @s ~ ~ ~ 20 15"); }
@@ -479,13 +479,13 @@ public final class DevWorld {
         if (Boolean.getBoolean("aurora.devjvm")) { // « Redémarrer optimisé » : 1er lancement relance, le 2e vérifie ses options et s'arrête
             if (tick == 40) {
                 if (!JvmTuning.currentArgs().contains("-XX:+ParallelRefProcEnabled")) {
-                    AuroraClient.LOGGER.info("devjvm: before {} | missing {}", JvmTuning.summary(), JvmTuning.missing());
+                    Aurora.LOGGER.info("devjvm: before {} | missing {}", JvmTuning.summary(), JvmTuning.missing());
                     JvmTuning.restartOptimized();
                 } else {
                     try {
                         java.nio.file.Files.writeString(mc.gameDirectory.toPath().resolve("devjvm.txt"),
                                 JvmTuning.summary() + "\n" + JvmTuning.currentArgs() + "\nmissing " + JvmTuning.missing());
-                    } catch (java.io.IOException e) { AuroraClient.LOGGER.error("devjvm", e); }
+                    } catch (java.io.IOException e) { Aurora.LOGGER.error("devjvm", e); }
                     mc.stop();
                 }
             }
@@ -939,10 +939,10 @@ public final class DevWorld {
                         if (!(t instanceof net.minecraft.client.renderer.texture.TextureAtlas a)) continue;
                         for (String it : new String[]{"totem_of_undying", "netherite_sword", "diamond_sword"}) {
                             var sp = a.getSprite(net.minecraft.resources.Identifier.withDefaultNamespace("item/" + it));
-                            AuroraClient.LOGGER.info("[devanim] {} {} animated={} size={}x{}", atlas, it, sp.contents().isAnimated(), sp.contents().width(), sp.contents().height());
+                            Aurora.LOGGER.info("[devanim] {} {} animated={} size={}x{}", atlas, it, sp.contents().isAnimated(), sp.contents().width(), sp.contents().height());
                         }
                     } catch (Exception e) {
-                        AuroraClient.LOGGER.info("[devanim] {} atlas: {}", atlas, e.toString());
+                        Aurora.LOGGER.info("[devanim] {} atlas: {}", atlas, e.toString());
                     }
                 }
             }
@@ -975,16 +975,16 @@ public final class DevWorld {
                 PackProfiles.update(PackProfiles.createFromCurrent(), new PackProfiles.Profile("Only item styles", java.util.List.of("vanilla"), "cat:crystal=PotatoCraft 26.1.zip"));
                 PackProfiles.update(PackProfiles.createFromCurrent(), new PackProfiles.Profile("Plain", java.util.List.of("vanilla"), ""));
                 PackProfiles.turnOn(PackProfiles.find("Crystal PvP"));
-                AuroraClient.LOGGER.info("[devitempack] active={} (one on)", Settings.activeFolder);
-                if (!api.isEmpty()) PackProfiles.publish(PackProfiles.find("Crystal PvP"), () -> AuroraClient.LOGGER.info("[devitempack] shared"));
+                Aurora.LOGGER.info("[devitempack] active={} (one on)", Settings.activeFolder);
+                if (!api.isEmpty()) PackProfiles.publish(PackProfiles.find("Crystal PvP"), () -> Aurora.LOGGER.info("[devitempack] shared"));
             }
             if (tick == 120 && !api.isEmpty()) PackProfiles.refresh(true);
             if (tick == 160 && !api.isEmpty()) {
                 PackProfiles.turnOn(PackProfiles.find("Plain"));
                 var list = PackProfiles.shared;
-                AuroraClient.LOGGER.info("[devitempack] shared={} error={} items={}", list.size(), PackProfiles.error,
+                Aurora.LOGGER.info("[devitempack] shared={} error={} items={}", list.size(), PackProfiles.error,
                         list.isEmpty() ? "" : list.get(0).items);
-                if (!list.isEmpty()) PackProfiles.use(list.get(0), () -> AuroraClient.LOGGER.info("[devitempack] used: active={} itemsBack={}",
+                if (!list.isEmpty()) PackProfiles.use(list.get(0), () -> Aurora.LOGGER.info("[devitempack] used: active={} itemsBack={}",
                         Settings.activeFolder, Settings.itemPacks.contains("cat:crystal=PotatoCraft")));
             }
             int stage = tick < T ? -1 : (tick - T) / P, at = (tick - T) % P;
@@ -1264,6 +1264,6 @@ public final class DevWorld {
                     .replaceAll("\\s+", " ").replaceAll(".*\"performance\"", "\"performance\"").replaceAll("\"debug\".*", "") + "\n";
             java.nio.file.Files.writeString(mc.gameDirectory.toPath().resolve("devboost.txt"), line,
                     java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
-        } catch (Exception e) { AuroraClient.LOGGER.error("devboost", e); }
+        } catch (Exception e) { Aurora.LOGGER.error("devboost", e); }
     }
 }
