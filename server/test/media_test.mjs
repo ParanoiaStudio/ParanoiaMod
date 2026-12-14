@@ -67,7 +67,7 @@ async function expect(label, user, method, path, body, headers, status) {
     bad++;
     console.log(`ECHEC ${label} : ${path} n'est pas routé par social.js (MEDIA_PREFIXES)`);
   }
-  const r = await media(req(method, path, body, headers), env, user, path);
+  const r = await media(req(method, path, body, headers), env, user, path.split("?")[0]);
   const s = r ? r.status : "null";
   if (s === status) ok++;
   else {
@@ -156,6 +156,19 @@ await expect("skin envoyé", A, "POST", "/v2/skin", png(64, 64), {}, 200);
 const kr = await expect("skin lu", B, "GET", "/v2/skin/" + A.uuid, undefined, {}, 200);
 if (!kr.headers.get("x-skin-hash")) throw new Error("skin sans empreinte");
 await expect("pas de skin", A, "GET", "/v2/skin/" + C.uuid, undefined, {}, 404);
+// skin demandé par empreinte : le bon, même après un autre envoi
+const h1 = kr.headers.get("x-skin-hash");
+const other = png(64, 64);
+other[other.length - 20] ^= 1; // autre contenu, même format
+const up2 = await expect("deuxième skin envoyé", A, "POST", "/v2/skin", other, {}, 200);
+const h2 = (await up2.json()).hash;
+if (h1 === h2) throw new Error("les deux skins ont la même empreinte");
+let r1 = await expect("ancien skin par empreinte", B, "GET", "/v2/skin/" + A.uuid + "?h=" + h1, undefined, {}, 200);
+if (r1.headers.get("x-skin-hash") !== h1) bad++, console.log("ECHEC ancien skin : mauvaise empreinte");
+r1 = await expect("nouveau skin par empreinte", B, "GET", "/v2/skin/" + A.uuid + "?h=" + h2, undefined, {}, 200);
+if (r1.headers.get("x-skin-hash") !== h2) bad++, console.log("ECHEC nouveau skin : mauvaise empreinte");
+await expect("empreinte inconnue : jamais un autre skin", B, "GET", "/v2/skin/" + A.uuid + "?h=" + "0".repeat(64), undefined, {}, 404);
+await expect("sans empreinte : le skin actuel", B, "GET", "/v2/skin/" + A.uuid, undefined, {}, 200);
 for (const u of [B, C, D]) await expect("signalement skin", u, "POST", "/v2/skin/" + A.uuid + "/report", undefined, {}, 200);
 await expect("skin masqué après 3 signalements", B, "GET", "/v2/skin/" + A.uuid, undefined, {}, 404);
 await expect("skin supprimé", A, "POST", "/v2/skin/delete", undefined, {}, 200);

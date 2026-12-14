@@ -29,8 +29,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Recherche d'un joueur pour la fenêtre « Add a skin » : pseudo -> profil Mojang -> skin actuel (aperçu de la tête),
- * et l'historique complet de ses skins d'après laby.net (API publique, sans compte). NameMC n'a pas d'API publique
- * et ses pages sont derrière Cloudflare : on ne l'ouvre que dans le navigateur ({@link #nameMc}).
+ * et l'historique de ses skins d'après laby.net et crafty.gg (API publiques, sans compte), fusionnés : chacun ne
+ * connaît que les skins qu'il a vus passer. NameMC n'a pas d'API publique et ses pages sont derrière Cloudflare :
+ * on ne l'ouvre que dans le navigateur ({@link #nameMc}).
  * Le réseau tourne hors du thread de rendu ; les textures sont créées sur le thread du jeu, au premier affichage.
  */
 public final class SkinLookup {
@@ -58,6 +59,14 @@ public final class SkinLookup {
         Tex(String url, boolean slim) {
             this.url = url;
             this.slim = slim;
+        }
+
+        /** Skin déjà en mémoire (PNG fourni par l'API) : rien à télécharger. */
+        static Tex of(int[] px, boolean slim) {
+            Tex t = new Tex(null, slim);
+            t.px = px;
+            t.started = true;
+            return t;
         }
 
         public boolean failed() {
@@ -90,26 +99,25 @@ public final class SkinLookup {
         private void fetch() {
             if (started) return;
             started = true;
-            CompletableFuture.runAsync(() -> {
-                try {
-                    HttpResponse<byte[]> r = HTTP.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10)).GET().build(),
-                            HttpResponse.BodyHandlers.ofByteArray());
-                    if (r.statusCode() != 200 || r.body().length > 1 << 20) throw new java.io.IOException("status " + r.statusCode());
-                    int w, h;
-                    int[] raw;
-                    try (NativeImage img = NativeImage.read(r.body())) {
-                        w = img.getWidth();
-                        h = img.getHeight();
-                        raw = img.getPixels();
-                    }
-                    int[] norm = Skins.normalize(w, h, raw);
-                    if (norm == null) throw new java.io.IOException("not a skin " + w + "x" + h);
-                    px = norm;
-                } catch (Exception e) {
-                    Aurora.LOGGER.debug("Skin lookup {}: {}", url, e.toString());
-                    failed = true;
-                }
-            }, net.minecraft.util.Util.backgroundExecutor());
+            CompletableFuture.runAsync(this::loadNow, net.minecraft.util.Util.backgroundExecutor());
+        }
+
+        /** Télécharge tout de suite (thread réseau) ; null si ça échoue. */
+        int[] loadNow() {
+            if (px != null || failed) return px;
+            started = true;
+            try {
+                HttpResponse<byte[]> r = HTTP.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10)).GET().build(),
+                        HttpResponse.BodyHandlers.ofByteArray());
+                if (r.statusCode() != 200 || r.body().length > 1 << 20) throw new java.io.IOException("status " + r.statusCode());
+                int[] norm = decode(r.body());
+                if (norm == null) throw new java.io.IOException("not a skin");
+                px = norm;
+            } catch (Exception e) {
+                Aurora.LOGGER.debug("Skin lookup {}: {}", url, e.toString());
+                failed = true;
+            }
+            return px;
         }
 
         private void release() {
@@ -237,18 +245,59 @@ public final class SkinLookup {
     }
 
     private static void loadHistory(String id, History h) {
+        List<Past> laby = fromLaby(id), crafty = fromCrafty(id);
+        if (laby == null && crafty == null) {
+            h.error = "laby.net and crafty.gg could not be reached";
+            h.state = State.ERROR;
+            return;
+        }
+        // un même skin peut venir des deux sites : on le reconnaît à ses pixels, et on garde les dates les plus larges
+        Map<String, Past> byPixels = new java.util.LinkedHashMap<>();
+        List<Past> all = new ArrayList<>();
+        if (laby != null) all.addAll(laby);
+        if (crafty != null) all.addAll(crafty);
+        for (Past p : all) {
+            int[] px = p.tex().loadNow();
+            if (px == null) continue;
+            byPixels.merge(pixelKey(px), p, (a, b) -> new Past(a.hash(), a.tex(), minKnown(a.first(), b.first()),
+                    Math.max(a.last(), b.last()), a.active() || b.active()));
+        }
+        List<Past> out = new ArrayList<>(byPixels.values());
+        out.sort(Comparator.comparing(Past::active).reversed().thenComparing(Comparator.comparingLong(Past::last).reversed()));
+        h.skins = List.copyOf(out);
+        h.state = State.FOUND;
+    }
+
+    /** Plus ancienne des deux dates, 0 = inconnue. */
+    private static long minKnown(long a, long b) {
+        return a == 0 ? b : b == 0 ? a : Math.min(a, b);
+    }
+
+    /** PNG -> pixels 64x64 ARGB, ou null si ce n'est pas un skin. */
+    private static int[] decode(byte[] png) throws java.io.IOException {
+        int w, h;
+        int[] raw;
+        try (NativeImage img = NativeImage.read(png)) {
+            w = img.getWidth();
+            h = img.getHeight();
+            raw = img.getPixels();
+        }
+        return Skins.normalize(w, h, raw);
+    }
+
+    /** Même image, quelle que soit la source : les pixels transparents comptent tous pareil. */
+    private static String pixelKey(int[] px) {
+        int[] k = px.clone();
+        for (int i = 0; i < k.length; i++) if ((k[i] >>> 24) == 0) k[i] = 0;
+        return Integer.toHexString(java.util.Arrays.hashCode(k)) + ":" + k.length;
+    }
+
+    /** Skins de laby.net, ou null si le site ne répond pas. 404 = liste vide. */
+    private static List<Past> fromLaby(String id) {
         try {
             HttpResponse<String> r = HTTP.send(HttpRequest.newBuilder(URI.create("https://laby.net/api/v3/user/" + id + "/textures"))
                     .timeout(Duration.ofSeconds(12)).header("accept", "application/json").GET().build(), HttpResponse.BodyHandlers.ofString());
-            if (r.statusCode() == 404) {
-                h.state = State.NOT_FOUND;
-                return;
-            }
-            if (r.statusCode() == 429) {
-                h.error = "Too many lookups, try again in a minute";
-                h.state = State.ERROR;
-                return;
-            }
+            if (r.statusCode() == 404) return List.of();
             if (r.statusCode() != 200) throw new java.io.IOException("laby " + r.statusCode());
             JsonObject o = GSON.fromJson(r.body(), JsonObject.class);
             List<Past> out = new ArrayList<>();
@@ -263,13 +312,45 @@ public final class SkinLookup {
                             time(str(s, "last_seen_at")), active));
                 }
             }
-            out.sort(Comparator.comparing(Past::active).reversed().thenComparing(Comparator.comparingLong(Past::last).reversed()));
-            h.skins = List.copyOf(out);
-            h.state = State.FOUND;
+            return out;
         } catch (Exception e) {
-            Aurora.LOGGER.warn("Skin history of {} failed: {}", id, e.toString());
-            h.error = "laby.net could not be reached";
-            h.state = State.ERROR;
+            Aurora.LOGGER.warn("Skin history of {} (laby.net) failed: {}", id, e.toString());
+            return null;
+        }
+    }
+
+    /** Skins de crafty.gg (PNG fournis dans la réponse), ou null si le site ne répond pas. 404 = liste vide. */
+    private static List<Past> fromCrafty(String id) {
+        try {
+            HttpResponse<String> r = HTTP.send(HttpRequest.newBuilder(URI.create("https://api.crafty.gg/api/v2/players/" + id))
+                    .timeout(Duration.ofSeconds(12)).header("accept", "application/json").header("User-Agent", "ParanoiaMod")
+                    .GET().build(), HttpResponse.BodyHandlers.ofString());
+            if (r.statusCode() == 404) return List.of();
+            if (r.statusCode() != 200) throw new java.io.IOException("crafty " + r.statusCode());
+            JsonObject o = GSON.fromJson(r.body(), JsonObject.class);
+            JsonObject data = o != null && o.has("data") && o.get("data").isJsonObject() ? o.getAsJsonObject("data") : null;
+            List<Past> out = new ArrayList<>();
+            if (data != null && data.has("skins") && data.get("skins").isJsonArray()) {
+                for (JsonElement e : data.getAsJsonArray("skins")) {
+                    JsonObject s = e.getAsJsonObject();
+                    String b64 = str(s, "texture"), hash = str(s, "hash");
+                    if (b64 == null || hash == null || b64.length() > 200_000) continue;
+                    int[] px;
+                    try {
+                        px = decode(Base64.getDecoder().decode(b64));
+                    } catch (Exception bad) {
+                        continue;
+                    }
+                    if (px == null) continue;
+                    boolean slim = s.has("slim") && !s.get("slim").isJsonNull() && s.get("slim").getAsBoolean();
+                    long at = time(str(s, "changed_at"));
+                    out.add(new Past(hash, Tex.of(px, slim), at, at, false));
+                }
+            }
+            return out;
+        } catch (Exception e) {
+            Aurora.LOGGER.warn("Skin history of {} (crafty.gg) failed: {}", id, e.toString());
+            return null;
         }
     }
 

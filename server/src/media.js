@@ -20,7 +20,8 @@ import { json, fail } from "./http.js";
  * Skins (64x64 PNG, worn by the player in the eyes of the other mod players):
  *   POST /v2/skin                 PNG as body, up to 64 KB
  *   POST /v2/skin/delete          removes it
- *   GET  /v2/skin/:uuid           the PNG, with x-skin-hash
+ *   GET  /v2/skin/:uuid           the PNG, with x-skin-hash; ?h=<hash> asks for that exact skin (kept SKIN_KEEP_DAYS),
+ *                                 so a player switching back to an older skin, or a late KV copy, never shows the wrong one
  *   POST /v2/skin/:uuid/report    hidden after REPORT_LIMIT different accounts report it
  *
  * Pictures in private messages (kept 7 days, readable only by the sender and the friend it was sent to):
@@ -173,6 +174,8 @@ async function shieldGet(env, uuid) {
 
 const SKIN_MAX = 64 * 1024;
 
+const SKIN_KEEP_DAYS = 30;
+
 async function skinUpload(req, env, user) {
   if (Number(req.headers.get("content-length") || 0) > SKIN_MAX) return fail("too_big", "Skins are limited to 64 KB", 413);
   const day = Math.floor(Date.now() / 86400000);
@@ -183,16 +186,22 @@ async function skinUpload(req, env, user) {
   if (!size || size.w !== 64 || size.h !== 64) return fail("bad_skin", "This is not a 64x64 skin");
   const hash = await sha(bytes);
   await env.PROFILES.put(`skin:${user.uuid}`, bytes, { metadata: { hash, at: Date.now() } });
+  // the same file under its hash: the profile names this exact skin, whatever the player wears later
+  await env.PROFILES.put(`skin:${user.uuid}:${hash}`, bytes, { metadata: { hash, at: Date.now() }, expirationTtl: SKIN_KEEP_DAYS * 86400 });
   await env.PROFILES.delete(`skinreports:${user.uuid}`);
   return json({ ok: true, hash });
 }
 
-async function skinGet(env, uuid) {
+async function skinGet(env, uuid, wanted) {
   if (!UUID.test(uuid)) return fail("bad_request", "Invalid player");
   const reports = await env.PROFILES.get(`skinreports:${uuid}`, "json");
   if (Array.isArray(reports) && reports.length >= REPORT_LIMIT) return fail("hidden", "This skin was reported", 404);
-  const { value, metadata } = await env.PROFILES.getWithMetadata(`skin:${uuid}`, "arrayBuffer");
+  const hash = /^[0-9a-f]{16,64}$/.test(wanted || "") ? wanted : null;
+  let { value, metadata } = hash ? await env.PROFILES.getWithMetadata(`skin:${uuid}:${hash}`, "arrayBuffer") : { value: null };
+  if (!value) ({ value, metadata } = await env.PROFILES.getWithMetadata(`skin:${uuid}`, "arrayBuffer"));
   if (!value || !metadata) return fail("not_found", "No skin", 404);
+  // never another skin than the one asked for: the client tries again a bit later
+  if (hash && metadata.hash !== hash) return fail("not_ready", "This skin is not available yet", 404);
   return new Response(value, { headers: { "content-type": "image/png", "cache-control": "no-store", "x-skin-hash": metadata.hash || "" } });
 }
 
@@ -306,7 +315,7 @@ export async function media(request, env, user, pathname) {
   }
   const sk = pathname.match(/^\/v2\/skin\/([0-9a-f]{32})(\/report)?$/);
   if (sk) {
-    if (m === "GET" && !sk[2]) return skinGet(env, sk[1]);
+    if (m === "GET" && !sk[2]) return skinGet(env, sk[1], new URL(request.url).searchParams.get("h"));
     if (m === "POST" && sk[2]) return report(env, user, `skinreports:${sk[1]}`, sk[1]);
   }
   if (m === "POST" && pathname === "/v2/media") return mediaUpload(request, env, user);

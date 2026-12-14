@@ -201,6 +201,7 @@ public final class Media {
         int shown;
         boolean failed;
         long retryAt;
+        int tries;
     }
 
     private static final Map<String, RemoteCape> REMOTE = new ConcurrentHashMap<>();
@@ -541,43 +542,70 @@ public final class Media {
      * Skin Paranoia d'un autre joueur (code « u_… » de son profil), ou null (réglage, téléchargement en cours,
      * signalé). Appelé à chaque image pour chaque joueur : une lecture de map après la première fois.
      */
+    /** Clé du skin affiché pour chaque joueur : un nouveau skin libère l'ancien. */
+    private static final Map<UUID, String> SKIN_OF = new ConcurrentHashMap<>();
+
     public static ClientAsset.Texture remoteSkin(UUID owner, String code) {
         if (!(Settings.otherSkins == 0 || Settings.otherSkins == 1 && Friends.isFriend(owner))) return null;
+        if (code == null || !code.matches("u_[0-9a-f]{16,64}")) return null;
         String key = "skin|" + owner + "|" + code;
         RemoteCape c = REMOTE.get(key);
         if (c == null) {
-            if (REMOTE.size() > 256) return null;
+            String old = SKIN_OF.put(owner, key);
+            if (old != null && !old.equals(key)) forget(old);
             c = new RemoteCape();
             REMOTE.put(key, c);
-            downloadSkin(owner, key, c);
+            downloadSkin(owner, code.substring(2), key, c);
             return null;
         }
         if (c.failed) {
             if (System.currentTimeMillis() > c.retryAt) {
                 c.failed = false;
-                downloadSkin(owner, key, c);
+                downloadSkin(owner, code.substring(2), key, c);
             }
             return null;
         }
         return c.asset;
     }
 
-    private static void downloadSkin(UUID owner, String key, RemoteCape c) {
+    /** Ancien skin d'un joueur : retiré du cache, texture libérée (thread du jeu). */
+    private static void forget(String key) {
+        RemoteCape c = REMOTE.remove(key);
+        if (c == null) return;
+        Minecraft.getInstance().execute(() -> {
+            if (c.id != null) Minecraft.getInstance().getTextureManager().release(c.id);
+            c.asset = null;
+        });
+    }
+
+    /**
+     * Le skin exact que le profil annonce (empreinte hash), jamais « le skin actuel » : juste après un changement,
+     * le serveur peut encore donner l'ancien, qui serait sinon gardé sous le nouveau code. Sinon, nouvel essai
+     * 3 s plus tard, puis de plus en plus espacé (1 min au plus).
+     */
+    private static void downloadSkin(UUID owner, String hash, String key, RemoteCape c) {
         EXEC.execute(() -> {
             try {
                 String raw = owner.toString().replace("-", "");
-                HttpResponse<byte[]> r = HTTP.send(req("/v2/skin/" + raw).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+                HttpResponse<byte[]> r = HTTP.send(req("/v2/skin/" + raw + "?h=" + hash).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
                 if (r.statusCode() != 200 || r.body().length > SKIN_MAX) throw new java.io.IOException("status " + r.statusCode());
+                if (!hash.equals(r.headers().firstValue("x-skin-hash").orElse(""))) throw new java.io.IOException("not this skin yet");
                 NativeImage img = NativeImage.read(r.body());
                 if (img.getWidth() != 64 || img.getHeight() != 64) {
                     img.close();
                     throw new java.io.IOException("bad skin size");
                 }
                 Skins.opaque(img);
+                if (REMOTE.get(key) != c) {
+                    img.close(); // le joueur a changé de skin entre-temps
+                    return;
+                }
                 show(raw, key, c, img, null, null);
             } catch (Exception e) {
+                c.tries++;
+                c.retryAt = System.currentTimeMillis() + Math.min(60_000, 3_000L << Math.min(5, c.tries - 1));
                 c.failed = true;
-                c.retryAt = System.currentTimeMillis() + 120_000;
+                Aurora.LOGGER.debug("Skin of {} not loaded: {}", owner, e.toString());
             }
         });
     }
