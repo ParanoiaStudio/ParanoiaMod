@@ -11,69 +11,121 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Viseur dessiné à la main : image carrée (16, 32 ou 64 px) sauvegardée dans config/aurora/crosshair.png. */
+/**
+ * Viseur dessiné à la main : image carrée sauvegardée dans config/aurora/. Grilles impaires (15, 31, 63) :
+ * une case centrale existe, un trait d'une case tombe pile au centre de l'écran.
+ * Les anciens dessins pairs (16, 32, 64) sont convertis au chargement.
+ * MAIN = viseur normal, TARGET = forme affichée en visant une cible (vide = on garde MAIN).
+ */
 public final class CrosshairArt {
-    private CrosshairArt() {}
+    private static final Path DIR = FabricLoader.getInstance().getConfigDir().resolve("aurora");
 
-    public static final Identifier TEX = Identifier.fromNamespaceAndPath("aurora", "custom_crosshair");
-    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("aurora").resolve("crosshair.png");
+    public static final CrosshairArt MAIN = new CrosshairArt("custom_crosshair", "crosshair.png", 0);
+    public static final CrosshairArt TARGET = new CrosshairArt("custom_crosshair_target", "crosshair_target.png", -1);
 
-    public static int size = 16;
-    public static int[] pixels = new int[16 * 16];
-    private static boolean loaded, uploaded;
+    public final Identifier tex;
+    private final Path file;
+    private final int defaultPreset;
 
-    public static void ensureLoaded() {
+    public static final int[] SIZES = {15, 31, 63};
+
+    public int size = 15;
+    public int[] pixels = new int[15 * 15];
+    /** Aucun pixel dessiné (mis à jour à chaque envoi au GPU). */
+    public boolean blank = true;
+    private boolean loaded, uploaded;
+
+    private CrosshairArt(String texName, String fileName, int defaultPreset) {
+        this.tex = Identifier.fromNamespaceAndPath("aurora", texName);
+        this.file = DIR.resolve(fileName);
+        this.defaultPreset = defaultPreset;
+    }
+
+    public void ensureLoaded() {
         if (loaded) return;
         loaded = true;
-        if (Files.isRegularFile(FILE)) {
-            try (InputStream in = Files.newInputStream(FILE); NativeImage img = NativeImage.read(in)) {
-                int n = img.getWidth();
-                if (n == img.getHeight() && (n == 16 || n == 32 || n == 64)) {
-                    size = n;
-                    pixels = new int[n * n];
-                    for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) pixels[y * n + x] = img.getPixel(x, y);
-                    return;
-                }
-            } catch (Exception e) {
-                Aurora.LOGGER.warn("Viseur dessiné illisible : {}", e.toString());
-            }
+        int[] read = read(file);
+        if (read != null) {
+            size = (int) Math.sqrt(read.length);
+            pixels = read;
+            return;
         }
-        pixels = Presets.pixel(0, 16);
+        reset();
+    }
+
+    /** Dessin par défaut : premier modèle pour MAIN, vide pour TARGET. */
+    public void reset() {
+        size = 15;
+        pixels = defaultPreset < 0 ? new int[15 * 15] : Presets.pixel(defaultPreset, 15);
     }
 
     /** Envoie l'image au GPU (à chaque modification). */
-    public static void upload() {
+    public void upload() {
         ensureLoaded();
         NativeImage img = new NativeImage(size, size, true);
-        for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) img.setPixel(x, y, pixels[y * size + x]);
-        Minecraft.getInstance().getTextureManager().register(TEX, new DynamicTexture(() -> "aurora_crosshair", img));
+        boolean empty = true;
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                int c = pixels[y * size + x];
+                img.setPixel(x, y, c);
+                empty &= (c >>> 24) == 0;
+            }
+        }
+        blank = empty;
+        Minecraft.getInstance().getTextureManager().register(tex, new DynamicTexture(() -> "aurora_" + tex.getPath(), img));
         uploaded = true;
     }
 
-    public static boolean ready() {
+    public boolean ready() {
         if (!uploaded) upload();
         return uploaded;
     }
 
-    public static void save() {
-        try {
-            Files.createDirectories(FILE.getParent());
-            try (NativeImage img = new NativeImage(size, size, true)) {
-                for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) img.setPixel(x, y, pixels[y * size + x]);
-                img.writeToFile(FILE);
-            }
-        } catch (Exception e) {
-            Aurora.LOGGER.warn("Impossible d'enregistrer le viseur : {}", e.toString());
-        }
+    public void save() {
+        write(file, size, pixels);
         upload();
     }
 
     /** Change la taille de la grille en gardant le dessin (mise à l'échelle au plus proche). */
-    public static void resize(int n) {
+    public void resize(int n) {
         int[] out = new int[n * n];
         for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) out[y * n + x] = pixels[(y * size / n) * size + (x * size / n)];
         size = n;
         pixels = out;
+    }
+
+    /** Lit un viseur enregistré (carré de 8 à 64 px), null s'il manque ou est illisible. */
+    public static int[] read(Path f) {
+        if (!Files.isRegularFile(f)) return null;
+        try (InputStream in = Files.newInputStream(f); NativeImage img = NativeImage.read(in)) {
+            int n = img.getWidth();
+            if (n != img.getHeight() || n < 8 || n > 64) return null;
+            // ancien dessin pair : on retire la 1re ligne et la 1re colonne, l'ancien repère (case n/2) devient le centre
+            int o = n % 2 == 0 ? 1 : 0, m = n - o;
+            int[] p = new int[m * m];
+            for (int y = 0; y < m; y++) for (int x = 0; x < m; x++) p[y * m + x] = img.getPixel(x + o, y + o);
+            return p;
+        } catch (Exception e) {
+            Aurora.LOGGER.warn("Viseur dessiné illisible : {}", e.toString());
+            return null;
+        }
+    }
+
+    public static void write(Path f, int n, int[] p) {
+        try {
+            Files.createDirectories(f.getParent());
+            try (NativeImage img = new NativeImage(n, n, true)) {
+                for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) img.setPixel(x, y, p[y * n + x]);
+                img.writeToFile(f);
+            }
+        } catch (Exception e) {
+            Aurora.LOGGER.warn("Impossible d'enregistrer le viseur : {}", e.toString());
+        }
+    }
+
+    /** Emplacement d'un preset enregistré par le joueur. */
+    public static Path presetFile(int slot) {
+        return DIR.resolve("crosshairs").resolve("preset_" + slot + ".png");
     }
 
     /** Dessins prédéfinis (pixel art), générés à n'importe quelle taille. */
