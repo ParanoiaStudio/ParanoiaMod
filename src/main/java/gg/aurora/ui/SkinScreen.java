@@ -1,10 +1,11 @@
 package gg.aurora.ui;
 
-import gg.aurora.Config;
 import gg.aurora.PlayerPages;
 import gg.aurora.Settings;
+import gg.aurora.SkinLookup;
 import gg.aurora.Skins;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -19,25 +20,24 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Skins, à la manière d'Essential : à gauche les skins en pied (favoris, bibliothèque, historique Mojang), un clic
- * les porte ; à droite le skin porté en grand (glisser pour tourner, flèches pour passer au suivant) et son modèle.
- * « + Add Skin » importe un fichier, le skin d'un pseudo ou une image copiée. Les autres joueurs du mod le voient.
+ * Skins, à la manière d'Essential : à gauche les skins en pied (favoris, bibliothèque, historique), un clic les
+ * porte sans les déplacer ; à droite le skin porté en grand (glisser pour tourner, flèches pour passer au suivant) et
+ * son modèle. « + Add Skin » ouvre une fenêtre par-dessus la page : pseudo avec aperçu de la tête, historique complet
+ * de ses skins (laby.net), fichier PNG ou image copiée. Le crayon d'une carte renomme le skin.
  */
 public class SkinScreen extends SubScreen {
     private static final float HH = 22, GAP = 6, NAME_H = 13;
-    private static final int FAV_COLOR = 0xFF7AB6;
+    private static final int FAV_COLOR = 0xFF7AB6, ERROR_COLOR = 0xFF7A7A;
+    /** Fenêtre ouverte par-dessus la page. */
+    private static final int NONE = 0, ADD = 1, RENAME = 2;
 
     /** Zone cliquable construite au rendu ; les dernières ajoutées (boutons sur les cartes) passent devant. */
     private record Hit(float x, float y, float w, float h, Runnable action) {}
 
-    private final List<Hit> hits = new ArrayList<>();
+    private final List<Hit> hits = new ArrayList<>(), modalHits = new ArrayList<>();
     private final Map<String, SkinPreview> cards = new HashMap<>();
     private final Map<String, Spring> hovers = new HashMap<>();
     private final SkinPreview big = new SkinPreview();
-    private final RowPanel addPanel;
-    private String username = "";
-    private boolean addOpen;
-    private final Spring addAnim = Motion.slide(0);
     private float scroll, scrollTarget, contentH;
     private float yaw = 25, yawVel;
     private boolean turning;
@@ -47,14 +47,45 @@ public class SkinScreen extends SubScreen {
     private String confirmDelete;
     private long confirmAt;
     // géométrie (calculée au rendu, réutilisée pour les clics)
-    private float gx, gy, gw, gh, prevX, prevY, prevW, prevH, addX, addY, addW;
+    private float gx, gy, gw, gh, prevX, prevY, prevW, prevH;
+
+    // fenêtre par-dessus la page
+    private int modal, shownModal;
+    private final Spring modalAnim = Motion.panel(0);
+    private float mX, mY, mW, mH;
+    private final RowPanel userPanel, renamePanel;
+    private final Rows.TextField userField, renameField;
+    /** Pseudo tapé ; la recherche part quand il ne bouge plus depuis 400 ms (lookedUp). */
+    private String username = "", lookedUp = "";
+    private long typedAt;
+    private boolean historyOpen;
+    private float hScroll, hScrollTarget, hContentH, hx, hy, hw, hh;
+    /** Skin en cours de renommage, et le nom tapé. */
+    private String renaming, renameTo = "";
 
     public SkinScreen(Screen parent) {
         super(parent, "Skins");
         Skins.scan();
         PlayerPages.reportSkin();
         PlayerPages.refresh("me");
-        addPanel = new RowPanel(() -> dt, new RowPanel.Callbacks() {
+        userPanel = panel();
+        userField = new Rows.TextField("Username", "Minecraft name", 16, () -> username, v -> {
+            String n = v.replaceAll("[^A-Za-z0-9_]", "");
+            if (!n.equals(username)) {
+                username = n;
+                typedAt = System.currentTimeMillis();
+                historyOpen = false;
+                hScroll = hScrollTarget = 0;
+            }
+        });
+        userPanel.setRows(List.of(userField));
+        renamePanel = panel();
+        renameField = new Rows.TextField("Name", "Skin name", 32, () -> renameTo, v -> renameTo = v);
+        renamePanel.setRows(List.of(renameField));
+    }
+
+    private RowPanel panel() {
+        return new RowPanel(() -> dt, new RowPanel.Callbacks() {
             public void pointer() {
                 pointer = true;
             }
@@ -64,23 +95,8 @@ public class SkinScreen extends SubScreen {
             }
 
             public void changed() {
-                Config.save();
             }
         });
-        addPanel.setRows(List.of(
-                new Rows.TextField("Username", "Minecraft name", 16, () -> username, v -> username = v.replaceAll("[^A-Za-z0-9_]", "")),
-                new Rows.Button("Copy this player's skin", null, Icons.DOWNLOAD, () -> {
-                    Skins.importPlayer(username);
-                    addOpen = false;
-                }),
-                new Rows.Button("Import a PNG file", "64x64 or 64x32", Icons.FOLDER, () -> {
-                    Skins.importDialog();
-                    addOpen = false;
-                }),
-                new Rows.Button("Paste an image", "Ctrl+V works anywhere here", Icons.COPY, () -> {
-                    Skins.importClipboard();
-                    addOpen = false;
-                })));
     }
 
     @Override
@@ -137,33 +153,22 @@ public class SkinScreen extends SubScreen {
         float top = wy + 30, bottom = wy + wh - 8;
         float rw = Math.min(200, ww * 0.34f), rx = wx + ww - 8 - rw;
         float lx = wx + 8, lw = rx - GAP - lx;
-        boolean overPopup = addOpen && inside(mx, my, addX, addY, addW, 136);
-        int gmx = overPopup ? -1000 : mx, gmy = overPopup ? -1000 : my;
+        // fenêtre ouverte : la page dessous ne réagit plus à la souris
+        int gmx = modal != NONE ? -1000 : mx, gmy = modal != NONE ? -1000 : my;
 
         grid(g, lx, top, lw, bottom - top, gmx, gmy, a);
         Draw.rect(g, rx - GAP / 2f, top, 0.8f, bottom - top, Draw.withAlpha(0xFFFFFF, 0.08f * a));
         preview(g, rx, top, rw, bottom - top, gmx, gmy, a);
 
-        // menu « + Add Skin », par-dessus la grille
-        float open = addAnim.update(dt, addOpen ? 1 : 0);
-        if (open > 0.01f) {
-            float pa = a * Draw.clamp01(open), ph = 136 * Draw.clamp01(open);
-            Draw.glow(g, addX, addY, addW, ph, 8, Draw.withAlpha(0x000000, 0.5f * pa));
-            Draw.rect(g, addX, addY, addW, ph, Draw.withAlpha(Theme.PANEL, pa));
-            Draw.ring(g, addX, addY, addW, ph, 4, Draw.withAlpha(0xFFFFFF, 0.12f * pa));
-            g.enableScissor((int) addX, (int) addY, (int) (addX + addW), (int) (addY + ph));
-            addPanel.render(g, addX, addY, addW, 136, mx, my, pa);
-            g.disableScissor();
-        }
+        float open = Draw.clamp01(modalAnim.update(dt, modal != NONE ? 1 : 0));
+        if (open > 0.01f) modal(g, mx, my, a * open, open);
+        else modalHits.clear();
     }
 
     // ===================================================================== grille
 
     private void grid(GuiGraphics g, float x, float y, float w, float h, int mx, int my, float a) {
         List<String> fav = Skins.favorites(), lib = Skins.library();
-        PlayerPages.Page page = PlayerPages.get("me");
-        List<PlayerPages.Skin> history = new ArrayList<>(page == null ? List.of() : page.skins());
-        history.sort(Comparator.comparingLong(PlayerPages.Skin::seen).reversed());
 
         // en-tête : titre et nombre, « + Add Skin » à droite
         Draw.text(g, "Skins", x + 8, y + 7.5f, 1f, Draw.withAlpha(Theme.TEXT, a));
@@ -171,17 +176,11 @@ public class SkinScreen extends SubScreen {
         Draw.rect(g, x, y + HH, w, 0.8f, Draw.withAlpha(0xFFFFFF, 0.08f * a));
         float bh = 14, bw = Draw.width("+ Add Skin", 0.8f) + 14, bx = x + w - 4 - bw, by = y + 4;
         boolean bhv = inside(mx, my, bx, by, bw, bh);
-        float be = hv("add", bhv || addOpen);
+        float be = hv("add", bhv || modal == ADD);
         pointer |= bhv;
         Draw.rrect(g, bx, by, bw, bh, bh / 2, Draw.withAlpha(Draw.lerpColor(0xFFFFFF, 0xDADADA, be), a));
         Draw.centered(g, "+ Add Skin", bx + bw / 2, by + 3.8f, 0.8f, Draw.withAlpha(0x000000, a));
-        hits.add(new Hit(bx, by, bw, bh, () -> {
-            click(1.05f);
-            addOpen = !addOpen;
-        }));
-        addW = Math.min(200, w - 8);
-        addX = bx + bw - addW;
-        addY = by + bh + 4;
+        hits.add(new Hit(bx, by, bw, bh, this::openAdd));
 
         // grille défilante
         gx = x;
@@ -199,7 +198,7 @@ public class SkinScreen extends SubScreen {
             for (int i = 0; i < fav.size(); i++) {
                 String n = fav.get(i);
                 float cx = gx + 4 + (i % cols) * (cw + GAP), yy = cy + (i / cols) * rowStep;
-                card(g, "f:" + n, n, Skins.of(n), n, null, cx, yy, cw, ch, mx, my, a);
+                card(g, "f:" + n, Skins.label(n), Skins.of(n), true, n, null, cx, yy, cw, ch, mx, my, a);
             }
             cy += ((fav.size() + cols - 1) / cols) * rowStep + 4;
         }
@@ -208,24 +207,16 @@ public class SkinScreen extends SubScreen {
         int n = lib.size() + 1;
         for (int i = 0; i < n; i++) {
             float cx = gx + 4 + (i % cols) * (cw + GAP), yy = cy + (i / cols) * rowStep;
-            if (i == 0) card(g, "lib:", "Mojang skin", account(), "", null, cx, yy, cw, ch, mx, my, a);
-            else card(g, "lib:" + lib.get(i - 1), lib.get(i - 1), Skins.of(lib.get(i - 1)), lib.get(i - 1), null, cx, yy, cw, ch, mx, my, a);
+            if (i == 0) card(g, "lib:", "Mojang skin", account(), true, "", null, cx, yy, cw, ch, mx, my, a);
+            else {
+                String s = lib.get(i - 1);
+                card(g, "lib:" + s, Skins.label(s), Skins.of(s), true, s, null, cx, yy, cw, ch, mx, my, a);
+            }
         }
         cy += ((n + cols - 1) / cols) * rowStep + 4;
 
-        cy = section(g, "Mojang history", cy, a);
-        if (page == null || history.isEmpty()) {
-            String msg = page == null ? "Loading…" : page.error() != null ? page.error() : "Your Mojang skins show up here once you change them";
-            Draw.centered(g, msg, gx + gw / 2, cy + 4, 0.78f, Draw.withAlpha(Theme.TEXT_DIM, a));
-            cy += 20;
-        } else {
-            for (int i = 0; i < history.size(); i++) {
-                PlayerPages.Skin s = history.get(i);
-                float cx = gx + 4 + (i % cols) * (cw + GAP), yy = cy + (i / cols) * rowStep;
-                card(g, "h:" + s.url(), date(s.seen()), PlayerPages.skinOf(s), null, s, cx, yy, cw, ch, mx, my, a);
-            }
-            cy += ((history.size() + cols - 1) / cols) * rowStep;
-        }
+        cy = section(g, "Skin history", cy, a);
+        cy = myHistory(g, cols, cw, ch, rowStep, cy, mx, my, a);
         g.disableScissor();
 
         contentH = cy + scroll - (gy + 4);
@@ -235,6 +226,45 @@ public class SkinScreen extends SubScreen {
             float th = Math.max(16, gh * gh / contentH), ty = gy + (gh - th) * (scroll / Math.max(1, contentH - gh + 8));
             Draw.rect(g, gx + gw - 2, ty, 2, th, Draw.withAlpha(0xFFFFFF, 0.18f * a));
         }
+    }
+
+    /**
+     * Mon historique de skins : celui de laby.net (tous les skins vus sur le compte), sinon celui que le serveur
+     * Paranoia a noté depuis l'installation du mod. Renvoie le bas de la section.
+     */
+    private float myHistory(GuiGraphics g, int cols, float cw, float ch, float rowStep, float cy, int mx, int my, float a) {
+        String me = minecraft.getUser().getName();
+        SkinLookup.History lab = SkinLookup.history(minecraft.getUser().getProfileId().toString().replace("-", ""));
+        if (lab != null && lab.state == SkinLookup.State.FOUND && !lab.skins.isEmpty()) {
+            List<SkinLookup.Past> list = lab.skins;
+            for (int i = 0; i < list.size(); i++) {
+                SkinLookup.Past s = list.get(i);
+                float cx = gx + 4 + (i % cols) * (cw + GAP), yy = cy + (i / cols) * rowStep;
+                if (yy + ch + NAME_H < gy || yy > gy + gh) continue; // hors de la vue : pas de téléchargement
+                card(g, "lh:" + s.hash(), s.active() ? "Current" : date(s.first()), s.tex().skin(), !s.tex().failed(), null,
+                        () -> pick(me, s), cx, yy, cw, ch, mx, my, a);
+            }
+            return cy + ((list.size() + cols - 1) / cols) * rowStep;
+        }
+        PlayerPages.Page page = PlayerPages.get("me");
+        List<PlayerPages.Skin> history = new ArrayList<>(page == null ? List.of() : page.skins());
+        history.sort(Comparator.comparingLong(PlayerPages.Skin::seen).reversed());
+        boolean labLoading = lab != null && lab.state == SkinLookup.State.LOADING;
+        if (history.isEmpty()) {
+            String msg = labLoading || page == null ? "Loading…" : page.error() != null ? page.error()
+                    : "Your Mojang skins show up here once you change them";
+            Draw.centered(g, msg, gx + gw / 2, cy + 4, 0.78f, Draw.withAlpha(Theme.TEXT_DIM, a));
+            return cy + 20;
+        }
+        for (int i = 0; i < history.size(); i++) {
+            PlayerPages.Skin s = history.get(i);
+            float cx = gx + 4 + (i % cols) * (cw + GAP), yy = cy + (i / cols) * rowStep;
+            card(g, "h:" + s.url(), date(s.seen()), PlayerPages.skinOf(s), true, null, () -> {
+                click(1.15f);
+                Skins.importHistory(s.url(), "slim".equals(s.model()));
+            }, cx, yy, cw, ch, mx, my, a);
+        }
+        return cy + ((history.size() + cols - 1) / cols) * rowStep;
     }
 
     private static String date(long ms) {
@@ -251,31 +281,47 @@ public class SkinScreen extends SubScreen {
         return y + 16;
     }
 
+    /** Huit points qui tournent : ça charge. */
+    private static void spinner(GuiGraphics g, float cx, float cy, float r, float a) {
+        float ang = (System.currentTimeMillis() % 1000) / 1000f * 6.283f;
+        for (int d = 0; d < 8; d++) {
+            float aa = ang + d * 0.785f;
+            Draw.rect(g, cx + (float) Math.cos(aa) * r - 1, cy + (float) Math.sin(aa) * r - 1, 2, 2,
+                    Draw.withAlpha(0xFFFFFF, a * (0.15f + 0.85f * d / 8f)));
+        }
+    }
+
+    /** Coupe un texte trop long avec « … ». */
+    private static String fit(String s, float w, float scale) {
+        if (Draw.width(s, scale) <= w) return s;
+        while (s.length() > 1 && Draw.width(s + "…", scale) > w) s = s.substring(0, s.length() - 1);
+        return s + "…";
+    }
+
     /**
      * Carte d'un skin en pied. name : skin de la bibliothèque ("" = skin Mojang), null pour un skin de l'historique
-     * (hist). Un clic le porte ; au survol, cœur (favori) et poubelle pour la bibliothèque.
+     * (pick : ce que fait le clic). loading : la texture arrive (sinon, sans texture, le skin est indisponible).
+     * Un clic le porte ; au survol, cœur (favori), crayon (renommer) et poubelle pour la bibliothèque.
      */
-    private void card(GuiGraphics g, String key, String label, PlayerSkin skin, String name, PlayerPages.Skin hist,
+    private void card(GuiGraphics g, String key, String label, PlayerSkin skin, boolean loading, String name, Runnable pick,
                       float x, float y, float w, float h, int mx, int my, float a) {
         if (y + h + NAME_H < gy || y > gy + gh) return; // hors de la vue
         boolean inView = my >= gy && my < gy + gh;
         boolean over = inView && inside(mx, my, x, y, w, h + NAME_H);
         float e = hv(key, over);
         boolean worn = name != null && name.equals(Settings.skin);
-        pointer |= over && !worn;
+        boolean usable = skin != null || name != null;
+        pointer |= over && !worn && usable;
         Draw.rect(g, x, y, w, h, Draw.withAlpha(Draw.lerpColor(Theme.ROW, Theme.ROW_HOVER, Math.max(e, worn ? 1 : 0)), a));
         // socle en dégradé sous les pieds, comme une vitrine
         Draw.rect(g, x, y + h - 3, w, 3, Draw.withAlpha(0xFFFFFF, (worn ? 0.55f : 0.1f + 0.2f * e) * a));
         if (skin != null && a > 0.6f) {
             SkinPreview p = cards.computeIfAbsent(key, k -> new SkinPreview());
             p.draw(g, skin, 20 + 25 * e, 0, time() * 20, x + 2, y + 3 - 2 * e, x + w - 2, y + h - 4 - 2 * e);
+        } else if (skin == null && loading) {
+            spinner(g, x + w / 2, y + h / 2, 7, a);
         } else if (skin == null) {
-            float ang = (System.currentTimeMillis() % 1000) / 1000f * 6.283f;
-            for (int d = 0; d < 8; d++) {
-                float aa = ang + d * 0.785f;
-                Draw.rect(g, x + w / 2 + (float) Math.cos(aa) * 7 - 1, y + h / 2 + (float) Math.sin(aa) * 7 - 1, 2, 2,
-                        Draw.withAlpha(0xFFFFFF, a * (0.15f + 0.85f * d / 8f)));
-            }
+            Draw.centered(g, "Unavailable", x + w / 2, y + h / 2 - 3, 0.7f, Draw.withAlpha(Theme.TEXT_MUTED, a));
         }
         if (worn) {
             Draw.rect(g, x, y, w, 1, Draw.withAlpha(0xFFFFFF, 0.9f * a));
@@ -286,26 +332,19 @@ public class SkinScreen extends SubScreen {
             Draw.rect(g, x + 3, y + 3, 11, 11, Draw.withAlpha(Theme.accent(), a));
             Draw.icon(g, Icons.ARMOR, x + 8.5f, y + 8.5f, 7, Draw.withAlpha(0xFFFFFF, a));
         }
-        String lab = label;
-        float ns = 0.78f;
-        if (Draw.width(lab, ns) > w) {
-            while (lab.length() > 1 && Draw.width(lab + "…", ns) > w) lab = lab.substring(0, lab.length() - 1);
-            lab += "…";
-        }
-        Draw.text(g, lab, x, y + h + 3.5f, ns, Draw.withAlpha(worn ? Theme.TEXT : Theme.TEXT_DIM, a));
+        Draw.text(g, fit(label, w, 0.78f), x, y + h + 3.5f, 0.78f, Draw.withAlpha(worn ? Theme.TEXT : Theme.TEXT_DIM, a));
 
         if (inView) {
             float cx = Math.max(x, gx), cy = Math.max(y, gy), cb = Math.min(y + h + NAME_H, gy + gh);
             hits.add(new Hit(cx, cy, w, cb - cy, () -> {
-                if (hist != null) {
-                    click(1.15f);
-                    Skins.importHistory(hist.url(), "slim".equals(hist.model()));
+                if (pick != null) {
+                    if (skin != null) pick.run();
                 } else if (!worn) {
                     wear(name);
                 }
             }));
         }
-        // cœur (favori) et poubelle : bibliothèque seulement, hors skin Mojang
+        // cœur (favori), crayon et poubelle : bibliothèque seulement, hors skin Mojang
         if (name == null || name.isEmpty()) return;
         boolean fav = Skins.favorite(name);
         boolean armed = name.equals(confirmDelete) && System.currentTimeMillis() - confirmAt < 3000;
@@ -320,6 +359,14 @@ public class SkinScreen extends SubScreen {
                 click(fav ? 0.9f : 1.25f);
                 Skins.toggleFavorite(name);
             }));
+        }
+        if (e > 0.02f) {
+            float px = x + 2, py = y + h - s - 5;
+            boolean ph = inView && inside(mx, my, px, py, s, s);
+            pointer |= ph;
+            Draw.rrect(g, px, py, s, s, s / 2, Draw.withAlpha(ph ? 0x3A3D45 : 0x1C1E23, 0.85f * e * a));
+            Draw.icon(g, Icons.PENCIL, px + s / 2, py + s / 2, 7, Draw.withAlpha(0xFFFFFF, e * a));
+            if (inView) hits.add(new Hit(px, py, s, s, () -> openRename(name)));
         }
         if (e > 0.02f || armed) {
             float tx = x + w - s - 2, ty = y + h - s - 5;
@@ -352,7 +399,7 @@ public class SkinScreen extends SubScreen {
     private void preview(GuiGraphics g, float x, float y, float w, float h, int mx, int my, float a) {
         // en-tête : < nom >
         float bh = 14, hy = y + 4;
-        String name = Settings.skin.isEmpty() ? "Mojang skin" : Settings.skin;
+        String name = Settings.skin.isEmpty() ? "Mojang skin" : Skins.label(Settings.skin);
         for (int d = -1; d <= 1; d += 2) {
             float ax = d < 0 ? x + 4 : x + w - 4 - bh;
             boolean ah = inside(mx, my, ax, hy, bh, bh);
@@ -412,14 +459,280 @@ public class SkinScreen extends SubScreen {
         Draw.centered(g, sub, x + w / 2, fy + 2, 0.72f, Draw.withAlpha(Theme.TEXT_DIM, a));
     }
 
+    // ===================================================================== fenêtre par-dessus la page
+
+    private void openAdd() {
+        click(1.05f);
+        modal = shownModal = ADD;
+        typedAt = 0; // le pseudo déjà tapé se recherche tout de suite
+        userPanel.focus(userField);
+    }
+
+    private void openRename(String name) {
+        click(1.05f);
+        renaming = name;
+        renameTo = Skins.label(name);
+        modal = shownModal = RENAME;
+        renamePanel.focus(renameField);
+    }
+
+    private void closeModal() {
+        click(0.9f);
+        modal = NONE;
+        userPanel.focus(null);
+        renamePanel.focus(null);
+    }
+
+    private void saveRename() {
+        if (renaming != null) Skins.rename(renaming, renameTo);
+        renaming = null;
+        closeModal();
+    }
+
+    /** Ajoute un skin trouvé (actuel ou passé) à la bibliothèque et le porte. */
+    private void pick(String player, SkinLookup.Past s) {
+        int[] px = s.tex().pixels();
+        if (px == null) return; // encore en chargement
+        click(1.15f);
+        String when = s.active() || s.first() <= 0 ? "" : " · " + java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale.ENGLISH)
+                .format(java.time.Instant.ofEpochMilli(s.first()).atZone(java.time.ZoneId.systemDefault()));
+        Skins.importPixels(player, player + when, px, s.tex().slim);
+        modal = NONE;
+    }
+
+    private void addCurrent(SkinLookup.Player p) {
+        if (p == null || p.state != SkinLookup.State.FOUND || p.current.pixels() == null) return;
+        click(1.15f);
+        Skins.importPixels(p.name, p.name, p.current.pixels(), p.current.slim);
+        modal = NONE;
+    }
+
+    /** Joueur recherché pour le pseudo tapé, ou null (rien de tapé, ou la frappe continue). */
+    private SkinLookup.Player looked() {
+        if (!username.equals(lookedUp) && System.currentTimeMillis() - typedAt > 400) lookedUp = username;
+        return username.isEmpty() || !username.equals(lookedUp) ? null : SkinLookup.player(username);
+    }
+
+    private void modal(GuiGraphics g, int mx, int my, float a, float open) {
+        modalHits.clear();
+        // voile sur la page, puis la fenêtre centrée (même dessin que les réglages d'un module)
+        Draw.rrect(g, wx, wy, ww, wh, 10, Draw.withAlpha(0x0A0A0A, 0.55f * a));
+        boolean add = shownModal == ADD;
+        mW = Math.min(add ? 330 : 240, ww - 24);
+        mH = add ? Math.min(wh - 16, 300) : 116;
+        mX = wx + (ww - mW) / 2;
+        mY = wy + (wh - mH) / 2 + (1 - open) * 16;
+        Draw.glow(g, mX, mY + 6, mW, mH, 18, Draw.withAlpha(0x000000, 0.6f * a));
+        Draw.glass(g, mX, mY, mW, mH, 10, Draw.withAlpha(Theme.PANEL, 0.97f * a), Draw.withAlpha(0xFFFFFF, 0.4f * a));
+        Draw.text(g, add ? "Add a skin" : "Rename skin", mX + 12, mY + 11, 1.1f, Draw.withAlpha(Theme.TEXT, a));
+        boolean ch = inside(mx, my, mX + mW - 24, mY + 8, 16, 16);
+        pointer |= ch;
+        Draw.rrect(g, mX + mW - 24, mY + 8, 16, 16, 8, Draw.withAlpha(ch ? Theme.tileHover() : Theme.ROW, a));
+        Draw.centered(g, "×", mX + mW - 16, mY + 11.5f, 1.1f, Draw.withAlpha(Theme.TEXT, a));
+        modalHits.add(new Hit(mX + mW - 24, mY + 8, 16, 16, this::closeModal));
+        Draw.rrect(g, mX + 10, mY + 31, mW - 20, 0.8f, 0.4f, Draw.withAlpha(0xFFFFFF, 0.08f * a));
+        if (add) addBody(g, mx, my, a, open);
+        else renameBody(g, mx, my, a);
+    }
+
+    private void renameBody(GuiGraphics g, int mx, int my, float a) {
+        renamePanel.render(g, mX + 4, mY + 32, mW - 8, 52, mx, my, a);
+        float by = mY + mH - 26, bw = 64;
+        ghost(g, mx, my, "Cancel", null, mX + mW - 10 - bw * 2 - 6, by, bw, this::closeModal, a);
+        primary(g, mx, my, "Save", mX + mW - 10 - bw, by, bw, true, this::saveRename, a);
+    }
+
+    private void addBody(GuiGraphics g, int mx, int my, float a, float open) {
+        userPanel.render(g, mX + 4, mY + 32, mW - 8, 52, mx, my, a);
+        SkinLookup.Player p = looked();
+        boolean known = p != null && (p.state == SkinLookup.State.FOUND || p.state == SkinLookup.State.NO_SKIN);
+
+        // le joueur : tête, nom, état, et l'action principale
+        float sx = mX + 10, sy = mY + 86, sw = mW - 20, sh = 40;
+        Draw.rrect(g, sx, sy, sw, sh, 6, Draw.withAlpha(Theme.ROW, 0.9f * a));
+        float hs = 28, hxx = sx + 6, hyy = sy + 6;
+        PlayerSkin head = p != null && p.state == SkinLookup.State.FOUND ? p.current.skin() : null;
+        if (head != null) PlayerFaceRenderer.draw(g, head, Math.round(hxx), Math.round(hyy), Math.round(hs));
+        else {
+            Draw.rrect(g, hxx, hyy, hs, hs, 4, Draw.withAlpha(Theme.ROW_HOVER, a));
+            boolean busy = !username.isEmpty() && (p == null || p.state == SkinLookup.State.LOADING
+                    || p.state == SkinLookup.State.FOUND && !p.current.failed());
+            if (busy) spinner(g, hxx + hs / 2, hyy + hs / 2, 6, a);
+        }
+        String title, status;
+        int statusColor = Theme.TEXT_DIM;
+        if (username.isEmpty()) {
+            title = "Type a Minecraft username";
+            status = "Their head shows up here";
+        } else if (p == null || p.state == SkinLookup.State.LOADING) {
+            title = username;
+            status = "Looking up…";
+        } else {
+            title = p.name != null ? p.name : username;
+            switch (p.state) {
+                case NOT_FOUND -> {
+                    status = "No player with this name";
+                    statusColor = ERROR_COLOR;
+                }
+                case NO_SKIN -> status = "Uses a default skin";
+                case ERROR -> {
+                    status = p.error != null ? p.error : "Could not be reached";
+                    statusColor = ERROR_COLOR;
+                }
+                default -> status = p.current.failed() ? "Skin could not be downloaded"
+                        : "Current skin · " + (p.current.slim ? "Slim" : "Classic");
+            }
+        }
+        float tx = hxx + hs + 8, bw = 64, tw = sw - (tx - sx) - bw - 14;
+        Draw.text(g, fit(title, tw, 1f), tx, sy + 9, 1f, Draw.withAlpha(username.isEmpty() ? Theme.TEXT_DIM : Theme.TEXT, a));
+        Draw.text(g, fit(status, tw, 0.75f), tx, sy + 22, 0.75f, Draw.withAlpha(statusColor, a));
+        boolean ready = p != null && p.state == SkinLookup.State.FOUND && p.current.pixels() != null;
+        SkinLookup.Player fp = p;
+        primary(g, mx, my, "Add skin", sx + sw - bw - 6, sy + (sh - 16) / 2, bw, ready, () -> addCurrent(fp), a);
+
+        // historique et lien NameMC
+        float ay = sy + sh + 6, aw = (sw - 6) / 2;
+        if (known) {
+            String name = p.name;
+            ghost(g, mx, my, historyOpen ? "Hide skin history" : "Skin history", Icons.CLOCK, sx, ay, aw, () -> {
+                click(1.05f);
+                historyOpen = !historyOpen;
+                hScroll = hScrollTarget = 0;
+            }, a);
+            ghost(g, mx, my, "Open on NameMC", Icons.GLOBE, sx + aw + 6, ay, aw,
+                    () -> {
+                        click(1.05f);
+                        net.minecraft.util.Util.getPlatform().openUri(SkinLookup.nameMc(name));
+                    }, a);
+        }
+
+        // zone de l'historique
+        hx = sx;
+        hy = ay + 22;
+        hw = sw;
+        hh = mY + mH - 32 - hy;
+        if (known && historyOpen) history(g, p, mx, my, a, open);
+        else if (known) {
+            Draw.centered(g, fit("See every skin " + p.name + " has worn, and add any of them", sw, 0.75f), sx + sw / 2, hy + hh / 2 - 3, 0.75f,
+                    Draw.withAlpha(Theme.TEXT_MUTED, a));
+        }
+
+        // autres sources, en pied
+        float fy = mY + mH - 24;
+        Draw.rrect(g, mX + 10, fy - 4, mW - 20, 0.8f, 0.4f, Draw.withAlpha(0xFFFFFF, 0.08f * a));
+        ghost(g, mx, my, "Import a PNG file", Icons.FOLDER, sx, fy, aw, () -> {
+            click(1f);
+            Skins.importDialog();
+            modal = NONE;
+        }, a);
+        ghost(g, mx, my, "Paste an image", Icons.COPY, sx + aw + 6, fy, aw, () -> {
+            click(1f);
+            Skins.importClipboard();
+            modal = NONE;
+        }, a);
+    }
+
+    /** Tous les skins passés du joueur, en vignettes cliquables (le plus récent d'abord). */
+    private void history(GuiGraphics g, SkinLookup.Player p, int mx, int my, float a, float open) {
+        SkinLookup.History h = SkinLookup.history(p.id);
+        String msg = null;
+        int color = Theme.TEXT_DIM;
+        if (h == null || h.state == SkinLookup.State.LOADING) msg = "Loading skin history…";
+        else if (h.state == SkinLookup.State.ERROR) {
+            msg = h.error != null ? h.error : "laby.net could not be reached";
+            color = ERROR_COLOR;
+        } else if (h.state == SkinLookup.State.NOT_FOUND || h.skins.isEmpty()) msg = "No skins on record for " + p.name;
+        if (msg != null) {
+            if (h == null || h.state == SkinLookup.State.LOADING) spinner(g, hx + hw / 2, hy + hh / 2 - 10, 6, a);
+            Draw.centered(g, msg, hx + hw / 2, hy + hh / 2 + 2, 0.75f, Draw.withAlpha(color, a));
+            return;
+        }
+        List<SkinLookup.Past> list = h.skins;
+        int cols = Math.max(4, (int) ((hw + GAP) / (52 + GAP)));
+        float cw = (hw - (cols - 1) * GAP) / cols, ch = cw * 1.32f, step = ch + 11 + GAP;
+        hScroll += (hScrollTarget - hScroll) * Math.min(1, dt * 14);
+        hContentH = ((list.size() + cols - 1) / cols) * step - GAP;
+        hScrollTarget = Math.max(0, Math.min(hScrollTarget, hContentH - hh));
+        boolean inView = my >= hy && my < hy + hh;
+        g.enableScissor((int) hx, (int) hy, (int) (hx + hw), (int) (hy + hh));
+        for (int i = 0; i < list.size(); i++) {
+            SkinLookup.Past s = list.get(i);
+            float x = hx + (i % cols) * (cw + GAP), y = hy + (i / cols) * step - hScroll;
+            if (y + ch + 11 < hy || y > hy + hh) continue; // hors de la vue : pas de téléchargement
+            boolean over = inView && inside(mx, my, x, y, cw, ch + 11);
+            float e = hv("mh:" + s.hash(), over);
+            PlayerSkin skin = s.tex().skin();
+            pointer |= over && skin != null;
+            Draw.rect(g, x, y, cw, ch, Draw.withAlpha(Draw.lerpColor(Theme.ROW, Theme.ROW_HOVER, e), a));
+            Draw.rect(g, x, y + ch - 3, cw, 3, Draw.withAlpha(0xFFFFFF, (0.1f + 0.2f * e) * a));
+            if (skin != null && open > 0.9f) {
+                cards.computeIfAbsent("mh:" + s.hash(), k -> new SkinPreview())
+                        .draw(g, skin, 20 + 25 * e, 0, time() * 20, x + 2, y + 3 - 2 * e, x + cw - 2, y + ch - 4 - 2 * e);
+            } else if (skin == null && !s.tex().failed()) spinner(g, x + cw / 2, y + ch / 2, 6, a);
+            else if (skin == null) Draw.centered(g, "Unavailable", x + cw / 2, y + ch / 2 - 3, 0.65f, Draw.withAlpha(Theme.TEXT_MUTED, a));
+            Draw.text(g, fit(s.active() ? "Current" : date(s.first()), cw, 0.7f), x, y + ch + 3, 0.7f,
+                    Draw.withAlpha(over ? Theme.TEXT : Theme.TEXT_DIM, a));
+            if (inView && skin != null) {
+                float cy = Math.max(y, hy), cb = Math.min(y + ch + 11, hy + hh);
+                modalHits.add(new Hit(x, cy, cw, cb - cy, () -> pick(p.name, s)));
+            }
+        }
+        g.disableScissor();
+        if (hContentH > hh) {
+            float th = Math.max(14, hh * hh / hContentH), ty = hy + (hh - th) * (hScroll / Math.max(1, hContentH - hh));
+            Draw.rect(g, hx + hw + 3, ty, 2, th, Draw.withAlpha(0xFFFFFF, 0.18f * a));
+        }
+    }
+
+    /** Action principale (couleur d'accent) ; grisée tant qu'elle n'est pas possible. */
+    private void primary(GuiGraphics g, int mx, int my, String label, float x, float y, float w, boolean enabled, Runnable run, float a) {
+        boolean hv = enabled && inside(mx, my, x, y, w, 16);
+        pointer |= hv;
+        int bg = !enabled ? Theme.ROW_HOVER : hv ? Draw.lerpColor(Theme.accent(), 0xFFFFFF, 0.12f) : Theme.accent();
+        Draw.rrect(g, x, y, w, 16, 4, Draw.withAlpha(bg, a));
+        Draw.centered(g, label, x + w / 2, y + 4.4f, 0.8f, Draw.withAlpha(enabled ? Theme.onAccent() : Theme.TEXT_MUTED, a));
+        if (enabled) modalHits.add(new Hit(x, y, w, 16, run));
+    }
+
+    /** Action secondaire : fond de ligne, icône facultative. */
+    private void ghost(GuiGraphics g, int mx, int my, String label, String icon, float x, float y, float w, Runnable run, float a) {
+        boolean hv = inside(mx, my, x, y, w, 16);
+        pointer |= hv;
+        Draw.rrect(g, x, y, w, 16, 4, Draw.withAlpha(hv ? Theme.ROW_HOVER : Theme.ROW, a));
+        float lw = Draw.width(label, 0.78f) + (icon != null ? 12 : 0), lx = x + (w - lw) / 2;
+        if (icon != null) Draw.icon(g, icon, lx + 4, y + 8, 8, Draw.withAlpha(Theme.TEXT_DIM, a));
+        Draw.text(g, label, lx + (icon != null ? 12 : 0), y + 4.4f, 0.78f, Draw.withAlpha(Theme.TEXT, a));
+        modalHits.add(new Hit(x, y, w, 16, run));
+    }
+
     // ===================================================================== entrées
 
     @Override
+    public boolean typing() {
+        return modal == ADD && userPanel.focused() != null || modal == RENAME && renamePanel.focused() != null;
+    }
+
+    @Override
+    public boolean consumesEscape() {
+        return modal != NONE;
+    }
+
+    @Override
     protected boolean clickPage(double mx, double my) {
-        // menu ouvert : un clic ailleurs le referme seulement (comme une liste déroulante)
-        if (addOpen) {
-            if (inside(mx, my, addX, addY, addW, 136)) addPanel.click(mx, my);
-            else addOpen = false;
+        // fenêtre ouverte : un clic à côté la referme seulement
+        if (modal != NONE) {
+            if (!inside(mx, my, mX, mY, mW, mH)) {
+                closeModal();
+                return true;
+            }
+            for (int i = modalHits.size() - 1; i >= 0; i--) {
+                Hit h = modalHits.get(i);
+                if (inside(mx, my, h.x(), h.y(), h.w(), h.h())) {
+                    h.action().run();
+                    return true;
+                }
+            }
+            (modal == ADD ? userPanel : renamePanel).click(mx, my);
             return true;
         }
         for (int i = hits.size() - 1; i >= 0; i--) {
@@ -445,20 +758,19 @@ public class SkinScreen extends SubScreen {
             lastDragX = event.x();
             return true;
         }
-        return addPanel.drag(event.x(), event.y()) || super.onDragged(event, dx, dy);
+        return super.onDragged(event, dx, dy);
     }
 
     @Override
     protected boolean onReleased(MouseButtonEvent event) {
         turning = false;
-        if (addPanel.release()) Config.save();
         return super.onReleased(event);
     }
 
     @Override
     protected boolean onScrolled(double mx, double my, double sx, double sy) {
-        if (addOpen && inside(mx, my, addX, addY, addW, 136)) {
-            addPanel.scroll(mx, my, sy);
+        if (modal != NONE) {
+            if (modal == ADD && historyOpen && inside(mx, my, hx, hy, hw, hh)) hScrollTarget = Math.max(0, hScrollTarget - (float) sy * 30);
             return true;
         }
         if (inside(mx, my, gx, gy, gw, gh)) scrollTarget = Math.max(0, scrollTarget - (float) sy * 30);
@@ -467,31 +779,44 @@ public class SkinScreen extends SubScreen {
 
     @Override
     public boolean charTyped(CharacterEvent event) {
-        if (addOpen && event.isAllowedChatCharacter() && addPanel.charTyped(event.codepointAsString())) return true;
+        if (modal != NONE) {
+            if (event.isAllowedChatCharacter()) (modal == ADD ? userPanel : renamePanel).charTyped(event.codepointAsString());
+            return true;
+        }
         return super.charTyped(event);
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        boolean typing = addOpen && addPanel.focused() != null;
-        if (typing && event.key() == GLFW.GLFW_KEY_ENTER && !username.isBlank()) {
-            Skins.importPlayer(username);
-            addOpen = false;
+        int key = event.key();
+        boolean ctrl = (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0;
+        if (modal != NONE) {
+            RowPanel panel = modal == ADD ? userPanel : renamePanel;
+            if (key == GLFW.GLFW_KEY_ESCAPE) closeModal();
+            else if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+                if (modal == RENAME) saveRename();
+                else addCurrent(looked());
+            } else if (panel.focused() != null) panel.keyPressed(key, event.modifiers());
+            else if (modal == ADD && key == GLFW.GLFW_KEY_V && ctrl) {
+                Skins.importClipboard();
+                modal = NONE;
+            }
             return true;
         }
-        if (typing && addPanel.keyPressed(event.key(), event.modifiers())) return true;
-        if (addOpen && event.key() == GLFW.GLFW_KEY_ESCAPE) {
-            addOpen = false;
-            return true;
-        }
-        if (!typing && event.key() == GLFW.GLFW_KEY_V && (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0) {
+        if (key == GLFW.GLFW_KEY_V && ctrl) {
             Skins.importClipboard();
             return true;
         }
-        if (!typing && (event.key() == GLFW.GLFW_KEY_LEFT || event.key() == GLFW.GLFW_KEY_RIGHT)) {
-            step(event.key() == GLFW.GLFW_KEY_LEFT ? -1 : 1);
+        if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT) {
+            step(key == GLFW.GLFW_KEY_LEFT ? -1 : 1);
             return true;
         }
         return super.keyPressed(event);
+    }
+
+    @Override
+    public void removed() {
+        super.removed();
+        SkinLookup.releaseTextures();
     }
 }

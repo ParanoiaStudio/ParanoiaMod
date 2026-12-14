@@ -67,40 +67,47 @@ public final class Config {
             if (root.has("settings")) readSettings(root.getAsJsonObject("settings"));
             if (root.has("boost")) Boost.read(root.getAsJsonObject("boost"));
             if (root.has("friends")) Friends.read(root.getAsJsonArray("friends"));
-            for (Module m : Modules.ALL) {
-                if (!root.has(m.id) || !root.get(m.id).isJsonObject()) continue;
-                try {
-                JsonObject o = root.getAsJsonObject(m.id);
-                if (o.has("enabled")) m.enabled = o.get("enabled").getAsBoolean();
-                if (o.has("key")) m.key = o.get("key").getAsInt();
-                if (o.has("opts")) {
-                    JsonObject op = o.getAsJsonObject("opts");
-                    for (String k : op.keySet()) {
-                        try {
-                            m.opts.put(k, op.get(k).getAsDouble());
-                        } catch (Exception ignored) {
-                        }
-                    }
-                }
-                m.toggleAnim = m.enabled ? 1f : 0f;
-                if (m instanceof HudModule h) {
-                    if (o.has("x")) h.x = clamp(o.get("x").getAsFloat());
-                    if (o.has("y")) h.y = clamp(o.get("y").getAsFloat());
-                    if (o.has("scale")) h.scale = Math.max(0.5f, Math.min(3f, o.get("scale").getAsFloat()));
-                    if (o.has("icon")) h.showIcon = o.get("icon").getAsBoolean();
-                    if (o.has("label")) h.showLabel = o.get("label").getAsBoolean();
-                    if (o.has("bg")) h.showBg = o.get("bg").getAsBoolean();
-                    if (o.has("color")) h.colorMode = o.get("color").getAsInt();
-                }
-                } catch (Exception e) {
-                    // une entrée abîmée ne fait pas perdre les autres
-                    Aurora.LOGGER.warn("Module ignoré dans la config : {}", m.id);
-                }
-            }
+            loaded = root;
+            for (Module m : Modules.ALL) applyModule(m);
             return true;
         } catch (Exception e) {
             Aurora.LOGGER.warn("Impossible de lire {}", file, e);
             return false;
+        }
+    }
+
+    /** Last file read: modules registered later (class loaded after load()) still get their saved state. */
+    private static JsonObject loaded;
+
+    public static void applyModule(Module m) {
+        JsonObject root = loaded;
+        if (root == null || !root.has(m.id) || !root.get(m.id).isJsonObject()) return;
+        try {
+            JsonObject o = root.getAsJsonObject(m.id);
+            if (o.has("enabled")) m.enabled = o.get("enabled").getAsBoolean();
+            if (o.has("key")) m.key = o.get("key").getAsInt();
+            if (o.has("opts")) {
+                JsonObject op = o.getAsJsonObject("opts");
+                for (String k : op.keySet()) {
+                    try {
+                        m.opts.put(k, op.get(k).getAsDouble());
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+            m.toggleAnim = m.enabled ? 1f : 0f;
+            if (m instanceof HudModule h) {
+                if (o.has("x")) h.x = clamp(o.get("x").getAsFloat());
+                if (o.has("y")) h.y = clamp(o.get("y").getAsFloat());
+                if (o.has("scale")) h.scale = Math.max(0.5f, Math.min(3f, o.get("scale").getAsFloat()));
+                if (o.has("icon")) h.showIcon = o.get("icon").getAsBoolean();
+                if (o.has("label")) h.showLabel = o.get("label").getAsBoolean();
+                if (o.has("bg")) h.showBg = o.get("bg").getAsBoolean();
+                if (o.has("color")) h.colorMode = o.get("color").getAsInt();
+            }
+        } catch (Exception e) {
+            // une entrée abîmée ne fait pas perdre les autres
+            Aurora.LOGGER.warn("Module ignoré dans la config : {}", m.id);
         }
     }
 
@@ -112,6 +119,8 @@ public final class Config {
             return;
         }
         JsonObject root = new JsonObject();
+        // entries of modules not registered yet are kept as read, not dropped
+        if (loaded != null) for (String k : loaded.keySet()) if (Modules.byId(k) == null && loaded.get(k).isJsonObject() && !k.equals("settings") && !k.equals("boost")) root.add(k, loaded.get(k));
         for (Module m : Modules.ALL) {
             JsonObject o = new JsonObject();
             o.addProperty("enabled", m.enabled || gg.aurora.module.PerfModules.pausedByAdaptive(m) || gg.aurora.FairPlay.restoring(m));

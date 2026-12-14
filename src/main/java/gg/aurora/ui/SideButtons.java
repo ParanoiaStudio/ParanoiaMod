@@ -6,11 +6,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.world.entity.player.PlayerSkin;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -22,6 +24,7 @@ import java.util.function.Supplier;
  * Flashback and Essential do it: vanilla buttons keep their place and their action.
  * <p>
  * Left side: the client (menu, wardrobe, mods, skins). Right side: people and sharing (friends, host, pictures), 3 and 3.
+ * The skins button shows the head of the skin I wear instead of an icon.
  * Each button takes the first free slot next to a column row; a slot covered by another mod's widget
  * (Mod Menu, Flashback, Essential...) is skipped, first by moving one step outwards, then to the next row.
  * The real widget is a vanilla Button that draws nothing (click, keyboard focus and narration for free); the look is
@@ -32,6 +35,7 @@ public final class SideButtons {
 
     private static final int SIZE = 20, GAP = 4, STEP = SIZE + GAP;
 
+    /** icon null: the button draws my current skin's head. */
     private record Spec(String icon, String label, boolean left, Supplier<Screen> open) {}
 
     private static final class Side extends Button {
@@ -64,7 +68,7 @@ public final class SideButtons {
         if (!both) specs.add(new Spec(Icons.GHOST, "Paranoia Client", true, () -> new ClickGuiScreen(screen)));
         specs.add(new Spec(Icons.ARMOR, "Wardrobe", true, () -> new WardrobeScreen(screen)));
         if (!both) specs.add(new Spec(Icons.LAYERS, "Mods", true, () -> new ModsScreen(screen)));
-        specs.add(new Spec(Icons.PERSON, "Skins", true, () -> new SkinScreen(screen)));
+        specs.add(new Spec(null, "Skins", true, () -> new SkinScreen(screen)));
         specs.add(new Spec(Icons.FRIENDS, "Friends", false, () -> new FriendsScreen(screen)));
         if (gg.aurora.Host.canHost()) specs.add(new Spec(Icons.GLOBE, "Host", false, () -> new HostScreen(screen)));
         specs.add(new Spec(Icons.IMAGE, "Pictures", false, () -> new PicturesScreen(screen)));
@@ -79,7 +83,7 @@ public final class SideButtons {
         specs.add(new Spec(Icons.ARMOR, "Wardrobe", true, () -> new WardrobeScreen(screen)));
         if (!both || !net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("modmenu"))
             specs.add(new Spec(Icons.LAYERS, "Mods", true, () -> new ModsScreen(screen)));
-        specs.add(new Spec(Icons.PERSON, "Skins", true, () -> new SkinScreen(screen)));
+        specs.add(new Spec(null, "Skins", true, () -> new SkinScreen(screen)));
         specs.add(new Spec(Icons.FRIENDS, "Friends", false, () -> new FriendsScreen(screen)));
         if (gg.aurora.Host.available()) specs.add(new Spec(Icons.GLOBE, "Host world", false, () -> {
             gg.aurora.Host.hostNextWorld();
@@ -90,6 +94,7 @@ public final class SideButtons {
     }
 
     private static void attach(Screen screen, List<Spec> specs) {
+        lookup = null; // the profile may have its textures by now (title screen right after launch)
         List<Side> mine = new ArrayList<>();
         for (Spec s : specs) mine.add(new Side(s));
         List<AbstractWidget> buttons = Screens.getButtons(screen);
@@ -169,11 +174,26 @@ public final class SideButtons {
             Draw.rrect(g, x, y, SIZE, SIZE, 6, Draw.withAlpha(Draw.lerpColor(Theme.TILE, bgOn, e), 0.92f + 0.08f * e));
             Draw.ring(g, x, y, SIZE, SIZE, 6, Draw.withAlpha(0xFFFFFF, 0.10f * (1 - e)));
             int fg = Draw.lerpColor(Theme.TEXT, 0x000000, e);
-            Draw.icon(g, b.spec.icon, x + SIZE / 2f, y + SIZE / 2f, 11, Draw.withAlpha(fg, 1f));
+            if (b.spec.icon != null) Draw.icon(g, b.spec.icon, x + SIZE / 2f, y + SIZE / 2f, 11, Draw.withAlpha(fg, 1f));
+            else {
+                PlayerSkin skin = mySkin();
+                if (skin != null) PlayerFaceRenderer.draw(g, skin, b.getX() + 3, b.getY() + 3, SIZE - 6);
+                else Draw.icon(g, Icons.PERSON, x + SIZE / 2f, y + SIZE / 2f, 11, Draw.withAlpha(fg, 1f));
+            }
             if (b.isFocused() && !b.isHovered()) Draw.ring(g, x - 1.5f, y - 1.5f, SIZE + 3, SIZE + 3, 7.5f, Draw.withAlpha(Theme.accent(), 0.9f));
             if (on) tip = b;
         }
         if (tip != null) tooltip(g, screen, tip);
+    }
+
+    private static Supplier<PlayerSkin> lookup;
+
+    /** The skin I wear right now, as SkinScreen shows it: in game the player's (Paranoia skin included), else the account's + Settings.skin. */
+    private static PlayerSkin mySkin() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) return mc.player.getSkin();
+        if (lookup == null) lookup = mc.getSkinManager().createLookup(mc.getGameProfile(), false);
+        return gg.aurora.Skins.mine(lookup.get());
     }
 
     /** Label pill on the outer side of the button; flipped inwards when it does not fit on screen. */
