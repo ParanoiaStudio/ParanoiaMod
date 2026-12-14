@@ -216,21 +216,30 @@ async function profile(req, env, user) {
 }
 
 /** Profils publics des joueurs demandés qui ont le mod (sans session). */
+/**
+ * Profils publics de ces joueurs. Avec since (heure serveur d'une réponse précédente), seulement ceux modifiés
+ * depuis : le client vérifie souvent sans tout recharger. now = point de départ de la prochaine vérification.
+ */
 export async function lookupProfiles(req, env) {
+  const now = Date.now();
   const b = await body(req);
   const list = Array.isArray(b.uuids) ? b.uuids : [];
   const wanted = [...new Set(list.map((u) => String(u).toLowerCase().replace(/-/g, "")))].filter((u) => UUID.test(u)).slice(0, 100);
-  if (!wanted.length) return json({ profiles: {} });
+  if (!wanted.length) return json({ profiles: {}, now });
+  const since = Number.isFinite(b.since) && b.since > 0 ? b.since : 0;
   const marks = wanted.map((_, i) => `?${i + 1}`).join(",");
-  const rows = await env.DB.prepare(`SELECT uuid, data, updated FROM profiles WHERE uuid IN (${marks})`).bind(...wanted).all();
+  const rows = since
+    ? await env.DB.prepare(`SELECT uuid, data, updated FROM profiles WHERE uuid IN (${marks}) AND updated > ?${wanted.length + 1}`).bind(...wanted, since).all()
+    : await env.DB.prepare(`SELECT uuid, data, updated FROM profiles WHERE uuid IN (${marks})`).bind(...wanted).all();
   const profiles = {};
-  const discord = await discordInfo(env, wanted).catch(() => ({}));
+  if (!rows.results.length) return json({ profiles, now });
+  const discord = await discordInfo(env, rows.results.map((r) => r.uuid)).catch(() => ({}));
   for (const r of rows.results) {
     try {
       profiles[r.uuid] = { ...JSON.parse(r.data), updated: r.updated, discord: discord[r.uuid] || null };
     } catch {}
   }
-  return json({ profiles });
+  return json({ profiles, now });
 }
 
 const MODES = ["static", "scroll", "pulse", "wave"];

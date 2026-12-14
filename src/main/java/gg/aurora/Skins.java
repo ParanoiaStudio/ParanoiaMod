@@ -257,6 +257,7 @@ public final class Skins {
 
     private static void changed() {
         Config.save();
+        Media.sharedSkinCode(); // l'envoi du PNG commence tout de suite, pas à la publication du profil
         NametagSync.markDirty();
         if (Settings.skinMojang && !Settings.skin.isEmpty() && onRemoteServer(Minecraft.getInstance())) {
             Toasts.push(Icons.INFO, "Skin", "Mod players see it now, everyone else after you leave this server", false);
