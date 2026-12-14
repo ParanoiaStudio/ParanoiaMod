@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import gg.aurora.Aurora;
 import gg.aurora.render.FxRender;
+import gg.aurora.ui.CrosshairArt;
 import gg.aurora.ui.Draw;
 import gg.aurora.ui.Icons;
 import gg.aurora.ui.Rows;
@@ -61,37 +62,64 @@ public final class VisualModules {
     // ===================================================================== Draw Crosshair
 
     public static final String[] CROSS_STYLES = {"Cross", "Dot", "Cross + dot", "Circle", "Circle + dot", "T", "Chevron", "Custom drawing"};
+    public static final int CUSTOM = CROSS_STYLES.length - 1;
 
     public static final Module CROSSHAIR = Modules.register(new Module("draw_crosshair", "Draw Crosshair", Category.VISUALS, Icons.TARGET, false))
             .withSettings(() -> List.of(
-                    new Rows.Button("Open the crosshair editor", "Ready templates + 16 / 32 / 64 grid to draw", Icons.WAND, () -> {
+                    new Rows.Button("Open the crosshair editor", "Draw, target shape, colors, templates, presets", Icons.WAND, () -> {
                         var mc = Minecraft.getInstance();
                         mc.setScreen(new gg.aurora.ui.CrosshairScreen(mc.screen));
-                    }),
-                    new Rows.Choice("Shape", CROSS_STYLES, () -> (int) VisualModules.CROSSHAIR.opt("style", 2),
-                            i -> VisualModules.CROSSHAIR.set("style", i)),
-                    new Rows.ColorRow("Color", () -> (int) VisualModules.CROSSHAIR.opt("color", 0xFFFFFF),
-                            v -> VisualModules.CROSSHAIR.set("color", v & 0xFFFFFF)),
-                    new Rows.Toggle("Color on a target", "Changes color when aiming at an entity",
-                            () -> VisualModules.CROSSHAIR.flag("onTarget", true), v -> VisualModules.CROSSHAIR.set("onTarget", v)),
-                    new Rows.ColorRow("Color on target", () -> (int) VisualModules.CROSSHAIR.opt("targetColor", 0xFF4A5A),
-                            v -> VisualModules.CROSSHAIR.set("targetColor", v & 0xFFFFFF)),
-                    new Rows.Slider("Size", null, 1, 12, 0.5, () -> VisualModules.CROSSHAIR.opt("size", 4),
-                            v -> VisualModules.CROSSHAIR.set("size", v), v -> String.format(Locale.ROOT, "%.1f", v)),
-                    new Rows.Slider("Gap", null, 0, 8, 0.5, () -> VisualModules.CROSSHAIR.opt("gap", 2),
-                            v -> VisualModules.CROSSHAIR.set("gap", v), v -> String.format(Locale.ROOT, "%.1f", v)),
-                    new Rows.Slider("Thickness", null, 0.5, 3, 0.25, () -> VisualModules.CROSSHAIR.opt("thick", 1),
-                            v -> VisualModules.CROSSHAIR.set("thick", v), v -> String.format(Locale.ROOT, "%.2f", v)),
-                    new Rows.Slider("Drawing size", "Hand-drawn crosshair", 8, 64, 1, () -> VisualModules.CROSSHAIR.opt("drawSize", 16),
-                            v -> VisualModules.CROSSHAIR.set("drawSize", v), v -> Math.round(v) + " px"),
-                    new Rows.Toggle("Outline", "Dark edge to stay readable", () -> VisualModules.CROSSHAIR.flag("outline", true),
-                            v -> VisualModules.CROSSHAIR.set("outline", v)),
-                    new Rows.Toggle("Dynamic", "Spreads when running and hitting", () -> VisualModules.CROSSHAIR.flag("dynamic", false),
-                            v -> VisualModules.CROSSHAIR.set("dynamic", v)),
-                    new Rows.Toggle("Attack cooldown", "Small bar under the crosshair", () -> VisualModules.CROSSHAIR.flag("cooldown", true),
-                            v -> VisualModules.CROSSHAIR.set("cooldown", v))));
+                    })));
 
     private static float crossSpread;
+
+    /** Aiming at what the Target tab reacts to: players only, or any entity. */
+    private static boolean aiming(Minecraft mc) {
+        return mc.hitResult instanceof EntityHitResult e && (CROSSHAIR.opt("tMode", 1) == 1 || e.getEntity() instanceof Player);
+    }
+
+    /** Drawing shown right now, or null when a built-in shape is drawn. */
+    public static CrosshairArt artFor(boolean aiming) {
+        if (aiming && CROSSHAIR.flag("tShape", false) && CrosshairArt.TARGET.ready() && !CrosshairArt.TARGET.blank) return CrosshairArt.TARGET;
+        // no drawing yet: never leave the screen without a crosshair (the built-in cross takes over)
+        return CROSSHAIR.opt("style", 2) == CUSTOM && CrosshairArt.MAIN.ready() && !CrosshairArt.MAIN.blank ? CrosshairArt.MAIN : null;
+    }
+
+    private static int crossColor(boolean recolor) {
+        return 0xFF000000 | (recolor ? (int) CROSSHAIR.opt("targetColor", 0xFF4A5A) : (int) CROSSHAIR.opt("color", 0xFFFFFF));
+    }
+
+    /** Built-in shape index to draw (the custom style falls back to cross + dot when there is no drawing). */
+    private static int vectorStyle() {
+        int s = (int) CROSSHAIR.opt("style", 2);
+        return s == CUSTOM ? 2 : s;
+    }
+
+    /** Rotates what follows around (cx, cy); returns true when a matrix was pushed. */
+    private static boolean pushRot(GuiGraphics g, float cx, float cy, float deg) {
+        if (deg == 0) return false;
+        g.pose().pushMatrix();
+        g.pose().translate(cx, cy);
+        g.pose().rotate((float) Math.toRadians(deg));
+        g.pose().translate(-cx, -cy);
+        return true;
+    }
+
+    /**
+     * Taille du dessin en pixels réels : un multiple entier de la grille (chaque case = autant de pixels, rien
+     * d'étiré de travers). En grille impaire, la parité suit celle de la fenêtre : marges égales des deux côtés.
+     */
+    private static int artPx(CrosshairArt art, float ds, float scale, int winW) {
+        int n = art.size, k = Math.max(1, Math.round(ds * scale / n));
+        if ((n & 1) == 1 && ((winW - k * n) & 1) != 0) k++;
+        return k * n;
+    }
+
+    private static void drawArt(GuiGraphics g, CrosshairArt art, float x, float y, float s, int tint, float rot) {
+        boolean r = pushRot(g, x + s / 2, y + s / 2, rot);
+        Draw.image(g, art.tex, x, y, s, s, art.size, art.size, 0, 0, art.size, art.size, tint);
+        if (r) g.pose().popMatrix();
+    }
 
     /** Dessine le viseur. Retourne false si le viseur vanilla doit être gardé (écran de debug). */
     public static boolean drawCrosshair(GuiGraphics g) {
@@ -101,10 +129,11 @@ public final class VisualModules {
         if (mc.gameMode != null && mc.gameMode.getPlayerMode() == net.minecraft.world.level.GameType.SPECTATOR
                 && !(mc.hitResult instanceof EntityHitResult)) return true;
         Module m = CROSSHAIR;
-        int style = (int) m.opt("style", 2);
-        boolean target = m.flag("onTarget", true) && mc.hitResult instanceof EntityHitResult;
-        int col = 0xFF000000 | (target ? (int) m.opt("targetColor", 0xFF4A5A) : (int) m.opt("color", 0xFFFFFF));
-        float size = (float) m.opt("size", 4), gap = (float) m.opt("gap", 2), th = (float) m.opt("thick", 1);
+        boolean aim = aiming(mc), recolor = aim && m.flag("onTarget", true);
+        int col = crossColor(recolor);
+        // « Size » de l'éditeur : échelle commune aux dessins et aux formes intégrées (16 px = 1.0x)
+        float sc = (float) m.opt("drawSize", 16) / 16f;
+        float size = (float) m.opt("size", 4) * sc, gap = (float) m.opt("gap", 2) * sc, th = (float) m.opt("thick", 1) * sc;
         if (m.flag("dynamic", false)) {
             LocalPlayer p = mc.player;
             float want = (p.isSprinting() ? 2.5f : 0) + (p.getDeltaMovement().horizontalDistanceSqr() > 0.003 ? 1.2f : 0)
@@ -118,29 +147,28 @@ public final class VisualModules {
         // une épaisseur nette : guiWidth()/2 se décale dès que la fenêtre n'est pas un multiple de l'échelle
         var win = mc.getWindow();
         float scale = (float) win.getGuiScale();
+        float rot = (float) m.opt("rot", 0);
+        // décalage en pixels réels entiers : le viseur reste net
+        float ox = Math.round((float) m.opt("ox", 0) * scale) / scale, oy = Math.round((float) m.opt("oy", 0) * scale) / scale;
         int thPx = Math.max(1, Math.round(th * scale));
-        float cx = (float) (Math.round(win.getWidth() / 2.0 - thPx / 2.0) + thPx / 2.0) / scale;
-        float cy = (float) (Math.round(win.getHeight() / 2.0 - thPx / 2.0) + thPx / 2.0) / scale;
+        float cx = (float) (Math.round(win.getWidth() / 2.0 - thPx / 2.0) + thPx / 2.0) / scale + ox;
+        float cy = (float) (Math.round(win.getHeight() / 2.0 - thPx / 2.0) + thPx / 2.0) / scale + oy;
         th = thPx / scale;
         gap = Math.round(gap * scale) / scale;
         size = Math.max(1, Math.round(size * scale)) / scale;
-        if (style == CROSS_STYLES.length - 1 && !gg.aurora.ui.CrosshairArt.ready()) style = 2; // no drawing yet: never leave the screen without a crosshair
-        if (style == CROSS_STYLES.length - 1) {
+        CrosshairArt art = artFor(aim);
+        if (art != null) {
             // dessin perso : l'image telle que dessinée, centrée
-            {
-                int n = gg.aurora.ui.CrosshairArt.size;
-                float ds = (float) m.opt("drawSize", 16) + (m.flag("dynamic", false) ? crossSpread * 2 : 0);
-                int tintCol = target ? col : 0xFFFFFFFF;
-                // whole pixels, same parity as the window: identical margins on both sides
-                int p = Math.max(1, Math.round(ds * scale));
-                if (((win.getWidth() - p) & 1) != 0) p++;
-                ds = p / scale;
-                float ix = ((win.getWidth() - p) / 2) / scale, iy = ((win.getHeight() - p) / 2) / scale;
-                Draw.image(g, gg.aurora.ui.CrosshairArt.TEX, ix, iy, ds, ds, n, n, 0, 0, n, n, tintCol);
-                size = ds / 2 - gap;
-            }
+            float ds = (float) m.opt("drawSize", 16) + (m.flag("dynamic", false) ? crossSpread * 2 : 0);
+            int p = artPx(art, ds, scale, win.getWidth());
+            ds = p / scale;
+            float ix = ((win.getWidth() - p) / 2) / scale + ox, iy = ((win.getHeight() - p) / 2) / scale + oy;
+            drawArt(g, art, ix, iy, ds, recolor ? col : 0xFFFFFFFF, rot);
+            size = ds / 2 - gap;
         } else {
-            shape(g, cx, cy, style, col, size, gap, th, m.flag("outline", true), 1 / scale);
+            boolean r = pushRot(g, cx, cy, rot);
+            shape(g, cx, cy, vectorStyle(), col, size, gap, th, m.flag("outline", true), 1 / scale);
+            if (r) g.pose().popMatrix();
         }
         if (m.flag("cooldown", true) && mc.options.attackIndicator().get() != AttackIndicatorStatus.OFF) {
             float k = mc.player.getAttackStrengthScale(0);
@@ -151,6 +179,30 @@ public final class VisualModules {
             }
         }
         return true;
+    }
+
+    /** Aperçu de l'éditeur : le viseur tel qu'en jeu (taille réelle, rotation, décalage), centré en (cx, cy). */
+    public static void previewCrosshair(GuiGraphics g, float cx, float cy, boolean aim) {
+        Module m = CROSSHAIR;
+        float px = 1f / (float) Minecraft.getInstance().getWindow().getGuiScale();
+        boolean recolor = aim && m.flag("onTarget", true);
+        int col = crossColor(recolor);
+        float rot = (float) m.opt("rot", 0);
+        cx += (float) m.opt("ox", 0);
+        cy += (float) m.opt("oy", 0);
+        CrosshairArt art = artFor(aim);
+        if (art != null) {
+            var win = Minecraft.getInstance().getWindow();
+            int p = artPx(art, (float) m.opt("drawSize", 16), 1 / px, win.getWidth());
+            // coin sur un pixel réel entier, comme en jeu
+            float x0 = Math.round(cx / px - p / 2f) * px, y0 = Math.round(cy / px - p / 2f) * px;
+            drawArt(g, art, x0, y0, p * px, recolor ? col : 0xFFFFFFFF, rot);
+            return;
+        }
+        boolean r = pushRot(g, cx, cy, rot);
+        float k = (float) m.opt("drawSize", 16) / 16f;
+        shape(g, cx, cy, vectorStyle(), col, (float) m.opt("size", 4) * k, (float) m.opt("gap", 2) * k, (float) m.opt("thick", 1) * k, m.flag("outline", true), px);
+        if (r) g.pose().popMatrix();
     }
 
     /** Aperçu d'une forme (éditeur de viseur), à l'échelle donnée. */

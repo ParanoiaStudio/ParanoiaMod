@@ -875,6 +875,10 @@ public class ClickGuiScreen extends Screen {
                     boolean on = !favorites().contains(m.id);
                     setFavorite(m.id, on);
                     click(on ? 1.4f : 0.8f);
+                } else if (m == gg.aurora.module.VisualModules.CROSSHAIR) {
+                    // the crosshair has its own full editor instead of the settings drawer
+                    click(1.1f);
+                    minecraft.setScreen(new CrosshairScreen(minecraft.screen));
                 } else {
                     select(m == selected ? null : m, true);
                     // visual modules open on their live preview; the module stays as it was (on or off)
