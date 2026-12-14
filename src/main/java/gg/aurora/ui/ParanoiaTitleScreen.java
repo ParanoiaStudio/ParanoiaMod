@@ -22,11 +22,9 @@ import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.client.multiplayer.ServerStatusPinger;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.network.EventLoopGroupHolder;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.PlayerSkin;
@@ -768,6 +766,7 @@ public class ParanoiaTitleScreen extends Screen {
         Draw.rrect(g, x, y, w, h, 14, Draw.withAlpha(Theme.TILE, a));
         float px = x + 14;
         title(g, "Recent", px, y + 12, 0.36f, Draw.withAlpha(Theme.TEXT, a));
+        viewAll(g, x + w - 6, y + 8, mx, my, a);
         float ly = y + 32, inner = w - 20, room = y + h - 10 - ly;
         List<Recent> rec = recents();
         if (rec.isEmpty()) {
@@ -780,6 +779,21 @@ public class ParanoiaTitleScreen extends Screen {
         for (int i = 0; i < rec.size() && ly + rowH <= y + h - 8; i++, ly += rowH + 4) {
             recentRow(g, "recent" + i, x + 10, ly, inner, rowH, rec.get(i), mx, my, a);
         }
+    }
+
+    /**
+     * « View all » dans l'en-tête de la carte : lien discret (texte gris, pilule au survol) vers la liste Multijoueur.
+     * right = bord droit, y = haut de la pilule (centrée sur les capitales du titre).
+     */
+    private void viewAll(GuiGraphics g, float right, float y, int mx, int my, float a) {
+        String label = "View all";
+        float sc = 0.9f, h = 16, w = Draw.width(label, sc) + 16, x = right - w;
+        boolean on = entered && enterT >= 1 && mx >= x && mx <= x + w && my >= y && my <= y + h;
+        float e = hv("recentAll", on);
+        if (e > 0.01f) Draw.rrect(g, x, y, w, h, h / 2, Draw.withAlpha(Theme.ROW_HOVER, e * a));
+        Draw.text(g, label, x + 8, y + h / 2 - 4 * sc + 0.5f, sc, Draw.withAlpha(Draw.lerpColor(Theme.TEXT_DIM, Theme.TEXT, e), a));
+        focusRing(g, "recentAll", x, y, w, h, h / 2, a);
+        addHit("recentAll", x, y, w, h, this::openMultiplayer);
     }
 
     /**
@@ -1120,11 +1134,11 @@ public class ParanoiaTitleScreen extends Screen {
         // minimaliste : le joueur est déjà en place, pas de marche
         arrived = Settings.menuAnim <= 1;
         if (arrived) bodyYaw = FACING;
-        if (Settings.sounds) minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, 1.2f, 0.9f));
+        Sfx.open();
     }
 
     private void activate(Hit hit) {
-        if (Settings.sounds) minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1f, 0.3f));
+        Sfx.click(1f);
         hit.action().run();
     }
 

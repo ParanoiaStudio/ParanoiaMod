@@ -7,9 +7,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -320,8 +318,7 @@ public abstract class SubScreen extends Screen {
     }
 
     protected void click(float pitch) {
-        if (!Settings.sounds) return;
-        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), pitch, 0.3f));
+        Sfx.click(pitch);
     }
 
     protected static boolean inside(double mx, double my, float x, float y, float w, float h) {

@@ -46,6 +46,7 @@ public final class Modules {
 
     private static <T extends Module> T add(T m) {
         ALL.add(m);
+        gg.aurora.Config.applyModule(m); // classes loaded after Config.load() would otherwise start at defaults
         return m;
     }
 

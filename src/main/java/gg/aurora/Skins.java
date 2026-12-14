@@ -23,7 +23,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -48,6 +47,8 @@ public final class Skins {
     private static final Map<String, PlayerSkin> LOADED = new ConcurrentHashMap<>();
     private static final java.util.Set<String> BROKEN = ConcurrentHashMap.newKeySet();
     private static int seq;
+    /** Nom choisi par le joueur pour chaque skin (le fichier garde son nom) : config/aurora/skins/names.json. */
+    private static final Map<String, String> LABELS = new ConcurrentHashMap<>();
 
     static {
         scan();
@@ -75,7 +76,10 @@ public final class Skins {
         return out;
     }
 
-    /** Bibliothèque : les derniers portés d'abord, puis les autres du plus récent import au plus ancien. */
+    /**
+     * Bibliothèque dans son ordre rangé (Settings.skinRecent, gardé tel quel), puis les skins jamais rangés, du plus
+     * récent import au plus ancien. Porter un skin ne le déplace pas ; un nouvel import arrive en tête.
+     */
     public static List<String> library() {
         List<String> all = saved, out = new ArrayList<>();
         for (String n : split(Settings.skinRecent)) if (all.contains(n)) out.add(n);
@@ -100,13 +104,59 @@ public final class Skins {
         Config.save();
     }
 
-    /** Le skin porté passe en tête des récents (30 au plus). */
-    private static void worn(String name) {
-        List<String> r = split(Settings.skinRecent);
-        r.remove(name);
-        r.add(0, name);
-        while (r.size() > 30) r.remove(r.size() - 1);
-        Settings.skinRecent = String.join(",", r);
+    // ===================================================================== noms affichés
+
+    private static Path labelsFile() {
+        return folder().resolve("names.json");
+    }
+
+    private static void loadLabels() {
+        LABELS.clear();
+        try {
+            Path f = labelsFile();
+            if (!Files.isRegularFile(f)) return;
+            JsonObject o = GSON.fromJson(Files.readString(f, StandardCharsets.UTF_8), JsonObject.class);
+            if (o != null) for (var e : o.entrySet()) if (e.getValue().isJsonPrimitive()) LABELS.put(e.getKey(), e.getValue().getAsString());
+        } catch (Exception e) {
+            Aurora.LOGGER.warn("Skins : noms illisibles : {}", e.toString());
+        }
+    }
+
+    private static void saveLabels() {
+        JsonObject o = new JsonObject();
+        for (var e : new java.util.TreeMap<>(LABELS).entrySet()) o.addProperty(e.getKey(), e.getValue());
+        try {
+            Files.createDirectories(folder());
+            Files.writeString(labelsFile(), GSON.toJson(o), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            Aurora.LOGGER.warn("Skins : noms non enregistrés : {}", e.toString());
+        }
+    }
+
+    /** Nom affiché d'un skin enregistré : celui choisi par le joueur, sinon le nom du fichier. */
+    public static String label(String name) {
+        String l = name == null ? null : LABELS.get(name);
+        return l != null ? l : name;
+    }
+
+    /** Renomme un skin (32 caractères au plus). Vide = revient au nom du fichier. */
+    public static void rename(String name, String label) {
+        if (file(name) == null) return;
+        String l = label == null ? "" : label.strip().replaceAll("\\s+", " ");
+        if (l.length() > 32) l = l.substring(0, 32).strip();
+        if (l.isEmpty() || l.equals(name)) LABELS.remove(name);
+        else LABELS.put(name, l);
+        saveLabels();
+    }
+
+    /**
+     * Fige l'ordre de la bibliothèque d'avant l'import (order) ; un nouveau skin arrive en tête, un skin remplacé
+     * garde sa place.
+     */
+    private static void placeNew(String name, List<String> order) {
+        List<String> o = new ArrayList<>(order);
+        if (!o.contains(name)) o.add(0, name);
+        Settings.skinRecent = String.join(",", o);
     }
 
     public static void scan() {
@@ -127,6 +177,7 @@ public final class Skins {
             if (n.matches("[a-z0-9_-]{1,32}")) out.add(n);
         }
         saved = List.copyOf(out);
+        loadLabels();
     }
 
     private static long stamp(Path p) {
@@ -220,7 +271,6 @@ public final class Skins {
         Settings.skin = name == null ? "" : name;
         PlayerSkin s = name == null || name.isEmpty() ? null : of(name);
         if (s != null) Settings.skinSlim = s.model() == PlayerModelType.SLIM;
-        if (!Settings.skin.isEmpty()) worn(Settings.skin);
         changed();
     }
 
@@ -251,6 +301,7 @@ public final class Skins {
         recent.remove(name);
         Settings.skinFavorites = String.join(",", favs);
         Settings.skinRecent = String.join(",", recent);
+        if (LABELS.remove(name) != null) saveLabels();
         scan();
         changed();
     }
@@ -418,56 +469,6 @@ public final class Skins {
         t.start();
     }
 
-    /** Skin actuel d'un autre pseudo Minecraft (API publique Mojang), avec son modèle. */
-    public static void importPlayer(String name) {
-        String n = name == null ? "" : name.trim();
-        if (!n.matches("[A-Za-z0-9_]{1,16}")) {
-            fail("Type a Minecraft username first");
-            return;
-        }
-        Toasts.push(Icons.DOWNLOAD, "Skin", "Looking for " + n + "…", false);
-        Thread t = new Thread(() -> {
-            try {
-                HttpResponse<String> r = HTTP.send(HttpRequest.newBuilder(URI.create("https://api.mojang.com/users/profiles/minecraft/" + n))
-                        .timeout(Duration.ofSeconds(10)).GET().build(), HttpResponse.BodyHandlers.ofString());
-                if (r.statusCode() != 200) {
-                    fail("Unknown username: " + n);
-                    return;
-                }
-                JsonObject who = GSON.fromJson(r.body(), JsonObject.class);
-                String id = who.get("id").getAsString(), exact = who.get("name").getAsString();
-                r = HTTP.send(HttpRequest.newBuilder(URI.create("https://sessionserver.mojang.com/session/minecraft/profile/" + id))
-                        .timeout(Duration.ofSeconds(10)).GET().build(), HttpResponse.BodyHandlers.ofString());
-                if (r.statusCode() != 200) throw new java.io.IOException("profile " + r.statusCode());
-                JsonObject prof = GSON.fromJson(r.body(), JsonObject.class);
-                JsonObject skin = null;
-                for (var e : prof.getAsJsonArray("properties")) {
-                    JsonObject p = e.getAsJsonObject();
-                    if (!"textures".equals(p.get("name").getAsString())) continue;
-                    JsonObject tex = GSON.fromJson(new String(Base64.getDecoder().decode(p.get("value").getAsString()), StandardCharsets.UTF_8), JsonObject.class);
-                    if (tex.has("textures") && tex.getAsJsonObject("textures").has("SKIN")) skin = tex.getAsJsonObject("textures").getAsJsonObject("SKIN");
-                }
-                if (skin == null) {
-                    fail(exact + " uses a default skin");
-                    return;
-                }
-                boolean slim = skin.has("metadata") && skin.getAsJsonObject("metadata").has("model")
-                        && "slim".equals(skin.getAsJsonObject("metadata").get("model").getAsString());
-                String url = skin.get("url").getAsString().replaceFirst("^http://", "https://");
-                if (!url.startsWith("https://textures.minecraft.net/")) throw new java.io.IOException("unexpected skin host");
-                HttpResponse<byte[]> png = HTTP.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10)).GET().build(),
-                        HttpResponse.BodyHandlers.ofByteArray());
-                if (png.statusCode() != 200 || png.body().length > 1 << 20) throw new java.io.IOException("skin " + png.statusCode());
-                add(exact, png.body(), slim);
-            } catch (Exception e) {
-                Aurora.LOGGER.warn("Skin of {} not fetched: {}", n, e.toString());
-                fail("Mojang could not be reached, try again");
-            }
-        }, "Paranoia skin fetch");
-        t.setDaemon(true);
-        t.start();
-    }
-
     /**
      * Un ancien skin Mojang de l'historique (textures.minecraft.net) : copié dans la bibliothèque puis porté, ou
      * simplement porté s'il y est déjà.
@@ -500,6 +501,36 @@ public final class Skins {
         t.start();
     }
 
+    /**
+     * Skin déjà téléchargé par la fenêtre « Add a skin » (pixels 64x64 de {@link SkinLookup}) : enregistré sous
+     * « pseudo_empreinte » puis porté. Le même skin déjà dans la bibliothèque est simplement porté, à sa place.
+     */
+    public static void importPixels(String player, String label, int[] px, boolean slim) {
+        if (px == null || px.length != 64 * 64) {
+            fail("This skin is still loading");
+            return;
+        }
+        String base = player.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "");
+        String name = (base.isEmpty() ? "skin" : base) + "_" + String.format("%06x", java.util.Arrays.hashCode(px) & 0xFFFFFF);
+        if (file(name) != null) {
+            select(name);
+            setSlim(slim);
+            Toasts.push(Icons.CHECK, "Skin", "Now wearing « " + label(name) + " »", false);
+            return;
+        }
+        int[] copy = px.clone();
+        Thread t = new Thread(() -> {
+            try {
+                save(name, Media.png(64, 64, copy), slim, label);
+            } catch (Exception e) {
+                Aurora.LOGGER.warn("Skin not saved", e);
+                fail("This skin could not be saved");
+            }
+        }, "Paranoia skin save");
+        t.setDaemon(true);
+        t.start();
+    }
+
     /** Image copiée (Ctrl+C sur un PNG de skin). */
     public static void importClipboard() {
         CapeImport.Frames f = Media.clipboardImage();
@@ -513,7 +544,7 @@ public final class Skins {
                 fail("A skin is a 64x64 (or 64x32) image");
                 return;
             }
-            save("pasted", Media.png(64, 64, px), slim(px));
+            save("pasted", Media.png(64, 64, px), slim(px), null);
         } catch (Exception e) {
             Aurora.LOGGER.warn("Skin paste failed", e);
             fail("This image could not be read");
@@ -534,24 +565,32 @@ public final class Skins {
             fail("A skin is a 64x64 (or 64x32) image");
             return;
         }
-        save(name, Media.png(64, 64, out), slim != null ? slim : slim(out));
+        save(name, Media.png(64, 64, out), slim != null ? slim : slim(out), null);
     }
 
-    private static void save(String name, byte[] png, boolean slim) throws Exception {
+    /** Enregistre le PNG puis le porte. label : nom affiché d'un nouveau skin (null = nom du fichier). */
+    private static void save(String name, byte[] png, boolean slim, String label) throws Exception {
         String slug = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]+", "_").replaceAll("^_+|_+$", "");
         if (slug.isEmpty()) slug = "skin";
         if (slug.length() > 32) slug = slug.substring(0, 32);
         Files.createDirectories(folder());
+        boolean existed = file(slug) != null;
         Files.write(folder().resolve(slug + ".png"), png);
         String done = slug;
         Minecraft.getInstance().execute(() -> {
+            List<String> before = new ArrayList<>(library()); // l'ordre d'avant l'import
+            if (!existed) before.remove(done);
             unload(done);
             scan();
+            if (label != null && !existed) {
+                LABELS.put(done, label);
+                saveLabels();
+            }
+            placeNew(done, before);
             Settings.skin = done;
             Settings.skinSlim = slim;
-            worn(done);
             changed();
-            Toasts.push(Icons.CHECK, "Skin", "Now wearing « " + done + " »", false);
+            Toasts.push(Icons.CHECK, "Skin", "Now wearing « " + label(done) + " »", false);
         });
     }
 

@@ -75,8 +75,7 @@ public final class MusicModule {
         for (int i = 0; i < 3; i++) {
             if (hit(i, mx, my)) {
                 MediaBridge.send(cmd[i]);
-                Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                        net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 1.2f, 0.25f));
+                gg.aurora.ui.Sfx.click(1.2f);
                 return true;
             }
         }

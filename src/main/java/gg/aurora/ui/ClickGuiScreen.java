@@ -11,9 +11,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -380,6 +378,8 @@ public class ClickGuiScreen extends Screen {
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         // pas de flou : le monde reste visible derrière le panneau, légèrement assombri
         if (WorldPanel.rendering || live) return; // panneau dans le monde, aperçu en direct : fond transparent
+        // hors monde rien n'est dessiné derrière : sans aplat, le framebuffer non vidé transparaît (fond rouge vif)
+        if (!inWorld()) g.fill(0, 0, Math.round(width * zoom) + 1, Math.round(height * zoom) + 1, 0xFF000000 | Theme.BG);
         float p = progress();
         // pendant l'arrivée en 3D, c'est le shader qui assombrit (sinon le fond serait inégal)
         if (cinema() && p < 1 && gg.aurora.render.Panel3D.available()) return;
@@ -1039,8 +1039,7 @@ public class ClickGuiScreen extends Screen {
     }
 
     void click(float pitch) {
-        if (!Settings.sounds) return;
-        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), pitch, 0.3f));
+        Sfx.click(pitch);
     }
 
     static boolean inside(double mx, double my, float x, float y, float w, float h) {

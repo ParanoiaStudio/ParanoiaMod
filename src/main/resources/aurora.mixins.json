@@ -58,6 +58,8 @@
     "RenderSetupAccessor",
     "TextureBindingAccessor",
     "ChatComponentAccessor",
+    "ChatSessionMixins$Login",
+    "ChatSessionMixins$Screen",
     "CameraMixins$Turn",
     "CameraMixins$Rotation",
     "CameraMixins$Scroll",

@@ -64,9 +64,9 @@ public final class ClientModules {
                             i -> ClientModules.CHAT.set("timeFmt", i)),
                     new Rows.ColorRow("Time color", () -> (int) ClientModules.CHAT.opt("timeColor", 0x6E6A80),
                             v -> ClientModules.CHAT.set("timeColor", v & 0xFFFFFF)),
-                    new Rows.Toggle("Right click to copy", "Copies the message to the clipboard", () -> ClientModules.CHAT.flag("copy", true),
+                    new Rows.Toggle("Click to copy", "Click a message to copy it, right click works on links too", () -> ClientModules.CHAT.flag("copy", true),
                             v -> ClientModules.CHAT.set("copy", v)),
-                    new Rows.Toggle("Tabs", "Global · DM · System above the chat", () -> ClientModules.CHAT.flag("tabs", true),
+                    new Rows.Toggle("Tabs", "Global · DM · System · History above the chat", () -> ClientModules.CHAT.flag("tabs", true),
                             v -> ClientModules.CHAT.set("tabs", v)),
                     new Rows.Toggle("Player heads", "Small head next to each message", () -> ClientModules.CHAT.flag("heads", true),
                             v -> ClientModules.CHAT.set("heads", v))));

@@ -10,9 +10,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Files;
@@ -218,7 +216,7 @@ public class CrosshairScreen extends Screen {
     // ===================================================================== rendu
 
     private void click(float pitch) {
-        if (Settings.sounds) minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), pitch, 0.3f));
+        Sfx.click(pitch);
     }
 
     private static boolean in(double mx, double my, float x, float y, float w, float h) {

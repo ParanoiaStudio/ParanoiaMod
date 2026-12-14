@@ -8,9 +8,12 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 
 import java.util.List;
 
-/** Accès à l'état du chat (copie d'un message au clic droit). */
+/** Accès à l'état du chat (copie d'un message au clic, historique restauré, onglet Historique). */
 @Mixin(ChatComponent.class)
 public interface ChatComponentAccessor {
+    @Invoker("addMessageToDisplayQueue")
+    void aurora$display(GuiMessage msg);
+
     @Accessor("trimmedMessages")
     List<GuiMessage.Line> aurora$trimmed();
 
