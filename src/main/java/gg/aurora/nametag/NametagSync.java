@@ -25,8 +25,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Profils cosmétiques partagés entre joueurs du mod (nametag, cape, ailes, aura, halo).
  * Publication : avec la session du serveur Paranoia (clé de profil Mojang, voir Friends).
- * Recherche : joueurs du mod déjà connus toutes les 15 s (pour voir les changements en direct),
- * découverte des autres joueurs de la liste Tab toutes les 60 s.
+ * Recherche : toutes les 2 s, les profils modifiés des joueurs du mod présents (réponse vide s'il n'y a rien de
+ * neuf : un changement de skin ou de cosmétique se voit en direct) ; rechargement complet et découverte des
+ * autres joueurs de la liste Tab toutes les 60 s.
  */
 public final class NametagSync {
     private NametagSync() {}
@@ -53,7 +54,11 @@ public final class NametagSync {
     }
 
     private static final Gson GSON = new Gson();
-    private static final long KNOWN_REFRESH_MS = 15_000, UNKNOWN_REFRESH_MS = 60_000;
+    private static final long KNOWN_REFRESH_MS = 60_000, UNKNOWN_REFRESH_MS = 60_000;
+    /** Marge sur l'heure serveur de la dernière réponse : un profil écrit pendant la requête n'est pas manqué. */
+    private static final long SINCE_MARGIN_MS = 2_000;
+    /** Heure serveur de la dernière recherche (0 = aucune) : point de départ de la vérification des changements. */
+    private static volatile long serverNow;
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
     private static final ExecutorService EXEC = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "Paranoia-Profiles");
@@ -110,6 +115,7 @@ public final class NametagSync {
         if (++ticks % 40 != 0 || mc.getConnection() == null) return;
         long now = System.currentTimeMillis();
         List<UUID> wanted = new ArrayList<>();
+        List<UUID> known = new ArrayList<>();
         UUID self = mc.getUser().getProfileId();
         for (PlayerInfo info : mc.getConnection().getOnlinePlayers()) {
             UUID id = info.getProfile().id();
@@ -117,6 +123,7 @@ public final class NametagSync {
             Entry e = CACHE.get(id);
             long max = e != null && e.profile() != null ? KNOWN_REFRESH_MS : UNKNOWN_REFRESH_MS;
             if (e == null || now - e.fetchedAt() > max) wanted.add(id);
+            else if (e.profile() != null && known.size() < 100) known.add(id);
             if (wanted.size() >= 100) break;
         }
         // les amis aussi (pour la page Amis, même s'ils sont sur un autre serveur)
@@ -124,7 +131,8 @@ public final class NametagSync {
             Entry e = CACHE.get(f.id());
             if ((e == null || now - e.fetchedAt() > UNKNOWN_REFRESH_MS) && wanted.size() < 100 && !wanted.contains(f.id())) wanted.add(f.id());
         }
-        if (!wanted.isEmpty()) lookup(wanted);
+        if (!wanted.isEmpty()) lookup(wanted, 0);
+        else if (!known.isEmpty() && serverNow > 0) lookup(known, serverNow - SINCE_MARGIN_MS);
     }
 
     public static JsonObject ownProfileJson() {
@@ -193,7 +201,8 @@ public final class NametagSync {
         return o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsString() : "";
     }
 
-    private static void lookup(List<UUID> ids) {
+    /** since = 0 : tous ces profils (absent = pas le mod). Sinon seulement ceux modifiés depuis, les autres restent. */
+    private static void lookup(List<UUID> ids, long since) {
         if (!busy.compareAndSet(false, true)) return;
         String url = base();
         EXEC.execute(() -> {
@@ -202,6 +211,7 @@ public final class NametagSync {
                 JsonArray arr = new JsonArray();
                 for (UUID id : ids) arr.add(id.toString().replace("-", ""));
                 body.add("uuids", arr);
+                if (since > 0) body.addProperty("since", since);
                 HttpRequest req = HttpRequest.newBuilder(URI.create(url + "/v2/lookup"))
                         .timeout(Duration.ofSeconds(10))
                         .header("content-type", "application/json")
@@ -210,9 +220,13 @@ public final class NametagSync {
                 HttpResponse<String> res = HTTP.send(req, HttpResponse.BodyHandlers.ofString());
                 long now = System.currentTimeMillis();
                 if (res.statusCode() == 200) {
-                    JsonObject profiles = GSON.fromJson(res.body(), JsonObject.class).getAsJsonObject("profiles");
+                    JsonObject all = GSON.fromJson(res.body(), JsonObject.class);
+                    JsonObject profiles = all.getAsJsonObject("profiles");
+                    // seule une vérification fait avancer le départ : une recherche complète d'autres joueurs ferait manquer un changement
+                    if ((since > 0 || serverNow == 0) && all.has("now") && all.get("now").isJsonPrimitive()) serverNow = all.get("now").getAsLong();
                     for (UUID id : ids) {
                         String key = id.toString().replace("-", "");
+                        if (since > 0 && (profiles == null || !profiles.has(key))) continue;
                         Profile p = null;
                         if (profiles != null && profiles.has(key)) {
                             JsonObject o = profiles.getAsJsonObject(key);
@@ -238,6 +252,7 @@ public final class NametagSync {
     /** Vide le cache (changement de serveur, d'URL…). */
     public static void reset() {
         CACHE.clear();
+        serverNow = 0;
         startupPublished = false;
     }
 }

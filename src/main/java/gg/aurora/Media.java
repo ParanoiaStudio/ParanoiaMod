@@ -486,6 +486,8 @@ public final class Media {
 
     /** Skin déjà envoyé : « nom|date de modification » -> code « u_empreinte ». */
     private static final Map<String, String> SHARED_SKINS = new ConcurrentHashMap<>();
+    /** Dernier code publié : gardé pendant l'envoi d'un nouveau skin, pour ne pas montrer le skin Mojang entre-temps. */
+    private static volatile String lastSharedSkin = "";
     private static final int SKIN_MAX = 64 * 1024;
 
     /**
@@ -504,7 +506,7 @@ public final class Media {
         }
         String key = Settings.skin + "|" + stamp;
         String code = SHARED_SKINS.get(key);
-        if (code != null) return code;
+        if (code != null) return lastSharedSkin = code;
         if (UPLOADING.add("skin|" + key)) {
             EXEC.execute(() -> {
                 try {
@@ -532,7 +534,7 @@ public final class Media {
                 });
             });
         }
-        return "";
+        return lastSharedSkin; // envoi en cours
     }
 
     /**
