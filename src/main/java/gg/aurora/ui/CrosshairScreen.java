@@ -293,7 +293,7 @@ public class CrosshairScreen extends Screen {
             case TARGET -> targetTab(g, mx, my, rx, top, rw, rh, a);
             case COLORS -> colorsTab(g, mx, my, rx, top, rw, rh, a);
             case SETTINGS -> panelAt(g, mx, my, rx, top, rw, rh, a);
-            case TEMPLATES -> templatesTab(g, mx, my, rx, top, rw, a);
+            case TEMPLATES -> templatesTab(g, mx, my, rx, top, rw, rh, a);
             default -> presetsTab(g, mx, my, rx, top, rw, rh, a);
         }
         if (pointer) g.requestCursor(CursorTypes.POINTING_HAND);
@@ -426,7 +426,8 @@ public class CrosshairScreen extends Screen {
         panel.render(g, rpX, rpY, rpW, rpH, mx, my, a);
     }
 
-    private void templatesTab(GuiGraphics g, int mx, int my, float x, float y, float w, float a) {
+    private void templatesTab(GuiGraphics g, int mx, int my, float x, float y, float w, float h, float a) {
+        float bottom = y + h;
         float t = (w - 7 * 5) / 8;
         int style = (int) m.opt("style", 2);
         Draw.text(g, "Built-in shapes", x, y, 0.9f, Draw.withAlpha(Theme.TEXT_DIM, a));
@@ -461,6 +462,9 @@ public class CrosshairScreen extends Screen {
                 click(1.2f);
             }));
         }
+        // le modèle choisi se voit tout de suite, en taille réelle
+        float py = y + 2 * (t + 5) + 5;
+        if (bottom - py >= 30) preview(g, x, py, w, bottom - py, false, "Real size", a);
     }
 
     private void presetsTab(GuiGraphics g, int mx, int my, float x, float y, float w, float h, float a) {

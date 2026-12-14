@@ -86,10 +86,14 @@ public final class CrosshairArt {
         upload();
     }
 
-    /** Change la taille de la grille en gardant le dessin (mise à l'échelle au plus proche). */
+    /**
+     * Change la taille de la grille en gardant le dessin. Chaque case lit la case source sous son centre :
+     * la case centrale reste au centre et le dessin reste symétrique, même après plusieurs allers-retours.
+     */
     public void resize(int n) {
         int[] out = new int[n * n];
-        for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) out[y * n + x] = pixels[(y * size / n) * size + (x * size / n)];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++) out[y * n + x] = pixels[((2 * y + 1) * size / (2 * n)) * size + (2 * x + 1) * size / (2 * n)];
         size = n;
         pixels = out;
     }
