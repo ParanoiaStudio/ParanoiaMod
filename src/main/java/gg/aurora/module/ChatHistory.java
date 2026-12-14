@@ -105,7 +105,7 @@ public final class ChatHistory {
         return Component.literal(raw);
     }
 
-    /** « world:<dossier> » en solo, « server:<ip> » en multijoueur (comme LastPlace). */
+    /** « world:<dossier> » en solo, « server:<ip> » en multijoueur. */
     private static String key(Minecraft mc) {
         var sp = mc.getSingleplayerServer();
         if (sp != null) {

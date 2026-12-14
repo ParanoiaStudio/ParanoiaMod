@@ -38,18 +38,6 @@ public class GameRendererMixin {
         return m;
     }
 
-    /** Menu principal : capture du monde déjà dessiné, avant la main et le HUD. */
-    @Inject(method = "renderItemInHand", at = @At("HEAD"), require = 0)
-    private void aurora$lastPlaceBeforeHand(CallbackInfo ci) {
-        gg.aurora.LastPlace.onWorldRendered();
-    }
-
-    /** Main masquée (F1, spectateur) ou rendu remplacé : la capture se fait en fin de rendu du monde. */
-    @Inject(method = "renderLevel", at = @At("TAIL"), require = 0)
-    private void aurora$lastPlaceAfterLevel(CallbackInfo ci) {
-        gg.aurora.LastPlace.onWorldRendered();
-    }
-
     @Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true)
     private void aurora$noHurtCam(CallbackInfo ci) {
         if (Modules.NO_HURT_CAM.enabled) ci.cancel();
