@@ -47,7 +47,6 @@ final class DragonPet {
             float[] fresh = init(tx, ty, tz);
             System.arraycopy(fresh, 0, s, 0, s.length);
         }
-        // tête : ressort amorti vers l'orbite (mouvement souple, sans à-coups)
         int v = N * 3;
         float w = 3.2f;
         for (int a = 0; a < 3; a++) {
@@ -55,7 +54,6 @@ final class DragonPet {
             s[v + a] += (w * w * (target - s[a]) - 2 * w * s[v + a]) * dt;
             s[a] += s[v + a] * dt;
         }
-        // corps : chaque anneau reste à SEG du précédent (il suit le chemin de la tête)
         for (int i = 1; i < N; i++) {
             int c = i * 3, q = c - 3;
             float dx = s[c] - s[q], dy = s[c + 1] - s[q + 1], dz = s[c + 2] - s[q + 2];
@@ -67,7 +65,6 @@ final class DragonPet {
                 s[c + 2] = s[q + 2] + dz * k;
             }
         }
-        // repères le long du corps (avant = vers la tête)
         for (int i = 0; i < N; i++) {
             int a = Math.max(0, i - 1) * 3, b = Math.min(N - 1, i + 1) * 3;
             T.set(s[a] - s[b], s[a + 1] - s[b + 1], s[a + 2] - s[b + 2]);
@@ -86,7 +83,6 @@ final class DragonPet {
         }
         float ox = (float) cam.x, oy = (float) cam.y, oz = (float) cam.z;
         Mesh m = Mesh.shared(pose.last(), consumers.getBuffer(solidT), light);
-        // ---- corps : tube à 8 faces, dessus vert, ventre doré, écailles en bandes
         for (int i = 0; i < N - 1; i++) {
             int a = i * 3, b = a + 3;
             for (int k = 0; k < 8; k++) {
@@ -96,7 +92,6 @@ final class DragonPet {
                         ring(s, a, i, a1, ox, oy, oz), c0, c0, c1, c1);
             }
         }
-        // ---- crête dorsale
         for (int i = 4; i < N - 4; i += 2) {
             int o = i * 3;
             float r = RAD[i], h = 0.06f * (1 - i / (float) N) + 0.015f;
@@ -105,7 +100,6 @@ final class DragonPet {
             Vector3f tip = at(s, o, FU, r + h, ox, oy, oz).sub(FT[o] * 0.04f, FT[o + 1] * 0.04f, FT[o + 2] * 0.04f);
             m.tri(base0, base1, tip, argb(255, GREEN_DARK), argb(255, GREEN_DARK), argb(255, MANE));
         }
-        // ---- quatre pattes griffues
         for (int leg : new int[]{7, 24}) {
             int o = leg * 3;
             for (int side = -1; side <= 1; side += 2) {
@@ -126,10 +120,8 @@ final class DragonPet {
                 }
             }
         }
-        // ---- tête (repère : x = côté, y = haut, z = avant)
         head(m, s, ox, oy, oz, time);
         if (consumers instanceof MultiBufferSource.BufferSource bs) bs.endBatch(solidT);
-        // yeux lumineux
         Mesh g = Mesh.shared(pose.last(), consumers.getBuffer(glowT), 0xF000F0).additive();
         for (int side = -1; side <= 1; side += 2) {
             Vector3f e = local(s, side * 0.052f, 0.045f, 0.11f, ox, oy, oz);
@@ -181,31 +173,28 @@ final class DragonPet {
                     s[2] - oz + FS[2] * x + FU[2] * y + FT[2] * z);
         }
         int top = argb(255, Mesh.lerp(color, 0xFFFFFF, 0.08f)), side = argb(255, color), under = argb(255, Mesh.shade(argb(255, color), 0.75f));
-        m.quad(c[4], c[5], c[7], c[6], side); // avant
-        m.quad(c[1], c[0], c[2], c[3], side); // arrière
-        m.quad(c[2], c[6], c[7], c[3], top); // dessus
-        m.quad(c[0], c[1], c[5], c[4], under); // dessous
-        m.quad(c[1], c[3], c[7], c[5], side); // côté +x
-        m.quad(c[0], c[4], c[6], c[2], side); // côté -x
+        m.quad(c[4], c[5], c[7], c[6], side);
+        m.quad(c[1], c[0], c[2], c[3], side);
+        m.quad(c[2], c[6], c[7], c[3], top);
+        m.quad(c[0], c[1], c[5], c[4], under);
+        m.quad(c[1], c[3], c[7], c[5], side);
+        m.quad(c[0], c[4], c[6], c[2], side);
     }
 
     private static void head(Mesh m, float[] s, float ox, float oy, float oz, float time) {
-        obox(m, s, 0, 0.02f, 0.03f, 0.07f, 0.055f, 0.07f, GREEN, ox, oy, oz);       // crâne
-        obox(m, s, 0, 0.065f, 0.08f, 0.062f, 0.012f, 0.035f, GREEN_DARK, ox, oy, oz); // arcades
-        obox(m, s, 0, 0.0f, 0.15f, 0.045f, 0.034f, 0.07f, GREEN, ox, oy, oz);       // museau
-        obox(m, s, 0, -0.045f, 0.12f, 0.04f, 0.014f, 0.07f, GOLD, ox, oy, oz);      // mâchoire
-        obox(m, s, 0, 0.02f, 0.222f, 0.03f, 0.02f, 0.008f, GREEN_DARK, ox, oy, oz); // bout du nez
+        obox(m, s, 0, 0.02f, 0.03f, 0.07f, 0.055f, 0.07f, GREEN, ox, oy, oz);
+        obox(m, s, 0, 0.065f, 0.08f, 0.062f, 0.012f, 0.035f, GREEN_DARK, ox, oy, oz);
+        obox(m, s, 0, 0.0f, 0.15f, 0.045f, 0.034f, 0.07f, GREEN, ox, oy, oz);
+        obox(m, s, 0, -0.045f, 0.12f, 0.04f, 0.014f, 0.07f, GOLD, ox, oy, oz);
+        obox(m, s, 0, 0.02f, 0.222f, 0.03f, 0.02f, 0.008f, GREEN_DARK, ox, oy, oz);
         for (int side = -1; side <= 1; side += 2) {
-            // bois ramifiés
             Vector3f b0 = local(s, side * 0.04f, 0.07f, 0.0f, ox, oy, oz), b1 = local(s, side * 0.075f, 0.17f, -0.10f, ox, oy, oz);
             Vector3f b2 = local(s, side * 0.115f, 0.22f, -0.05f, ox, oy, oz), b3 = local(s, side * 0.06f, 0.25f, -0.17f, ox, oy, oz);
             m.rod(b0, b1, 0.016f, 0.011f, argb(255, HORN), argb(255, HORN));
             m.rod(b1, b2, 0.009f, 0.003f, argb(255, HORN), argb(255, CLAW));
             m.rod(b1, b3, 0.009f, 0.003f, argb(255, HORN), argb(255, CLAW));
-            // crocs
             m.rod(local(s, side * 0.028f, -0.03f, 0.19f, ox, oy, oz), local(s, side * 0.028f, -0.065f, 0.19f, ox, oy, oz), 0.006f, 0.001f,
                     argb(255, CLAW), argb(255, CLAW));
-            // moustaches qui flottent vers l'arrière
             Vector3f prev = local(s, side * 0.045f, 0.0f, 0.2f, ox, oy, oz);
             for (int k = 1; k <= 9; k++) {
                 float wave = Mesh.sin(time * 3f + k * 0.7f + side) * 0.025f * k / 9f;
@@ -213,7 +202,6 @@ final class DragonPet {
                 m.rod(prev, next, 0.006f * (1 - k / 11f), 0.006f * (1 - (k + 1) / 11f), argb(255, CLAW), argb(255, CLAW));
                 prev = next;
             }
-            // crinière
             for (int k = 0; k < 4; k++) {
                 Vector3f r0 = local(s, side * 0.05f, 0.03f - k * 0.02f, -0.03f - k * 0.02f, ox, oy, oz);
                 Vector3f r1 = local(s, side * 0.11f, 0.06f - k * 0.03f, -0.11f - k * 0.02f, ox, oy, oz);

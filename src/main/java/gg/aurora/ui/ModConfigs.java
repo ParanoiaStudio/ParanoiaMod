@@ -37,11 +37,9 @@ public final class ModConfigs {
                         }
                     }
                 } catch (Throwable ignored) {
-                    // a mod whose entrypoint needs Mod Menu classes that are not there
                 }
             }
         } catch (Throwable ignored) {
-            // no entrypoints at all
         }
         factories = out;
         return out;

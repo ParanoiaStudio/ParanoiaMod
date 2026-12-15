@@ -32,7 +32,6 @@ public class PingWheelScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics g, int mx, int my, float pt) {
-        // no blur: the world stays visible while choosing
     }
 
     @Override
@@ -55,10 +54,8 @@ public class PingWheelScreen extends Screen {
         double dx = mx - cx, dy = my - cy;
         hovered = Math.hypot(dx, dy) < 20 ? -1 : (int) Math.floorMod(Math.round(Math.atan2(dy, dx) / (Math.PI * 2 / n) + n / 4.0), n);
 
-        // backdrop disc + track
         Draw.rrect(g, cx - R - 30, cy - R - 30, 2 * R + 60, 2 * R + 60, R + 30, Draw.withAlpha(0x000000, 0.42f * e));
         Draw.ring(g, cx - R, cy - R, 2 * R, 2 * R, R, Draw.withAlpha(0xFFFFFF, 0.08f * e));
-        // direction cue on the track
         if (hovered >= 0) {
             double a = Math.atan2(dy, dx);
             float px = cx + (float) Math.cos(a) * (R - 30), py = cy + (float) Math.sin(a) * (R - 30);
@@ -77,13 +74,11 @@ public class PingWheelScreen extends Screen {
             Draw.ring(g, x - r, y - r, 2 * r, 2 * r, r, Draw.withAlpha(k.color, (0.45f + 0.5f * gv) * e));
             if ("!".equals(k.icon)) Draw.centered(g, "!", x, y - 6, 1.5f + 0.2f * gv, Draw.withAlpha(fg, e));
             else Draw.icon(g, k.icon, x, y, 13 + 3 * gv, Draw.withAlpha(fg, e));
-            // label outside the button, pushed away from the center
             float lx = x + (float) Math.cos(a) * (r + 9), ly = y + (float) Math.sin(a) * (r + 9) - 3.5f;
             float lw = Draw.width(k.title, 0.8f);
             float tx = Math.cos(a) > 0.3 ? lx : Math.cos(a) < -0.3 ? lx - lw : lx - lw / 2;
             WaypointHud.shadowText(g, k.title, tx, ly, 0.8f, Draw.withAlpha(0xFFFFFF, (hv ? 1f : 0.75f) * e));
         }
-        // center: what will happen on release
         Draw.rrect(g, cx - 20, cy - 20, 40, 40, 20, Draw.withAlpha(Theme.PANEL, 0.92f * e));
         Draw.ring(g, cx - 20, cy - 20, 40, 40, 20, Draw.withAlpha(0xFFFFFF, 0.12f * e));
         if (hovered < 0) Draw.centered(g, "×", cx, cy - 5, 1.2f, Draw.withAlpha(Theme.TEXT_DIM, e));

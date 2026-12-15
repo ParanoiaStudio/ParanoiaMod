@@ -43,10 +43,9 @@ public final class MediaBridge {
 
     /** Démarre / arrête le lecteur d'état selon que le module est actif. */
     public static void tick(boolean wanted) {
-        if (!SUPPORTED || starting) return; // never wait for the process start on the game thread
+        if (!SUPPORTED || starting) return;
         boolean alive = proc != null && proc.isAlive();
         if (wanted && !alive && !starting && System.currentTimeMillis() >= nextStart) {
-            // copie du script + lancement de PowerShell : hors du thread de rendu (évite un à-coup)
             starting = true;
             nextStart = System.currentTimeMillis() + 2000;
             Thread t = new Thread(() -> {
@@ -108,11 +107,9 @@ public final class MediaBridge {
                             num(o, "pos"), num(o, "dur"), o.has("updated") ? o.get("updated").getAsLong() : 0, str(o, "app"), str(o, "art"));
                     failures = 0;
                 } catch (RuntimeException ignored) {
-                    // ligne illisible : on garde l'état précédent
                 }
             }
         } catch (Exception ignored) {
-            // processus arrêté
         }
         track = null;
         synchronized (MediaBridge.class) {
@@ -135,7 +132,6 @@ public final class MediaBridge {
         w.setDaemon(true);
         w.start();
         Track t = track;
-        // instant on-screen feedback without waiting for the player
         if (t != null && cmd.equals("toggle")) {
             track = new Track(t.title(), t.artist(), !t.playing(), t.position(), t.dur(), System.currentTimeMillis(), t.app(), t.art());
         }

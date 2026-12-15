@@ -7,7 +7,7 @@ import java.util.Locale;
 /** Sélecteur de couleur graphique : carré saturation/luminosité + barre de teinte. */
 public class ColorPicker {
     private float hue, sat, val;
-    private int dragPart = -1; // 0 = carré, 1 = teinte
+    private int dragPart = -1;
     private float sx, sy, sw, sh, hx, hw;
 
     public void setColor(int rgb) {
@@ -21,7 +21,6 @@ public class ColorPicker {
             h /= 6;
             if (h < 0) h += 1;
         }
-        // garde la teinte courante pour les gris
         if (d > 0) hue = h;
         sat = max == 0 ? 0 : d / max;
         val = max;
@@ -54,7 +53,6 @@ public class ColorPicker {
         sy = y;
         hx = x + sw + 6;
         int cols = 48;
-        // carré : chaque colonne = saturation fixe, du clair (haut) au noir (bas)
         Draw.rrect(g, sx - 1, sy - 1, sw + 2, sh + 2, 4, Draw.withAlpha(0xFFFFFF, 0.2f * a));
         for (int i = 0; i < cols; i++) {
             float x0 = sx + sw * i / cols, x1 = sx + sw * (i + 1) / cols;
@@ -62,14 +60,12 @@ public class ColorPicker {
             g.fillGradient(Math.round(x0), Math.round(sy), Math.round(x1), Math.round(sy + sh),
                     Draw.withAlpha(top, a), Draw.withAlpha(0x000000, a));
         }
-        // barre de teinte
         int steps = 36;
         for (int i = 0; i < steps; i++) {
             float y0 = sy + sh * i / steps, y1 = sy + sh * (i + 1) / steps;
             g.fillGradient(Math.round(hx), Math.round(y0), Math.round(hx + hw), Math.round(y1),
                     Draw.withAlpha(hsv(i / (float) steps, 1, 1), a), Draw.withAlpha(hsv((i + 1) / (float) steps % 1f, 1, 1), a));
         }
-        // curseurs
         float cx = sx + sat * sw, cy = sy + (1 - val) * sh;
         Draw.ring(g, cx - 4, cy - 4, 8, 8, 4, Draw.withAlpha(0x000000, 0.6f * a));
         Draw.rrect(g, cx - 3, cy - 3, 6, 6, 3, Draw.withAlpha(color(), a));

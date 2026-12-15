@@ -37,7 +37,7 @@ public class FriendsScreen extends SubScreen {
     private boolean messageError;
     private float messageAt = -10;
 
-    private int tab; // 0 = amis, 1 = demandes
+    private int tab;
     private final Spring tabSlide = Motion.slide(0);
     private UUID selected;
     private long confirmRemoveUntil;
@@ -113,8 +113,6 @@ public class FriendsScreen extends SubScreen {
         messageAt = time();
     }
 
-    // ======================================================================= rendu
-
     @Override
     protected boolean ownChrome() {
         return true;
@@ -142,7 +140,6 @@ public class FriendsScreen extends SubScreen {
         long online = friends.stream().filter(Friends.Friend::online).count();
         if (friends.isEmpty() && in.isEmpty() && Friends.connected) addOpen = true;
 
-        // proportions de la référence : liste étroite (~27 %), conversation large, deux panneaux pleine hauteur
         float top = wy + PAD, bottom = wy + wh - PAD;
         lx = wx + PAD;
         lw = Math.max(130, Math.min(175, ww * 0.28f));
@@ -153,7 +150,6 @@ public class FriendsScreen extends SubScreen {
         Draw.rrect(g, lx, top, lw, bottom - top, 8, Draw.withAlpha(0x000000, 0.18f * a));
         Draw.rrect(g, rx, ry, rw, rh, 8, Draw.withAlpha(0x000000, 0.18f * a));
 
-        // ---- en-tête gauche : retour, titre, présence (ou dernier message d'état), ajout d'ami
         float hx = lx + 8;
         if (!embedded) {
             float bs = 16, bbx = lx + 4, bby = top + 3;
@@ -188,7 +184,6 @@ public class FriendsScreen extends SubScreen {
         });
         Draw.rect(g, lx, top + HEAD, lw, 0.7f, Draw.withAlpha(0xFFFFFF, 0.08f * a));
 
-        // ---- onglets texte (pilule discrète sous l'onglet actif)
         float ty = top + HEAD + 4, th = 14, tx = lx + 5;
         String[] labels = {"Friends " + friends.size(), "Requests"};
         float[] tws = new float[2];
@@ -219,7 +214,6 @@ public class FriendsScreen extends SubScreen {
         }
         float below = ty + th + 4;
 
-        // ---- ajout par pseudo (bouton de l'en-tête)
         if (addOpen) {
             fx = lx + 5;
             fy = below;
@@ -243,7 +237,6 @@ public class FriendsScreen extends SubScreen {
         }
         Draw.rect(g, lx, below, lw, 0.7f, Draw.withAlpha(0xFFFFFF, 0.08f * a));
 
-        // ---- liste
         ly = below + 2;
         lh = bottom - 3 - ly;
         g.enableScissor((int) lx, (int) ly, (int) Math.ceil(lx + lw), (int) Math.ceil(ly + lh));
@@ -253,7 +246,6 @@ public class FriendsScreen extends SubScreen {
         scrollTarget = Math.max(0, Math.min(maxScroll, scrollTarget));
         scroll.update(dt, scrollTarget);
 
-        // ---- panneau de droite
         Friends.Friend sel = selected == null ? null : Friends.get(selected);
         if (sel != null) conversation(g, sel, mx, my, a);
         else {
@@ -324,7 +316,6 @@ public class FriendsScreen extends SubScreen {
             Draw.centered(g, "Add a player who has the mod", lx + lw / 2, ly + lh / 2 + 13, 0.72f, Draw.withAlpha(Theme.TEXT_MUTED, a));
             return 0;
         }
-        // conversation la plus récente d'abord (comme une messagerie), puis en ligne, puis par nom
         List<Friends.Friend> sorted = new ArrayList<>(list);
         Map<UUID, Friends.Message> last = new HashMap<>();
         for (Friends.Friend f : sorted) {
@@ -347,7 +338,6 @@ public class FriendsScreen extends SubScreen {
             boolean isSel = f.id().equals(selected);
             Spring hs = rowHover.computeIfAbsent(f.id(), k -> Motion.hover(0));
             hs.update(dt, isSel ? 1 : hv ? 0.6f : 0);
-            // chaque ami = panneau plein incrusté ; survol / sélection = plus clair + liseré
             int fill = Draw.lerpColor(Theme.ROW, Theme.ROW_HOVER, hs.value);
             Draw.rrect(g, x, y, w, rowH, 7, Draw.withAlpha(fill, 0.95f * ra));
             if (hs.value > 0.01f) Draw.ring(g, x, y, w, rowH, 7, Draw.withAlpha(0xFFFFFF, (isSel ? 0.4f : 0.25f) * hs.value * ra));
@@ -370,7 +360,7 @@ public class FriendsScreen extends SubScreen {
                 preview = (m.mine() ? "You: " : "") + (gg.aurora.Media.imageId(m.text()) != null ? "Picture" : m.text());
                 pc = Theme.TEXT;
             } else if (f.online() && f.server() != null && !f.server().isEmpty()) {
-                preview = f.server(); // où il joue
+                preview = f.server();
                 pc = Theme.TEXT_DIM;
             } else if (m != null) {
                 preview = (m.mine() ? "You: " : "") + (gg.aurora.Media.imageId(m.text()) != null ? "Picture" : m.text());
@@ -461,7 +451,6 @@ public class FriendsScreen extends SubScreen {
         Friends.markRead(f.id());
         Friends.loadHistory(f.id());
 
-        // ---- en-tête : tête, pseudo, présence ; action principale + menu ≡ à droite
         avatar(g, f.id(), f.name(), rx + 7, ry + 3, 16, a);
         if (f.online()) {
             Draw.rrect(g, rx + 18, ry + 14, 7, 7, 3.5f, Draw.withAlpha(Theme.PANEL, a));
@@ -483,7 +472,6 @@ public class FriendsScreen extends SubScreen {
             click(menuOpen ? 1.05f : 0.9f);
         });
 
-        // une seule action en évidence, comme « Join Game » : rejoindre son monde / son serveur, sinon l'inviter chez soi
         String act = null;
         Runnable run = null;
         boolean done = false;
@@ -511,7 +499,6 @@ public class FriendsScreen extends SubScreen {
         }
         Draw.rect(g, rx, ry + HEAD, rw, 0.7f, Draw.withAlpha(0xFFFFFF, 0.08f * a));
 
-        // ---- messages : séparateur de jour, heure au-dessus d'un groupe, bulles avec un coin « queue »
         float iy = ry + rh - 6 - 20;
         float cy = ry + HEAD + 1, ch = iy - 4 - cy;
         List<Friends.Message> msgs = Friends.chat(f.id());
@@ -576,7 +563,6 @@ public class FriendsScreen extends SubScreen {
             }
             int bg = m.mine() ? Draw.lerpColor(Theme.accent(), Theme.PANEL, 0.3f) : Theme.ROW_HOVER;
             Draw.rrect(g, bx, y, bw, bh, 6, Draw.withAlpha(bg, a));
-            // coin carré en bas côté expéditeur : petite « queue »
             Draw.rect(g, m.mine() ? bx + bw - 6 : bx, y + bh - 6, 6, 6, Draw.withAlpha(bg, a));
             if (o.lines() == null) {
                 gg.aurora.Media.Image im = gg.aurora.Media.image(o.img());
@@ -597,7 +583,6 @@ public class FriendsScreen extends SubScreen {
         }
         g.disableScissor();
 
-        // ---- saisie : barre pleine largeur, image à gauche, GIF et envoi à droite
         float ix = rx + 6, iw = rw - 12, ih = 20;
         boolean fc = focus == Field.CHAT;
         Draw.rrect(g, ix, iy, iw, ih, 7, Draw.withAlpha(Theme.ROW, 0.95f * a));
@@ -641,7 +626,6 @@ public class FriendsScreen extends SubScreen {
         }
         if (gifOpen) gifPanel(g, mx, my, a, iy);
 
-        // ---- menu ≡ : profil, retirer (avec confirmation), par-dessus la conversation
         if (menuOpen) {
             boolean confirm = System.currentTimeMillis() < confirmRemoveUntil;
             String[] items = {"Profile", confirm ? "Confirm remove?" : "Remove friend"};
@@ -682,7 +666,6 @@ public class FriendsScreen extends SubScreen {
 
     private boolean sendingImage;
 
-    // ---- recherche de GIF (Klipy, via le serveur)
     private boolean gifOpen, gifLoading, gifFocus;
     private String gifQuery = "", gifShownQuery = null, gifError;
     private List<gg.aurora.Media.Gif> gifs = List.of();
@@ -702,7 +685,7 @@ public class FriendsScreen extends SubScreen {
         gifLoading = true;
         gifError = null;
         gg.aurora.Media.searchGifs(q, (list, err) -> {
-            if (!q.equals(gifQuery)) return; // une recherche plus récente est partie
+            if (!q.equals(gifQuery)) return;
             gifLoading = false;
             gifs = list;
             gifError = err;
@@ -711,14 +694,12 @@ public class FriendsScreen extends SubScreen {
     }
 
     private void gifPanel(GuiGraphics g, int mx, int my, float a, float iy) {
-        // relance la recherche 400 ms après la dernière frappe
         if (!gifQuery.equals(gifShownQuery) && System.currentTimeMillis() - gifTypedAt > 400) runGifSearch();
         float pw = rw - 12, ph = Math.min(150, rh - 60), px = rx + 6, py = iy - 4 - ph;
         hit(px, py, pw, ph, () -> {});
         Draw.glow(g, px, py + 3, pw, ph, 10, Draw.withAlpha(0x000000, 0.45f * a));
         Draw.rrect(g, px, py, pw, ph, 8, Draw.withAlpha(Theme.PANEL, 0.98f * a));
         Draw.ring(g, px, py, pw, ph, 8, Draw.withAlpha(0xFFFFFF, 0.08f * a));
-        // recherche
         float sx = px + 6, sy = py + 6, sw = pw - 12;
         Draw.rrect(g, sx, sy, sw, 14, 5, Draw.withAlpha(0x000000, 0.3f * a));
         Draw.ring(g, sx, sy, sw, 14, 5, Draw.withAlpha(gifFocus ? Theme.accent() : 0xFFFFFF, (gifFocus ? 0.7f : 0.12f) * a));
@@ -726,7 +707,6 @@ public class FriendsScreen extends SubScreen {
         if (gifQuery.isEmpty()) Draw.text(g, "Search GIFs (Klipy)", sx + 17, sy + 3.6f, 0.78f, Draw.withAlpha(Theme.TEXT_MUTED, a));
         else Draw.text(g, gifQuery + (gifFocus && caret() ? "|" : ""), sx + 17, sy + 3.6f, 0.78f, Draw.withAlpha(Theme.TEXT, a));
         hit(sx, sy, sw, 14, () -> gifFocus = true);
-        // grille
         float gy = sy + 19, gh = py + ph - 5 - gy;
         if (gifError != null) {
             Draw.centered(g, gifError, px + pw / 2, gy + gh / 2 - 4, 0.8f, Draw.withAlpha(0xF07878, a));
@@ -781,7 +761,6 @@ public class FriendsScreen extends SubScreen {
     private static float[] imageSize(gg.aurora.Media.Image im, float maxW) {
         if (im.texture() == null) return new float[]{90, 34};
         float k = Math.min(1f, Math.min(maxW / im.w(), 110f / im.h()));
-        // unités GUI : une image de 512 px ne doit pas remplir l'écran
         k = Math.min(k, 160f / Math.max(im.w(), im.h()));
         return new float[]{Math.max(8, im.w() * k), Math.max(8, im.h() * k)};
     }
@@ -843,8 +822,6 @@ public class FriendsScreen extends SubScreen {
         if (!line.isEmpty()) out.add(line.toString());
         return out;
     }
-
-    // ======================================================================= actions
 
     private void select(UUID id) {
         click(1.05f);
@@ -936,7 +913,6 @@ public class FriendsScreen extends SubScreen {
         }
         if (focus == Field.CHAT && event.isAllowedChatCharacter() && chatInput.length() < 256) {
             chatInput += c;
-            // « en train d'écrire » visible au-dessus de ma tête pour les autres joueurs du client
             gg.aurora.module.Live.typed();
             return true;
         }

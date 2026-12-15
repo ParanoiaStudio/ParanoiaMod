@@ -61,7 +61,6 @@ public class ModsScreen extends SubScreen {
         for (int i = 0; i < k.length; i++) KINDS[i] = k[i].label;
     }
 
-    // remembered while the game runs
     private static String filter = "", query = "";
     private static int tab, kind, show, chip;
     private static boolean hideInstalled, showLibraries;
@@ -135,8 +134,6 @@ public class ModsScreen extends SubScreen {
     protected void init() {
         super.init();
         if (minecraft.level == null) return;
-        // frosted glass: the world behind is blurred even when the player turned menu blur off,
-        // and the HUD (hotbar, chat) is hidden so nothing pixelated sits under the text
         var blur = minecraft.options.menuBackgroundBlurriness();
         if (savedBlur == null) {
             savedBlur = blur.get();
@@ -170,8 +167,6 @@ public class ModsScreen extends SubScreen {
         s.update(dt, on ? 1 : 0);
         return s;
     }
-
-    // ================================================================ rows
 
     private void sync() {
         Kind want = Kind.values()[kind];
@@ -285,19 +280,16 @@ public class ModsScreen extends SubScreen {
         return rows;
     }
 
-    // ================================================================ render
-
     @Override
     protected void renderPage(GuiGraphics g, int mx, int my, float a) {
         sync();
         buttons.clear();
         if (project.detail != null && tab != STORE) project.detail = null;
         boolean modal = confirm != null || menu != null || project.detail != null;
-        int pmx = modal ? -10000 : mx, pmy = modal ? -10000 : my; // a dialog or menu takes the mouse
+        int pmx = modal ? -10000 : mx, pmy = modal ? -10000 : my;
 
         drawRail(g, pmx, pmy, a);
 
-        // page change: the new page fades in and slides from the side of the rail item that was picked
         float e = gg.aurora.Settings.anim() ? Draw.easeOutCubic((System.nanoTime() - pageAt) / (0.22e9f / gg.aurora.Settings.animFactor())) : 1;
         float full = a;
         a *= 0.2f + 0.8f * e;
@@ -307,15 +299,12 @@ public class ModsScreen extends SubScreen {
         float cx = wx + RAIL + 12, cw = ww - RAIL - 24, top = wy + 9;
         float listY = drawHeader(g, cx, top, cw, pmx, pmy, a);
 
-        // restart strip, slides up from the bottom when a change waits for it
         boolean restart = ModManager.restartNeeded();
         float b = Draw.clamp01(bannerIn.update(dt, restart ? 1 : 0));
         float bottom = wy + wh - 8 - 26 * b;
         float lx = wx + RAIL + 4, lw = ww - RAIL - 8;
         panel.render(g, lx, listY, lw, bottom - listY, pmx, pmy, a);
         if (panel.rows().isEmpty()) empty(g, lx + lw / 2, listY + (bottom - listY) / 2, a);
-        // the whole of Modrinth, page by page: the next one comes when the list nears its end (with a filter on, only
-        // once most of what is there has been checked, so it does not run ahead of the checks)
         if (tab == STORE && project.detail == null && panel.remaining() < 160 && ModManager.more()
                 && (restartFilter == 0 || !restartFilterShown() || checking() < 24)) ModManager.loadMore();
         if (tab == STORE && ModManager.loadingMore) {
@@ -330,15 +319,12 @@ public class ModsScreen extends SubScreen {
     }
 
     private void drawRail(GuiGraphics g, int mx, int my, float a) {
-        // only a hairline separates the rail from the page: one surface, no boxed strip
         Draw.rect(g, wx + RAIL, wy + 12, 0.5f, wh - 24, Draw.withAlpha(0xFFFFFF, 0.06f * a));
 
         int updates = ModManager.updateCount(), pending = ModManager.pendingList().size();
-        // 5 pages + Add + Back must fit: items shrink on short windows, labels go when there is no room for them
         int items = ORDER.length + 1;
         float step = Math.min(42, (wh - 20) / (items + 1.3f)), itemH = step - 4;
         railLabels = itemH >= 32;
-        // one indicator: a soft surface that glides to the selected page
         float ty = wy + 10 + railPos(tab) * step;
         if (railY.value < 0) railY.set(ty);
         railY.update(dt, ty);
@@ -412,7 +398,6 @@ public class ModsScreen extends SubScreen {
         } else {
             Draw.icon(g, icon, cx, y + h / 2, 12, Draw.withAlpha(col, a));
         }
-        // something waits there: a small dot, no number to read at this size
         if (dot) Draw.rrect(g, cx + 6, y + 6, 5, 5, 2.5f, Draw.withAlpha(Theme.accent(), a));
         buttons.add(new Btn(wx + 7, y, RAIL - 14, h, 1.05f, run));
     }
@@ -462,7 +447,6 @@ public class ModsScreen extends SubScreen {
                 for (var m : all) if (ModConfigs.has(m.getMetadata().getId())) settings++;
                 title = "Installed";
                 sub = all.size() + (all.size() == 1 ? " mod" : " mods") + "  ·  " + settings + " with settings";
-                // « Libraries » switch, then the filter
                 float libW = Draw.width("Libraries", 0.8f) + 30;
                 float lx = right - libW;
                 boolean lh = inside(mx, my, lx, y + 1, libW, 19);
@@ -489,14 +473,12 @@ public class ModsScreen extends SubScreen {
 
         float line = y + 27;
         if (tab == 1) {
-            // second row: search, categories, hide installed
             float sy2 = line + 4;
             sw = Math.min(190, w * 0.32f);
             search(g, x, sy2, sw, 17, "Search Modrinth", mx, my, a);
             float chx = x + sw + 8;
             String[][] chips = CHIPS[kind];
             float hideW = Draw.width("Hide installed", 0.75f) + 26;
-            // restart filter, left of « Hide installed »: one group of three
             float fw = 0;
             if (restartFilterShown()) {
                 for (String l : RESTART_FILTER) fw += Draw.width(l, 0.75f) + 14;
@@ -538,7 +520,6 @@ public class ModsScreen extends SubScreen {
                 }));
                 chx += cw + 4;
             }
-            // « Hide installed » switch
             float hx = right - hideW;
             boolean hh = inside(mx, my, hx, sy2, hideW, 17);
             pointer |= hh;
@@ -642,14 +623,11 @@ public class ModsScreen extends SubScreen {
         boolean hov = !off && inside(mx, my, x, y, w, h);
         pointer |= hov;
         float e = hv("pill" + label, hov).value;
-        // DA : action principale en pilule blanche, texte noir ; le reste en pilule grise
         int fill = off ? Theme.ROW : primary ? Draw.lerpColor(0xFFFFFF, 0xDADADA, e) : Draw.lerpColor(Theme.ROW_HOVER, 0x3A3A3A, e);
         Draw.rrect(g, x, y, w, h, h / 2, Draw.withAlpha(fill, 0.95f * a));
         Draw.centered(g, label, x + w / 2, y + (h - 8 * scale) / 2 + 0.6f, scale, Draw.withAlpha(off ? Theme.TEXT_MUTED : primary ? 0x000000 : Theme.TEXT, a));
         if (!off) buttons.add(new Btn(x, y, w, h, primary ? 1.15f : 0.95f, run));
     }
-
-    // ================================================================ right-click menu
 
     private record MenuItem(String label, boolean danger, Runnable run) {}
 
@@ -712,8 +690,6 @@ public class ModsScreen extends SubScreen {
         }
         return true;
     }
-
-    // ================================================================ dialog
 
     private record Version(Installed mod, String name, String sub, String version, boolean old) {}
 
@@ -780,7 +756,6 @@ public class ModsScreen extends SubScreen {
         dy = wy + (wh - dh) / 2 + (1 - o) * 10;
         int edge = c.danger() ? RED : Theme.accent();
 
-        // flat panel, a coloured bar along the top edge
         Draw.glow(g, dx, dy + 4, dw, dh, 16, Draw.withAlpha(0x000000, 0.7f * da));
         Draw.rrect(g, dx, dy, dw, dh, 4, Draw.withAlpha(Theme.PANEL, 0.98f * da));
         Draw.ring(g, dx, dy, dw, dh, 4, Draw.withAlpha(0xFFFFFF, 0.12f * da));
@@ -804,7 +779,6 @@ public class ModsScreen extends SubScreen {
             y += 10.5f;
         }
 
-        // action on the left (underlined), Cancel on the right
         int bmx = confirm == null ? -10000 : mx, bmy = confirm == null ? -10000 : my;
         btnY = dy + dh - 27;
         okW = Math.max(80, Draw.width(c.ok(), 0.9f) + 30);
@@ -848,8 +822,6 @@ public class ModsScreen extends SubScreen {
         }
         return true;
     }
-
-    // ================================================================ input
 
     /** Pages whose search box filters the local list (the Store searches Modrinth). */
     private static boolean filterTab() {
@@ -1004,8 +976,6 @@ public class ModsScreen extends SubScreen {
         return confirm != null || menu != null || searchFocus || project.detail != null;
     }
 
-    // ================================================================ dev captures (ModShots)
-
     public void debugPage(int page, int seg) {
         turnTo(page);
         if (page == 0) show = seg;
@@ -1071,8 +1041,6 @@ public class ModsScreen extends SubScreen {
             }
         }
     }
-
-    // ================================================================ helpers
 
     record Btn(float x, float y, float w, float h, float pitch, Runnable run) {}
 

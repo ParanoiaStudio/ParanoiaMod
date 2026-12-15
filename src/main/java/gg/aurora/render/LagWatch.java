@@ -59,7 +59,6 @@ public final class LagWatch {
             long now = System.nanoTime();
             Minecraft mc = Minecraft.getInstance();
             boolean watch = mc != null && mc.level != null && mc.getOverlay() == null;
-            // freeze: no frame for over 100 ms
             if (now - lastFrame > FREEZE_NS && watch) {
                 if (freezeStart == 0) {
                     freezeStart = lastFrame;
@@ -72,7 +71,6 @@ public final class LagWatch {
                 freezeStart = 0;
                 samples.clear();
             }
-            // sustained low FPS (window focused, outside loading)
             if (now - secondStart >= 1_000_000_000L) {
                 int fps = frames - framesAtSecond;
                 framesAtSecond = frames;
@@ -89,7 +87,7 @@ public final class LagWatch {
                     write("LOW FPS " + fps + " screen=" + (mc.screen == null ? "none" : mc.screen.getClass().getSimpleName()), samples);
                     samples.clear();
                     slowSamples = 0;
-                    slowSeconds = -30; // at most one report every 30 s
+                    slowSeconds = -30;
                     slowActive = false;
                 }
             }

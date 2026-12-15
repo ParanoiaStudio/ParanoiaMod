@@ -1,13 +1,10 @@
 #version 330
-#ifdef VULKAN // 26.3+ compiles to SPIR-V, which needs explicit locations (matching vanilla's)
+#ifdef VULKAN
 #extension GL_ARB_separate_shader_objects : require
 #define LOC(n) layout(location = n)
 #else
 #define LOC(n)
 #endif
-
-// GENERE par tools/gen_sky_equirect.py depuis sky_fx.fsh : ne pas modifier a la main.
-// Ciel procedural rendu dans une texture equirectangulaire (u = longitude, v = colatitude).
 
 layout(std140) uniform SkyInfo {
     vec4 SkyParams;
@@ -83,12 +80,10 @@ vec3 clouds(vec3 d, float t, vec3 dark, vec3 light, float cover, float speed) {
     if (d.y < -0.05) return dark;
     vec2 p = cloudPlane(d, 1.0) * 0.9 + vec2(t * speed, t * speed * 0.4);
     vec3 q = vec3(p, t * 0.02);
-    // deformation de domaine : volutes plutot que taches
     vec3 w = vec3(fbm(q, 4), fbm(q + 5.2, 4), 0.0);
     float n = fbm(q + w * 1.6, 6);
     float c = smoothstep(cover, cover + 0.35, n);
     float fade = smoothstep(-0.05, 0.25, d.y);
-    // bords eclaires, ventre sombre
     float lit = smoothstep(0.4, 0.9, fbm(q * 1.7 + w, 4));
     return mix(dark, mix(dark * 1.6, light, lit), c * fade);
 }
@@ -131,22 +126,18 @@ vec3 sky(vec3 d, float t, int mode) {
     float hz = exp(-abs(up) * 7.0);
     vec3 sunDir = normalize(vec3(-0.45, 0.55, 0.7));
     if (mode == 9) {
-        // ciel bleu degage
         return dayBase(d, vec3(0.16, 0.40, 0.86), vec3(0.68, 0.83, 0.98), sunDir, 0.8);
     }
     if (mode == 10) {
-        // ensoleille : soleil plus haut et chaud, quelques petits cumulus
         vec3 sun = normalize(vec3(-0.25, 0.85, 0.45));
         vec3 col = dayBase(d, vec3(0.20, 0.47, 0.92), vec3(0.80, 0.89, 0.98), sun, 1.6);
         return dayClouds(col, d, t, 0.64, sun);
     }
     if (mode == 11) {
-        // legerement nuageux : bleu doux et cumulus epars
         vec3 col = dayBase(d, vec3(0.22, 0.46, 0.82), vec3(0.72, 0.84, 0.95), sunDir, 0.9);
         return dayClouds(col, d, t, 0.50, sunDir);
     }
     if (mode == 12) {
-        // lumineux : ciel clair presque blanc, grand halo et voiles de cirrus
         vec3 col = dayBase(d, vec3(0.42, 0.66, 0.97), vec3(0.93, 0.96, 1.0), sunDir, 2.2);
         if (up > 0.0) {
             vec2 p = cloudPlane(d, 1.0) * vec2(0.25, 1.6) + vec2(t * 0.006, 0.0);
@@ -156,7 +147,6 @@ vec3 sky(vec3 d, float t, int mode) {
         return col;
     }
     if (mode == 1) {
-        // tempete violette : nuages tourmentes, eclairs internes
         vec3 base = mix(vec3(0.05, 0.02, 0.10), vec3(0.20, 0.10, 0.38), hz);
         vec3 col = clouds(d, t, base, vec3(0.78, 0.6, 1.0), 0.34, 0.012);
         float az;
@@ -165,19 +155,16 @@ vec3 sky(vec3 d, float t, int mode) {
         return col + vec3(0.55, 0.4, 1.0) * f * near * 0.8 + stars(d, t, 0.004) * smoothstep(0.2, 0.6, up) * 0.4;
     }
     if (mode == 2) {
-        // enfer : fumees rougeoyantes, braises
         vec3 base = mix(vec3(0.06, 0.01, 0.0), vec3(0.55, 0.12, 0.02), pow(hz, 0.7));
         vec3 col = clouds(d, t, base, vec3(1.0, 0.45, 0.1), 0.38, 0.02);
         float embers = step(0.9985, hash(floor(d * 300.0 + vec3(0.0, -t * 3.0, 0.0))));
         return col + vec3(1.0, 0.5, 0.15) * embers * smoothstep(0.0, 0.4, up);
     }
     if (mode == 3) {
-        // aurore cosmique : ciel indigo etoile, rideaux d aurore qui ondulent au-dessus de l horizon
         vec3 col = mix(vec3(0.02, 0.01, 0.07), vec3(0.20, 0.06, 0.36), pow(hz, 1.5));
         col += stars(d, t, 0.006) * smoothstep(0.0, 0.3, up);
         col += vec3(0.08, 0.03, 0.14) * fbm(d * 3.0 + t * 0.01, 4);
         if (up > 0.0) {
-            // rideaux fins : 3 voiles, chacun empile en hauteur (rayons verticaux nets), bord bas lumineux
             vec3 aur = vec3(0.0);
             for (int k = 0; k < 3; k++) {
                 float fk = float(k);
@@ -199,7 +186,6 @@ vec3 sky(vec3 d, float t, int mode) {
         return col;
     }
     if (mode == 4) {
-        // eclairs : nuages gris, filaments lumineux qui respirent et glissent
         vec3 col = clouds(d, t, mix(vec3(0.04, 0.045, 0.055), vec3(0.16, 0.17, 0.2), hz), vec3(0.35, 0.37, 0.42), 0.45, 0.008);
         vec3 q = d * 2.2 + vec3(t * 0.015, 0.0, t * 0.01);
         float r = ridged(q, 5);
@@ -210,7 +196,6 @@ vec3 sky(vec3 d, float t, int mode) {
         return col + vec3(0.82, 0.88, 1.0) * (veins + halo) * pulse * mask;
     }
     if (mode == 5) {
-        // nebuleuse : gaz deformes violets / roses, voies sombres, etoiles
         vec3 q = d * 1.6;
         vec3 w = vec3(fbm(q + t * 0.004, 5), fbm(q + 3.3, 5), fbm(q + 7.1, 5));
         float n = fbm(q + w * 2.2, 6);
@@ -221,7 +206,6 @@ vec3 sky(vec3 d, float t, int mode) {
         return gas + stars(d, t, 0.008) * (1.0 - dust * 0.8);
     }
     if (mode == 7) {
-        // nuit maudite : plafond gris-bleu epais, lune voilee, eclairs lointains dans les nuages
         vec3 moonDir = normalize(vec3(0.55, 0.42, -0.62));
         float md = dot(d, moonDir);
         vec3 base = mix(vec3(0.018, 0.02, 0.03), vec3(0.11, 0.12, 0.15), pow(hz, 0.7));
@@ -237,7 +221,6 @@ vec3 sky(vec3 d, float t, int mode) {
             vec3 cloudCol = mix(vec3(0.05, 0.055, 0.07), vec3(0.32, 0.33, 0.38), rim);
             cloudCol += vec3(0.55, 0.56, 0.62) * pow(max(md, 0.0), 10.0) * rim;
             col = mix(col, cloudCol, c);
-            // lune nette dans les trouees
             float disk = smoothstep(0.9994, 0.9997, md);
             col += vec3(0.95, 0.95, 1.0) * disk * (1.0 - c * 0.85);
             float az;
@@ -250,7 +233,6 @@ vec3 sky(vec3 d, float t, int mode) {
         col += stars(d, t, 0.003) * smoothstep(0.15, 0.5, up) * 0.35;
         return col;
     }
-    // 6 orage : plafond bas et lourd, eclairs qui illuminent le dessous des nuages
     vec3 base = mix(vec3(0.03, 0.05, 0.06), vec3(0.22, 0.29, 0.31), pow(hz, 0.8));
     vec3 col = clouds(d, t, base, vec3(0.5, 0.6, 0.62), 0.26, 0.03);
     float az;
@@ -258,7 +240,6 @@ vec3 sky(vec3 d, float t, int mode) {
     if (f > 0.0) {
         float da = abs(mod(atan(d.z, d.x) - az + 3.1416, 6.2832) - 3.1416);
         float glow = exp(-da * da * 2.5) * smoothstep(-0.05, 0.3, up);
-        // trait de foudre : filament vertical tremble
         float x = da * 6.0 + (noise(vec3(up * 18.0, az, floor(t * 20.0))) - 0.5) * 0.6;
         float bolt = smoothstep(0.08, 0.0, abs(x)) * smoothstep(0.55, 0.05, up) * step(0.0, up);
         col += vec3(0.55, 0.9, 0.85) * f * glow * 0.9 + vec3(0.85, 1.0, 1.0) * bolt * f * 2.0;

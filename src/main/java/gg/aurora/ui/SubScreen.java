@@ -27,10 +27,8 @@ public abstract class SubScreen extends Screen {
     protected float dt;
     protected boolean pointer;
 
-    // fenêtre (cible)
     protected float wx, wy, ww, wh;
 
-    // page intégrée dans la coque du menu (ClickGui) : pas de fond, pas de bouton retour, la coque relaie les événements
     protected boolean embedded;
     protected Screen host;
 
@@ -101,13 +99,11 @@ public abstract class SubScreen extends Screen {
 
     @Override
     protected void init() {
-        // une page de menu affichée seule (setScreen vers elle) redevient une page normale : sinon ni Retour ni Échap
         if (embedded && minecraft != null && minecraft.screen == this) embedded = false;
         if (width != zoomedW || height != zoomedH) {
             realW = width;
             realH = height;
         }
-        // mise en page calculée sur le canevas de référence, puis ramenée à l'échelle GUI réelle
         float k = Draw.menuScale(realW, realH), vw = realW / k, vh = realH / k;
         uiZoom = embedded ? 1 : k * Math.max(1, Math.min(1.5f, Math.min((vw - 32) / maxW(), (vh - 28) / maxH()) * 0.94f));
         width = zoomedW = Math.round(realW / uiZoom);
@@ -170,9 +166,9 @@ public abstract class SubScreen extends Screen {
         lastFrame = t;
         dt = animated() ? raw * Settings.animFactor() : raw;
         background.update(dt);
-        if (WorldPanel.rendering) return; // panneau dans le monde : pas de fond plein écran
+        if (WorldPanel.rendering) return;
         boolean inWorld = minecraft.level != null;
-        if (inWorld && seeThrough()) { // verre dépoli : la vue du joueur reste là, floutée (pas de blocs pixelisés derrière le texte)
+        if (inWorld && seeThrough()) {
             renderBlurredBackground(g);
             g.fill(0, 0, Math.round(width * uiZoom) + 1, Math.round(height * uiZoom) + 1, Draw.withAlpha(0x0A0A0A, 0.28f * Draw.clamp01(open.value)));
             return;
@@ -190,7 +186,6 @@ public abstract class SubScreen extends Screen {
     }
 
     private void renderZoomed(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        // ouverture : fondu + échelle 0.97 → 1 en courbe douce ; fermeture plus courte, en accélérant
         float f = Math.max(0.05f, Settings.animFactor());
         if (!animated()) open.set(closing ? 0 : 1);
         else if (closing) open.set(1 - Draw.easeInOut(Math.min(1, (System.nanoTime() - closeAt) / 1e9f / (Motion.CLOSE / f))));
@@ -213,7 +208,7 @@ public abstract class SubScreen extends Screen {
         g.pose().scale(sc, sc);
         g.pose().translate(-width / 2f, -height / 2f);
 
-        if (!WorldPanel.rendering) { // dans le monde, la dalle 3D sert de fond
+        if (!WorldPanel.rendering) {
             Draw.glow(g, wx, wy + 6, ww, wh, 20, Draw.withAlpha(0x000000, 0.6f * a));
             Draw.glow(g, wx, wy, ww, wh, 12, Draw.withAlpha(Theme.accent(), 0.07f * a));
             boolean see = seeThrough() && minecraft.level != null;
@@ -228,7 +223,6 @@ public abstract class SubScreen extends Screen {
             return;
         }
 
-        // en-tête : retour
         float bx = wx + 8, by = wy + 8, bw = Draw.width("Back", 1f) + 26, bh = 16;
         boolean bhv = !closing && inside(mouseX, mouseY, bx, by, bw, bh);
         backHover.update(dt, bhv ? 1 : 0);
@@ -312,7 +306,7 @@ public abstract class SubScreen extends Screen {
     @Override
     public void onClose() {
         Config.save();
-        if (embedded) return; // la coque gère la navigation
+        if (embedded) return;
         if (!closing) closeAt = System.nanoTime();
         closing = true;
     }
@@ -342,7 +336,6 @@ public abstract class SubScreen extends Screen {
         int hi = Math.min(labels.length - 1, lo + 1);
         float f = Draw.clamp01(slide.value - lo);
         float sx = Draw.lerp(xs[lo], xs[hi], f), sw = Draw.lerp(ws[lo], ws[hi], f);
-        // DA : la sélection est une pilule blanche, texte noir
         Draw.rrect(g, sx, y + 2, sw, h, h / 2, Draw.withAlpha(0xFFFFFF, 0.95f * a));
         int hovered = -1;
         for (int i = 0; i < labels.length; i++) {

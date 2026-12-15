@@ -66,14 +66,12 @@ public final class WorldPanel {
     private static PanelTexture texture;
     private static boolean failed;
 
-    // placement dans le monde
     private static Vec3 center = Vec3.ZERO;
     private static final Vector3f normal = new Vector3f(0, 0, 1);
     private static float worldW = 2.6f, worldH = 1.5f;
     private static boolean moving;
     private static float moveDist = 2.4f;
 
-    // visée
     private static boolean aimed, front = true, leftDown;
     /** Poignée de redimensionnement (coin bas-droit vu par le joueur) : survolée / en cours. */
     private static boolean gripHover, resizing;
@@ -87,13 +85,11 @@ public final class WorldPanel {
         return hosted != null;
     }
 
-    // ===================================================================== ouverture / fermeture
-
     /** Ouvre l'écran dans un panneau devant le joueur. */
     public static void show(Screen s) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || failed) {
-            mc.setScreen(s); // pas de monde : écran normal
+            mc.setScreen(s);
             return;
         }
         boolean wasOpen = open();
@@ -163,8 +159,6 @@ public final class WorldPanel {
         }
     }
 
-    // ===================================================================== rendu hors écran
-
     /** Rectangle utile de l'écran (unités GUI) : le panneau du menu, la fenêtre des sous-pages. */
     private static float[] crop(Screen s, int gw, int gh) {
         if (s instanceof ClickGuiScreen c) return c.panelRect();
@@ -203,8 +197,7 @@ public final class WorldPanel {
             Screen s = hosted;
             callHosted(() -> s.renderWithTooltipAndSubtitles(g, mx, my, pt));
             rendering = false;
-            if (hosted == null) return; // fermé pendant son rendu
-            // curseur : point lumineux là où vise le viseur
+            if (hosted == null) return;
             if (aimed) {
                 Draw.rrect(g, (float) mouseX - 2.5f, (float) mouseY - 2.5f, 5, 5, 2.5f, 0xFFFFFFFF);
                 Draw.ring(g, (float) mouseX - 3.5f, (float) mouseY - 3.5f, 7, 7, 3.5f, Draw.withAlpha(Theme.accent(), 0.9f));
@@ -249,7 +242,6 @@ public final class WorldPanel {
     private static float u0, u1 = 1, vTop = 1, vBottom, guiW = 560;
 
     private static Vector3f right() {
-        // droite du panneau vue de face : look × haut, avec look = -normale
         return new Vector3f(-normal.x, 0, -normal.z).cross(0, 1, 0).normalize();
     }
 
@@ -277,7 +269,7 @@ public final class WorldPanel {
         mouseX = mouseY = -1000;
         Vector3f r = right();
         double cx = center.x - e.x, cy = center.y - e.y, cz = center.z - e.z;
-        front = -(cx * normal.x + cy * normal.y + cz * normal.z) > 0; // caméra du côté de la normale
+        front = -(cx * normal.x + cy * normal.y + cz * normal.z) > 0;
         double denom = d.x * normal.x + d.y * normal.y + d.z * normal.z;
         if (Math.abs(denom) < 1e-5) return;
         double t = (cx * normal.x + cy * normal.y + cz * normal.z) / denom;
@@ -288,7 +280,6 @@ public final class WorldPanel {
         double lx = hitX - center.x, ly = hitY - center.y, lz = hitZ - center.z;
         double a = lx * r.x + ly * r.y + lz * r.z, b = ly;
         if (resizing) {
-            // coin opposé fixe : la largeur suit le viseur dans le plan figé du panneau, sans glisser
             double ax = hitX - anchor.x, az = hitZ - anchor.z;
             double w = (ax * r.x + az * r.z) * resizeSide;
             double h = anchor.y - hitY;
@@ -301,7 +292,6 @@ public final class WorldPanel {
             gripHover = true;
             return;
         }
-        // coin bas-droit tel que vu par le joueur (de dos, l'axe horizontal est inversé)
         float side = front ? 1 : -1;
         double ga = a * side;
         if (fade >= 0.98f && !moving && ga > worldW / 2 - GRIP && ga < worldW / 2 + GRIP * 0.5
@@ -310,7 +300,7 @@ public final class WorldPanel {
             return;
         }
         if (Math.abs(a) > worldW / 2 || Math.abs(b) > worldH / 2) return;
-        if (fade < 0.98f && !moving) return; // trop près : on ne clique plus
+        if (fade < 0.98f && !moving) return;
         double u = front ? 0.5 + a / worldW : 0.5 - a / worldW, v = 0.5 - b / worldH;
         aimed = true;
         mouseX = rect[0] + u * rect[2];
@@ -320,8 +310,6 @@ public final class WorldPanel {
             callHosted(() -> hosted.mouseDragged(ev, 0, 0));
         }
     }
-
-    // ===================================================================== rendu dans le monde
 
     /** Distance de l'oeil au point le plus proche du panneau : 1 net, jusqu'à 0,2 tout près. */
     private static float nearFade(Vec3 e) {
@@ -354,15 +342,14 @@ public final class WorldPanel {
         ensureWhite(mc);
         var p = pose.last();
         Vector3f r = right();
-        float sx = front ? 1 : -1; // vu de dos : axe horizontal retourné pour lire le texte à l'endroit
-        float nx = front ? normal.x : -normal.x, nz = front ? normal.z : -normal.z; // vers la caméra
+        float sx = front ? 1 : -1;
+        float nx = front ? normal.x : -normal.x, nz = front ? normal.z : -normal.z;
         float hw = worldW / 2, hh = worldH / 2;
         float ox = (float) (center.x - cam.x), oy = (float) (center.y - cam.y), oz = (float) (center.z - cam.z);
         float rad = Math.min(Math.min(hw, hh) * 0.5f, cornerGui / Math.max(1f, guiW) * worldW);
         int alpha = Math.round(255 * fade);
         boolean solid = fade >= 0.999f;
 
-        // ---- dalle
         var slabType = solid ? RenderTypes.entityCutoutNoCull(WHITE) : RenderTypes.entityTranslucent(WHITE);
         VertexConsumer vc = consumers.getBuffer(slabType);
         int face = (alpha << 24) | (Theme.PANEL & 0xFFFFFF);
@@ -373,7 +360,6 @@ public final class WorldPanel {
         for (int i = 0; i < n; i++) {
             int k = (i + 1) % n;
             float a0 = ring[i * 2], b0 = ring[i * 2 + 1], a1 = ring[k * 2], b1 = ring[k * 2 + 1];
-            // faces avant / arrière (éventail depuis le centre, triangle répété en quad)
             v(vc, p, ox, oy, oz, r, nx, nz, 0, 0, fT, face);
             v(vc, p, ox, oy, oz, r, nx, nz, a0, b0, fT, face);
             v(vc, p, ox, oy, oz, r, nx, nz, a1, b1, fT, face);
@@ -382,7 +368,6 @@ public final class WorldPanel {
             v(vc, p, ox, oy, oz, r, nx, nz, a1, b1, bT, face);
             v(vc, p, ox, oy, oz, r, nx, nz, a0, b0, bT, face);
             v(vc, p, ox, oy, oz, r, nx, nz, a0, b0, bT, face);
-            // tranche
             v(vc, p, ox, oy, oz, r, nx, nz, a0, b0, fT, rim);
             v(vc, p, ox, oy, oz, r, nx, nz, a0, b0, bT, rim);
             v(vc, p, ox, oy, oz, r, nx, nz, a1, b1, bT, rim);
@@ -390,20 +375,18 @@ public final class WorldPanel {
         }
         if (consumers instanceof MultiBufferSource.BufferSource bs) bs.endBatch(slabType);
 
-        // ---- ombre du contenu, posée sur la dalle (décalée vers le bas)
         var shadowType = RenderTypes.entityTranslucent(TEX);
         vc = consumers.getBuffer(shadowType);
         int shadow = Math.round(110 * fade) << 24;
         texQuad(vc, p, ox, oy, oz, r, nx, nz, sx, hw, hh, fT + 0.003f, -worldH * 0.008f, shadow);
         if (consumers instanceof MultiBufferSource.BufferSource bs) bs.endBatch(shadowType);
 
-        // ---- poignée de redimensionnement : coin bas-droit (vu par le joueur), en L, plus vive au survol
         int gc = (alpha << 24) | ((gripHover ? Theme.accent() : Draw.lerpColor(Theme.PANEL, 0xFFFFFF, 0.35f)) & 0xFFFFFF);
         var gripType = RenderTypes.entityCutoutNoCull(WHITE);
         vc = consumers.getBuffer(gripType);
         float gs = gripHover ? 0.22f : 0.16f, gt = 0.025f, gz = fT + 0.004f;
-        float ex = (hw - 0.06f) * sx, ey = -hh + 0.06f; // coin, en retrait de l'arrondi
-        float dx = -sx; // vers l'intérieur
+        float ex = (hw - 0.06f) * sx, ey = -hh + 0.06f;
+        float dx = -sx;
         v(vc, p, ox, oy, oz, r, nx, nz, ex + dx * gs, ey + gt, gz, gc);
         v(vc, p, ox, oy, oz, r, nx, nz, ex, ey + gt, gz, gc);
         v(vc, p, ox, oy, oz, r, nx, nz, ex, ey, gz, gc);
@@ -414,7 +397,6 @@ public final class WorldPanel {
         v(vc, p, ox, oy, oz, r, nx, nz, ex + dx * gt, ey, gz, gc);
         if (consumers instanceof MultiBufferSource.BufferSource bs) bs.endBatch(gripType);
 
-        // ---- contenu surélevé
         var type = RenderTypes.entityTranslucentEmissive(TEX);
         vc = consumers.getBuffer(type);
         texQuad(vc, p, ox, oy, oz, r, nx, nz, sx, hw, hh, fT + LIFT, 0, (alpha << 24) | 0xFFFFFF);
@@ -459,8 +441,6 @@ public final class WorldPanel {
                 .setLight(0xF000F0).setNormal(p, nx, 0, nz);
     }
 
-    // ===================================================================== entrées
-
     /** Clic de souris en jeu : vrai si le panneau l'a pris. */
     public static boolean button(MouseButtonInfo info, int action) {
         Minecraft mc = Minecraft.getInstance();
@@ -482,7 +462,6 @@ public final class WorldPanel {
         }
         if (b != 0) return false;
         if (action == 1 && gripHover && !resizing) {
-            // ancre = coin haut-gauche vu par le joueur
             resizing = true;
             resizeSide = front ? 1 : -1;
             Vector3f r = right();
@@ -534,7 +513,6 @@ public final class WorldPanel {
      */
     public static boolean intercept(Screen s) {
         Minecraft mc = Minecraft.getInstance();
-        // Options › Controls › Key Binds: visual keyboard first (classic list one click away)
         if (!bypassPacks && Settings.visualKeyboard && s instanceof net.minecraft.client.gui.screens.options.controls.KeyBindsScreen
                 && !(mc.screen instanceof KeyboardScreen)) {
             bypassPacks = true;
@@ -545,7 +523,6 @@ public final class WorldPanel {
             }
             return true;
         }
-        // Options › Packs de ressources : écran par objet d'abord
         if (!bypassPacks && Settings.itemPackMenu && s instanceof net.minecraft.client.gui.screens.packs.PackSelectionScreen
                 && mc.screen instanceof net.minecraft.client.gui.screens.options.OptionsScreen opts) {
             bypassPacks = true;
@@ -565,7 +542,7 @@ public final class WorldPanel {
                 host(s);
                 return true;
             }
-            if (s instanceof HudEditScreen) close(); // l'éditeur de HUD reste un écran normal
+            if (s instanceof HudEditScreen) close();
             return false;
         }
         if (!Settings.worldMenu || failed || mc.level == null) return false;
@@ -574,7 +551,7 @@ public final class WorldPanel {
             return true;
         }
         if (hosted != null && s instanceof net.minecraft.client.gui.screens.PauseScreen && mc.screen == null) {
-            close(); // Échap ferme le panneau
+            close();
             return true;
         }
         return false;
@@ -590,7 +567,6 @@ public final class WorldPanel {
 
         @Override
         public void close() {
-            // la cible appartient au panneau
         }
     }
 }

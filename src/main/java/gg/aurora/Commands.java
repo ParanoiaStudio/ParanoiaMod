@@ -46,11 +46,10 @@ final class Commands {
                 })))
                 .then(literal("friends").executes(c -> {
                     Minecraft mc = Minecraft.getInstance();
-                    // la page s'ouvre après la fermeture du chat
                     mc.execute(() -> mc.execute(() -> {
                         var gui = new gg.aurora.ui.ClickGuiScreen();
                         mc.setScreen(gui);
-                        gui.debugTab(6); // page Amis dans le menu
+                        gui.debugTab(6);
                     }));
                     return 1;
                 }))
@@ -67,7 +66,6 @@ final class Commands {
                         reply(c.getSource(), "No invite from this player", 0xF2545B);
                         return 0;
                     }
-                    // la commande tourne pendant le traitement du chat : on quitte le monde au tick suivant
                     Minecraft.getInstance().execute(() -> Host.join(host));
                     return 1;
                 })))

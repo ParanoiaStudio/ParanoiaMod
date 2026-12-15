@@ -17,8 +17,6 @@ import java.util.Map;
 public final class WaypointHud {
     private WaypointHud() {}
 
-    // ===================================================================== étiquettes (HUD)
-
     private record Label(Waypoint w, float sx, float sy, double dist, boolean edge, float angle) {}
 
     private static final List<Label> LABELS = new ArrayList<>();
@@ -53,12 +51,10 @@ public final class WaypointHud {
                 LABELS.add(new Label(w, s[0], s[1], dist, true, ang));
             }
         }
-        // far first, the nearest on top; stable order for equal distances (no flicker)
         LABELS.sort((a, b) -> {
             int c = Double.compare(b.dist(), a.dist());
             return c != 0 ? c : a.w().id.compareTo(b.w().id);
         });
-        // labels stacked on screen: only the nearest is drawn, with the count of the hidden ones
         MERGED.clear();
         for (int i = LABELS.size() - 1; i >= 0; i--) {
             Label l = LABELS.get(i);
@@ -81,13 +77,11 @@ public final class WaypointHud {
                 drawEdge(g, l.w(), l.sx(), l.sy(), l.angle(), l.dist());
                 continue;
             }
-            // aim with hysteresis: in under 14 px, out past 26 px
             double off = Math.hypot(l.sx() - cxs, l.sy() - cys);
             boolean was = AIMED.contains(l.w().id);
             boolean aimed = off < 14 || was && off < 26;
             if (aimed) AIMED.add(l.w().id);
             else AIMED.remove(l.w().id);
-            // fades in when walking away from it instead of popping
             float alpha = Settings.wpHideNear ? Draw.clamp01((float) (l.dist() - 3) / 3f) : 1;
             drawAt(g, mc.font, l.w(), l.sx(), l.sy(), l.dist(), aimed, alpha);
         }
@@ -111,7 +105,6 @@ public final class WaypointHud {
             Draw.rrect(g, x - 7, y - 4, tw + 14, 16, 8, confirming ? 0xE0123A1E : 0xD0101014);
             Draw.text(g, msg, x, y, 1f, 0xFFFFFFFF);
             if (!confirming) {
-                // bloc visé : nom + coordonnées, pour savoir exactement quel bloc sera le coin
                 String blk = mc.level.getBlockState(aim).getBlock().getName().getString()
                         + "  " + aim.getX() + " " + aim.getY() + " " + aim.getZ();
                 Draw.centered(g, blk, gw / 2f, y + 17, 0.8f, 0xFFFFFFFF);
@@ -153,8 +146,6 @@ public final class WaypointHud {
             Draw.centered(g, hint, gw / 2f, y + 17, 0.8f, 0xFFA0A4AC);
         }
     }
-
-    // ---- groups: beyond their collapse distance, one label at their center stands for all of them
 
     private static final Map<String, Waypoint> GROUP_LABELS = new HashMap<>();
 
@@ -211,7 +202,6 @@ public final class WaypointHud {
 
     /** A label with the in-world rules (size by distance, dot when far, names). Also drives the settings preview. */
     public static void drawAt(GuiGraphics g, Font font, Waypoint w, float x, float y, double dist, boolean aimed, float alpha) {
-        // smaller with distance (full size up to 16 blocks, down to 50 %), in steps so text never shimmers
         float k = 1;
         if (Settings.wpDistScale) {
             k = (float) (0.5 + 0.5 * Math.min(1, 16 / Math.max(16, dist)));
@@ -285,7 +275,6 @@ public final class WaypointHud {
     /** name = false: no name (dot + distance), whatever the style. */
     public static void drawLabel(GuiGraphics g, Font font, Waypoint w, float cx, float cy, double dist, float scale, boolean name, float a) {
         if (a < 0.02f) return;
-        // square, Minecraft-like boxes (like name tags)
         Draw.squareOn();
         try {
             drawLabel0(g, font, w, cx, cy, dist, scale, name, a);
@@ -309,7 +298,7 @@ public final class WaypointHud {
         int preset = !name && (w.preset == 0 || w.preset == 3) ? 4 : w.preset;
         float ts = 0.9f, ds = 0.75f;
         switch (preset) {
-            case 1, 2 -> { // icon in a rounded square, distance under it
+            case 1, 2 -> {
                 boolean filled = preset == 2;
                 float s = 20, y0 = showD ? -31 : -22;
                 Draw.rrect(g, -s / 2, y0, s, s, 5, Draw.withAlpha(filled ? w.color : GLASS, (filled ? 0.95f : 0.85f) * a));
@@ -318,7 +307,7 @@ public final class WaypointHud {
                 if (showD) shadowText(g, d, -Draw.width(d, ds) / 2, y0 + s + 3, ds, Draw.withAlpha(0xFFFFFF, a));
                 anchor(g, w.color, a * 0.9f);
             }
-            case 3 -> { // colored pill
+            case 3 -> {
                 float tw = Draw.width(w.name, ts), dw = showD ? Draw.width(d, ds) + 6 : 0;
                 float pw = tw + dw + 12, h = 13, y0 = -h - 5;
                 int fg = contrast(w.color);
@@ -327,14 +316,14 @@ public final class WaypointHud {
                 if (showD) Draw.text(g, d, -pw / 2 + 6 + tw + 6, y0 + 3.8f, ds, Draw.withAlpha(fg, 0.7f * a));
                 anchor(g, w.color, a);
             }
-            case Waypoint.NONE -> { // nothing on screen
+            case Waypoint.NONE -> {
             }
-            case 4 -> { // simple: dot + distance
+            case 4 -> {
                 Draw.rrect(g, -4, -8, 8, 8, 4, Draw.withAlpha(0x000000, 0.7f * a));
                 Draw.rrect(g, -2.75f, -6.75f, 5.5f, 5.5f, 2.75f, Draw.withAlpha(w.color, a));
                 if (showD) shadowText(g, d, -Draw.width(d, ds) / 2, 2, ds, Draw.withAlpha(0xFFFFFF, a));
             }
-            default -> { // glass pill: [icon or dot] name · distance
+            default -> {
                 ItemStack icon = w.iconType == 1 && a > 0.6f ? icon(w) : ItemStack.EMPTY;
                 boolean img = w.iconType == 3 && !w.icon.isEmpty();
                 float tw = Draw.width(w.name, ts), dw = showD ? Draw.width(d, ds) + 6 : 0;
@@ -344,7 +333,6 @@ public final class WaypointHud {
                 Draw.rrect(g, x0, y0, pw, h, h / 2, Draw.withAlpha(GLASS, 0.82f * a));
                 Draw.ring(g, x0, y0, pw, h, h / 2, Draw.withAlpha(0xFFFFFF, 0.08f * a));
                 if (img && LabelStyles.drawImage(g, w.icon, x0 + 10, y0 + h / 2, 10, a)) {
-                    // image icon drawn
                 } else if (icon.isEmpty()) {
                     Draw.rrect(g, x0 + 6, y0 + h / 2 - 2.5f, 5, 5, 2.5f, Draw.withAlpha(w.color, a));
                 } else {

@@ -1,14 +1,10 @@
 #version 330
-#ifdef VULKAN // 26.3+ compiles to SPIR-V, which needs explicit locations (matching vanilla's)
+#ifdef VULKAN
 #extension GL_ARB_separate_shader_objects : require
 #define LOC(n) layout(location = n)
 #else
 #define LOC(n)
 #endif
-
-// Filtres Paranoia : etalonnage couleur (prereglages), lueur douce des zones claires, vignette, nettete.
-// PRESET : 0 Vivid, 1 Cinema, 2 Chaud, 3 Froid, 4 Noir & blanc, 5 Reve, 6 Nuit violette
-// STRENGTH : 0..1, BLOOM : 0..1, VIGNETTE : 0..1, SHARPEN : 0..1
 
 uniform sampler2D InSampler;
 
@@ -36,7 +32,6 @@ vec3 grade(vec3 c) {
     c = saturate3(c, 1.35);
     c = contrast(c, 1.12);
 #elif PRESET == 1
-    // cinema : courbe en S, ombres bleu-vert, hautes lumieres orangees
     float l = luma(c);
     c = mix(c, c * c * (3.0 - 2.0 * c), 0.55);
     c += (1.0 - l) * vec3(-0.02, 0.015, 0.05) + l * vec3(0.05, 0.015, -0.04);
@@ -57,14 +52,12 @@ vec3 grade(vec3 c) {
     c = saturate3(c, 1.15);
     c = pow(max(c, 0.0), vec3(0.92));
 #elif PRESET == 6
-    // nuit violette : ombres pourpres, ciel lavande
     float l = luma(c);
     c *= vec3(0.9, 0.78, 1.12);
     c += (1.0 - l) * vec3(0.06, 0.0, 0.1);
     c = saturate3(c, 1.15);
     c = contrast(c, 1.12);
 #else
-    // cursed : sombre, desature, froid, noirs ecrases, hautes lumieres argentees
     float l = luma(c);
     c = saturate3(c, 0.42);
     c *= vec3(0.86, 0.9, 1.04);
@@ -87,7 +80,6 @@ void main() {
 #endif
 
 #if BLOOM_ON
-    // lueur : moyenne des zones claires sur un anneau de 16 echantillons (une seule passe)
     vec3 glow = vec3(0.0);
     float rad = float(size.y) * 0.012;
     for (int i = 0; i < 16; i++) {

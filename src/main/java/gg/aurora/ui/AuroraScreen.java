@@ -103,7 +103,6 @@ public class AuroraScreen extends Screen {
     private float boostClickAt = -10;
     private long toastAt;
 
-    // géométrie du panneau (cible), recalculée à chaque frame
     private float panelX, panelY, panelH;
 
     public AuroraScreen() {
@@ -124,8 +123,6 @@ public class AuroraScreen extends Screen {
     private float now() {
         return (System.nanoTime() - openedAt) / 1e9f;
     }
-
-    // ===================================================================== layout
 
     private boolean open() {
         return selected != null || searching;
@@ -152,7 +149,6 @@ public class AuroraScreen extends Screen {
         boolean small = height < 330;
         float homeScale = small ? 0.8f : 1.05f, panelScale = small ? 0.6f : 0.75f;
         titleScale.target = open() ? panelScale : homeScale;
-        // la police TTF dessine le titre ~13*scale au-dessus de y et ~7*scale en dessous
         float panelTitleY = 8 + 13 * panelScale;
         titleY.target = open() ? panelTitleY : height * 0.19f;
         float titleBottom = panelTitleY + 7 * panelScale;
@@ -175,7 +171,6 @@ public class AuroraScreen extends Screen {
                 b.target(cx - SIDE_W / 2, cy - SIDE_H / 2, SIDE_W, SIDE_H, Math.abs(d) == 1 ? 1f : 0.72f);
             }
         }
-        // une tuile qui doit changer de côté ne traverse pas l'écran : elle ressort par le bord
         if (selected != null) {
             float mid = width / 2f;
             for (int i = 0; i < CATS.length; i++) {
@@ -219,14 +214,11 @@ public class AuroraScreen extends Screen {
         barY.set(barY.target);
     }
 
-    // ===================================================================== rendu
-
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         long t = System.nanoTime();
         float dt = Math.min(0.05f, (t - lastFrame) / 1e9f);
         lastFrame = t;
-        // temps réel partout : sans animations, ressorts et lissages sautent directement (Spring / Draw.smooth)
         frameDt = animated() ? dt * Settings.animSpeed : dt;
         background.update(frameDt);
         boolean inWorld = minecraft.level != null;
@@ -274,7 +266,6 @@ public class AuroraScreen extends Screen {
         boolean pointer = false;
         drawTitle(g, in);
 
-        // tuiles : non sélectionnées d'abord, puis la sélectionnée (au-dessus)
         float time = contentTime();
         for (int i = 0; i < CATS.length; i++) {
             if (CATS[i] != selected) pointer |= drawTile(g, i, mouseX, mouseY, dt, in, time);
@@ -301,7 +292,6 @@ public class AuroraScreen extends Screen {
         for (int i = 0; i < t.length(); i++) {
             String c = String.valueOf(t.charAt(i));
             float cw = Draw.width(Draw.title(c), scale);
-            // révélation lettre par lettre, puis une lueur qui balaye le titre
             float e = Draw.easeOutCubic((contentTime() - 0.05f - i * 0.05f) / 0.5f);
             if (!animated()) e = 1;
             float sweep = (float) Math.exp(-Math.pow(((time * 0.35f) % 2.2f - 0.4f) * 6f - i, 2) * 0.6f);
@@ -319,7 +309,6 @@ public class AuroraScreen extends Screen {
         Category c = CATS[i];
         float x = b.x.value, y = b.y.value, w = b.w.value, h = b.h.value;
         float morph = Draw.clamp01((h - TILE_H) / Math.max(1, panelH - TILE_H));
-        // apparition en cascade
         float stagger = animated() ? Draw.easeOutCubic((time - 0.12f - i * 0.055f) / 0.55f) : 1;
         float alpha = Draw.clamp01(b.alpha.value) * in * stagger;
         if (alpha < 0.01f) return false;
@@ -344,7 +333,6 @@ public class AuroraScreen extends Screen {
         Draw.glass(g, x, y, w, h, r, Draw.withAlpha(fill, fa * alpha),
                 Draw.withAlpha(0xFFFFFF, Draw.lerp(0.30f + 0.55f * hv, 0.42f, morph) * alpha));
 
-        // icône + libellé : glissent du centre de la tuile vers l'en-tête du panneau
         float sizeK = w / TILE_W;
         float baseH = Math.min(h, TILE_H);
         float iconSize = Draw.lerp(18 * Math.min(1, sizeK), 13, morph);
@@ -435,7 +423,6 @@ public class AuroraScreen extends Screen {
             float re = animated() ? Draw.easeOutCubic((time - 0.06f - i * 0.03f) / 0.38f) : 1;
             float ra = alpha * re;
             float rx = innerX + (1 - re) * 18;
-            // en-tête de groupe au-dessus du premier module du groupe
             if (!searching && (i == 0 || !mods.get(i - 1).group.equals(m.group))) {
                 String gname = m.group.toUpperCase(Locale.ROOT);
                 float hy = ry - HEAD_H + 3.5f;
@@ -482,7 +469,6 @@ public class AuroraScreen extends Screen {
             Draw.centered(g, "No modules", x + w / 2, listY + 10, 1f, Draw.withAlpha(Theme.TEXT_DIM, alpha));
         }
         g.disableScissor();
-        // fondu en haut / en bas de la liste quand elle défile
         if (sc > 0.5f) g.fillGradient((int) innerX, (int) listY, (int) (innerX + innerW), (int) (listY + 8),
                 Draw.withAlpha(Theme.PANEL, 0.9f * alpha), Theme.PANEL & 0xFFFFFF);
         if (sc < maxScroll - 0.5f) g.fillGradient((int) innerX, (int) (listY + listH - 10), (int) (innerX + innerW), (int) Math.ceil(listY + listH),
@@ -524,7 +510,6 @@ public class AuroraScreen extends Screen {
             int fill = boost ? Draw.lerpColor(Theme.tileHover(), Theme.accent(), 0.35f + 0.15f * pulse) : Draw.lerpColor(Theme.TILE, Theme.tileHover(), h);
             Draw.glass(g, x, by, BTN_W, BTN_H, 6.5f, Draw.withAlpha(fill, (0.66f + 0.16f * h + (boost ? 0.15f : 0)) * a),
                     Draw.withAlpha(boost ? Theme.accent() : 0xFFFFFF, (0.32f + 0.5f * h + (boost ? 0.3f : 0)) * a));
-            // onde qui s'échappe du bouton Boost au clic
             float wave = (now() - boostClickAt) / 0.7f;
             if (i == 5 && wave >= 0 && wave < 1) {
                 float e = Draw.easeOutCubic(wave), grow = 18 * e;
@@ -565,8 +550,6 @@ public class AuroraScreen extends Screen {
         return hv;
     }
 
-    // ===================================================================== réglages d'un module
-
     private final Map<Module, Spring> gearHover = new HashMap<>();
     private final Map<Module, float[]> gearRects = new HashMap<>();
     private final Spring modalOpen = Motion.panel(0);
@@ -595,14 +578,12 @@ public class AuroraScreen extends Screen {
     private void openSettings(Module m) {
         modalModule = m;
         List<Rows.Row> rows = new ArrayList<>();
-        // widgets du HUD : aperçu en direct en haut des réglages
         if (m instanceof gg.aurora.module.HudModule h) rows.add(new HudPreviewRow(h));
         rows.addAll(m.settings());
         rows.add(new Rows.Button("Reset module", "Resets all its settings to default", Icons.ARROW_LEFT, () -> {
             m.opts.clear();
             if (m instanceof gg.aurora.module.HudModule h) h.resetStyle();
             Config.save();
-            // reconstruit la liste après le clic (pas pendant son parcours)
             minecraft.execute(() -> {
                 if (modalModule == m) openSettings(m);
             });
@@ -669,8 +650,6 @@ public class AuroraScreen extends Screen {
         Draw.text(g, toast, x + 10, y + 4.5f, 1f, Draw.withAlpha(Theme.TEXT, a));
     }
 
-    // ===================================================================== interactions
-
     private static final float HEAD_H = 14;
 
     /** Position de chaque ligne dans la liste (en-têtes de groupe compris) ; dernière case = hauteur totale. */
@@ -730,7 +709,7 @@ public class AuroraScreen extends Screen {
     private void resetContent() {
         scroll.set(0);
         scrollTarget = 0;
-        contentShownAt = System.nanoTime() - openedAt + 120_000_000L; // laisse le morph commencer
+        contentShownAt = System.nanoTime() - openedAt + 120_000_000L;
     }
 
     private void showToast(String text) {
@@ -906,7 +885,7 @@ public class AuroraScreen extends Screen {
             onClose();
             return true;
         }
-        if (searching) return true; // les touches servent à la recherche
+        if (searching) return true;
         return super.keyPressed(event);
     }
 

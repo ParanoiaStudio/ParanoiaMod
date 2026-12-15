@@ -42,7 +42,6 @@ public final class Templates {
                 List<Template> l = GSON.fromJson(r, new TypeToken<List<Template>>() {}.getType());
                 if (l != null) for (Template t : l) if (t != null && t.waypoints != null) ALL.add(t);
             } catch (java.nio.file.NoSuchFileException ignored) {
-                // none saved yet
             } catch (Exception e) {
                 Aurora.LOGGER.warn("Waypoint templates unreadable: {}", e.toString());
             }

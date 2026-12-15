@@ -31,7 +31,7 @@ public class RainStyleMixin {
     @Redirect(method = "tickRainParticles", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/multiplayer/ClientLevel;addParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)V"))
     private void aurora$splash(ClientLevel level, ParticleOptions p, double x, double y, double z, double dx, double dy, double dz) {
-        if (p == ParticleTypes.RAIN && aurora$styled()) return; // les ondes des flaques remplacent les éclaboussures
+        if (p == ParticleTypes.RAIN && aurora$styled()) return;
         level.addParticle(p, x, y, z, dx, dy, dz);
     }
 }

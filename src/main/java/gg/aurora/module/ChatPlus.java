@@ -51,7 +51,6 @@ public final class ChatPlus {
     public static int tab = 0;
     /** Onglet repris en quittant l'historique (l'historique ne doit pas rester dans le chat du HUD). */
     private static int lastTab = 0;
-    // module coupé ou onglets masqués : seulement « Chat » et « History »
     private static final int[] ALL_TABS = {0, 1, 2, 3, HISTORY}, MINI_TABS = {0, HISTORY};
     private static final String[] MINI_LABELS = {"Chat", "History"};
 
@@ -63,7 +62,6 @@ public final class ChatPlus {
     private static final ArrayDeque<GuiMessage> ORDER = new ArrayDeque<>();
     private static final int KEEP = ChatHistory.MAX_MESSAGES + 200;
 
-    // message en cours d'ajout (posé par les évènements de réception, lu par le mixin d'ajout)
     private static Cat pendingCat;
     private static GameProfile pendingSender;
     private static Cat currentCat = Cat.SYSTEM;
@@ -123,7 +121,6 @@ public final class ChatPlus {
     /** Transforme le message au moment de l'ajout : heure + tête du joueur. */
     public static Component decorate(Component msg) {
         if (restoring != null) {
-            // déjà décoré lors de la session d'origine (heure d'origine comprise)
             currentCat = restoring.cat();
             currentRaw = restoring.raw();
             return msg;
@@ -155,7 +152,6 @@ public final class ChatPlus {
         synchronized (META) {
             META.put(msg, m);
             ORDER.addLast(msg);
-            // un peu plus que l'historique du chat : on oublie les plus anciens, déjà sortis de la liste vanilla
             while (ORDER.size() > KEEP) META.remove(ORDER.pollFirst());
         }
     }
@@ -180,7 +176,6 @@ public final class ChatPlus {
     public static boolean visible(GuiMessage msg) {
         if (tab == HISTORY) return buildingHistory;
         if (!ClientModules.CHAT.enabled || !ClientModules.CHAT.flag("tabs", true) || tab == 0) return true;
-        // le filtre peut passer avant l'enregistrement du message : on prend alors le message en cours
         Meta m = META.get(msg);
         if (m == null) m = restoring;
         if (m != null && m.divider()) return true;
@@ -206,8 +201,6 @@ public final class ChatPlus {
     private static boolean fullTabs() {
         return ClientModules.CHAT.enabled && ClientModules.CHAT.flag("tabs", true);
     }
-
-    // ---------------------------------------------------------------- onglet Historique
 
     /** Messages de l'onglet Historique, du plus récent au plus ancien (même ordre que allMessages). */
     private static final List<GuiMessage> HISTORY_VIEW = new ArrayList<>();
@@ -265,8 +258,6 @@ public final class ChatPlus {
         //?}
     }
 
-    // ---------------------------------------------------------------- onglets (dans l'écran de chat)
-
     private static final float[][] TAB_RECTS = new float[TABS.length][4];
 
     public static void renderTabs(GuiGraphics g, int mx, int my) {
@@ -306,7 +297,6 @@ public final class ChatPlus {
                 }
             }
         }
-        // clic droit : copie même sur un lien ou une commande (vanilla n'en fait rien)
         if (button == 1 && ClientModules.CHAT.flag("copy", true)) return copyAt(mx, my);
         return false;
     }
@@ -351,13 +341,11 @@ public final class ChatPlus {
         //? if >=26.2 {
         /*return lines.get(idx).parent();
         *///?} else {
-        // les lignes vont du bas vers le haut ; la dernière ligne d'un message (endOfEntry) a le plus petit indice
         GuiMessage.Line line = lines.get(idx);
         int s = idx;
         while (s > 0 && !lines.get(s).endOfEntry()) s--;
         int ord = -1;
         for (int i = 0; i <= s; i++) if (lines.get(i).endOfEntry()) ord++;
-        // ord = rang du message parmi ceux affichés, du plus récent au plus ancien
         boolean history = tab == HISTORY;
         List<GuiMessage> src = history ? HISTORY_VIEW : all;
         for (GuiMessage m : src) {
@@ -367,7 +355,6 @@ public final class ChatPlus {
                 break;
             }
         }
-        // repli (liste modifiée entre-temps) : premier message ajouté au même tick
         for (GuiMessage m : src) if (m.addedTime() == line.addedTime()) return m;
         return null;
         //?}

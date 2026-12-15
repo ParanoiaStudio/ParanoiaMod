@@ -1,14 +1,10 @@
 #version 330
-#ifdef VULKAN // 26.3+ compiles to SPIR-V, which needs explicit locations (matching vanilla's)
+#ifdef VULKAN
 #extension GL_ARB_separate_shader_objects : require
 #define LOC(n) layout(location = n)
 #else
 #define LOC(n)
 #endif
-
-// AMD FidelityFX Super Resolution 1.0 - RCAS (Robust Contrast Adaptive Sharpening).
-// Portage GLSL de l algorithme publie par AMD sous licence MIT (Copyright (c) 2021 Advanced Micro Devices, Inc.).
-// SHARPNESS : en " stops ", 0 = nettete maximale.
 
 uniform sampler2D InSampler;
 

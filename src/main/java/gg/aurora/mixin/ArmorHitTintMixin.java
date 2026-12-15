@@ -23,7 +23,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class ArmorHitTintMixin {
     @Unique private static boolean aurora$tint;
 
-    // the 9-argument overload only forwards to this one
     @Inject(method = D, at = @At("HEAD"), require = 0)
     private void aurora$captureState(CallbackInfo ci, @com.llamalad7.mixinextras.sugar.Local(argsOnly = true) Object state) {
         aurora$tint = CombatModules.armorHitTint(state);
@@ -35,7 +34,6 @@ public class ArmorHitTintMixin {
         return aurora$tint ? RenderTypes.entityTranslucent(texture) : original.call(texture);
     }
 
-    // full descriptor: a name-only target is not remapped in the release jar and matches nothing there
     @ModifyArg(method = D, at = @At(value = "INVOKE", target = SUBMIT), index = 5, require = 0)
     private int aurora$overlay(int overlay) {
         return aurora$tint ? OverlayTexture.pack(OverlayTexture.u(0), OverlayTexture.v(true)) : overlay;

@@ -73,8 +73,6 @@ public final class ModManager {
         mc.setScreen(new gg.aurora.ui.ModsScreen(mc.screen));
     }
 
-    // =========================================================================== Data
-
     /** A file in the mods folder. */
     public static final class Installed {
         public final Path path;
@@ -294,8 +292,6 @@ public final class ModManager {
         return out;
     }
 
-    // =========================================================================== Network
-
     private static HttpRequest.Builder request(String url) {
         return HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(20))
                 .header("user-agent", "Paranoia-Client/" + Updater.currentVersion() + " (mod manager)");
@@ -382,8 +378,6 @@ public final class ModManager {
         return n;
     }
 
-    // =========================================================================== Scan
-
     public static void scan() {
         if (scanning) return;
         scanning = true;
@@ -403,10 +397,9 @@ public final class ModManager {
                     for (Path p : s.toList()) {
                         String n = p.getFileName().toString().toLowerCase(Locale.ROOT);
                         if (n.startsWith(".") || !Files.isRegularFile(p) || !(n.endsWith(".jar") || n.endsWith(".jar.disabled"))) continue;
-                        if (updateFiles.contains(p)) continue; // the new version of a mod shown below, listed with it
+                        if (updateFiles.contains(p)) continue;
                         Installed i = read(p, loaded.contains(p.toAbsolutePath().normalize()));
                         if (!i.loaded && HotBridge.state(i.modId) != null) {
-                            // started by the hot mods runtime from its own copy: running (or off) in this session
                             i = new Installed(i.path, i.name, i.modId, i.version, i.sha1, true);
                             i.live = true;
                         }
@@ -475,7 +468,6 @@ public final class ModManager {
                 }
             }
         } catch (Exception ignored) {
-            // not a readable jar: still listed by file name
         }
         return new Installed(p, name, id, version, sha1, loaded);
     }
@@ -484,8 +476,6 @@ public final class ModManager {
         JsonElement e = o.get(k);
         return e == null || !e.isJsonPrimitive() ? null : e.getAsString();
     }
-
-    // =========================================================================== Search
 
     public static void search(String query) {
         search(query, Kind.MOD);
@@ -561,7 +551,7 @@ public final class ModManager {
                     Hit h = new Hit(e.getAsJsonObject(), kind);
                     if (have.add(h.projectId)) page.add(h);
                 }
-                if (gen != searchGen.get() || results.size() != offset) return; // another search, or another page, came first
+                if (gen != searchGen.get() || results.size() != offset) return;
                 List<Hit> all = new ArrayList<>(results);
                 all.addAll(page);
                 if (o.has("total_hits")) totalHits = o.get("total_hits").getAsInt();
@@ -575,8 +565,6 @@ public final class ModManager {
             }
         });
     }
-
-    // =========================================================================== Restart-free check
 
     private static final ExecutorService CHECK = Executors.newFixedThreadPool(3, r -> {
         Thread t = new Thread(r, "Paranoia mod check");
@@ -608,7 +596,7 @@ public final class ModManager {
                     break;
                 }
             }
-            if (!listed) { // gone from the list (another search): not worth the download
+            if (!listed) {
                 h.verdict = Verdict.UNKNOWN;
                 return;
             }
@@ -638,13 +626,13 @@ public final class ModManager {
         CompletableFuture<Answer> mine = new CompletableFuture<>();
         CompletableFuture<Answer> was = projectAnswers.putIfAbsent(projectId, mine);
         if (was != null) {
-            if (seen.contains(projectId)) return new Answer(Verdict.HOT, "", null); // a cycle: judged by its first visit
+            if (seen.contains(projectId)) return new Answer(Verdict.HOT, "", null);
             return was.get();
         }
         try {
             Answer a = compute(projectId, depth, seen);
             mine.complete(a);
-            if (a.verdict() == Verdict.UNKNOWN) projectAnswers.remove(projectId, mine); // tried again next time
+            if (a.verdict() == Verdict.UNKNOWN) projectAnswers.remove(projectId, mine);
             return a;
         } catch (Exception e) {
             projectAnswers.remove(projectId, mine);
@@ -662,7 +650,7 @@ public final class ModManager {
         String kind = t < 0 ? a : a.substring(0, t), why = t < 0 ? "" : a.substring(t + 1);
         switch (kind) {
             case "INGAME":
-                installedProjects.add(projectId); // loaded at startup (from a jar Modrinth does not know, or bundled)
+                installedProjects.add(projectId);
                 return new Answer(Verdict.HOT, "Already in the game", v);
             case "RESTART":
                 return new Answer(Verdict.RESTART, why, v);
@@ -718,7 +706,6 @@ public final class ModManager {
             try {
                 Path dir = Files.createDirectories(workDir().resolve("check"));
                 Path f = dir.resolve("verdicts.txt");
-                // answers belong to the runtime that gave them: another version may judge differently
                 String runtime = FabricLoader.getInstance().getModContainer("paranoia_dynamic").map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("");
                 Path stamp = dir.resolve("runtime.txt");
                 if (!Files.exists(stamp) || !Files.readString(stamp).trim().equals(runtime)) Files.deleteIfExists(f);
@@ -735,8 +722,6 @@ public final class ModManager {
             verdictsRead = true;
         }
     }
-
-    // =========================================================================== Project page
 
     /** A version listed on a project's page. */
     public static final class Version {
@@ -795,7 +780,6 @@ public final class ModManager {
                         try {
                             vs.add(new Version(e.getAsJsonObject()));
                         } catch (RuntimeException ignored) {
-                            // a version without files
                         }
                         if (vs.size() >= 40) break;
                     }
@@ -819,9 +803,9 @@ public final class ModManager {
         s = s.replaceAll("(?s)<!--.*?-->", "");
         s = s.replaceAll("(?i)<br\\s*/?>", "\n").replaceAll("(?i)</(p|div|h\\d|li|tr)>", "\n").replaceAll("(?i)<li[^>]*>", "• ");
         s = s.replaceAll("(?s)<[^>]+>", "");
-        s = s.replaceAll("\\[!\\[[^\\]]*]\\([^)]*\\)]\\([^)]*\\)", ""); // badges
-        s = s.replaceAll("!\\[[^\\]]*]\\([^)]*\\)", "");                 // images
-        s = s.replaceAll("\\[([^\\]]*)]\\([^)]*\\)", "$1");               // links
+        s = s.replaceAll("\\[!\\[[^\\]]*]\\([^)]*\\)]\\([^)]*\\)", "");
+        s = s.replaceAll("!\\[[^\\]]*]\\([^)]*\\)", "");
+        s = s.replaceAll("\\[([^\\]]*)]\\([^)]*\\)", "$1");
         s = s.replaceAll("(?m)^\\s{0,3}#{1,6}\\s*", "");
         s = s.replaceAll("(?m)^\\s*[-*+]\\s+", "• ");
         s = s.replaceAll("(?m)^\\s*>\\s?", "");
@@ -831,8 +815,6 @@ public final class ModManager {
         s = s.replaceAll("[ \\t]+\n", "\n").replaceAll("\n{3,}", "\n\n").trim();
         return s.length() > 8000 ? s.substring(0, 8000) + "…" : s;
     }
-
-    // =========================================================================== Actions
 
     public static void install(Hit h) {
         installVersion(h, null);
@@ -925,7 +907,7 @@ public final class ModManager {
             }
             installedProjects.add(projectId);
             for (String dep : v.requiredProjects) installProject(dep, null, added, depth + 1, h);
-            added.add(target); // after its dependencies
+            added.add(target);
         } finally {
             installing.remove(projectId);
         }
@@ -949,11 +931,9 @@ public final class ModManager {
                         scan();
                         return;
                     }
-                    // the runtime brought the old version back: the new jar waits for the restart, like before
                     Aurora.LOGGER.info("Hot mods: {} cannot be updated now ({}), at restart instead", i.name, HotBridge.reason(a));
                 }
                 if (i.loaded && sameFile) {
-                    // same name as the jar in use: staged, swapped once the game is closed
                     Path staged = workDir().resolve(v.versionId + ".jar.new");
                     download(v, staged);
                     i.added = staged;
@@ -998,7 +978,6 @@ public final class ModManager {
                 if (i.live) {
                     String a = HotBridge.setEnabled(i.modId, !i.enabled);
                     if (HotBridge.done(a)) {
-                        // the file follows, so the next launch matches
                         Files.move(i.path, target, StandardCopyOption.REPLACE_EXISTING);
                         toast(Icons.BOLT, i.name + (i.enabled ? " turned off" : " is running"), "No restart");
                         return;
@@ -1035,15 +1014,12 @@ public final class ModManager {
     private static String loadLive(List<Path> jars) {
         String runtimeWhy = null;
         if (HotBridge.PRESENT) {
-            // the hot mods runtime first: it also applies mixins to classes the game already loaded
             String a = HotBridge.installForSession(jars);
             if (HotBridge.done(a)) {
                 jars.forEach(refused::remove);
                 return null;
             }
             if (!HotBridge.restart(a)) {
-                // refused (e.g. a missing dependency) or failed while starting: nothing of it was kept; a restart is
-                // the safe way to load it
                 jars.forEach(p -> refused.put(p, HotBridge.reason(a)));
                 changed = true;
                 return HotBridge.reason(a);
@@ -1161,8 +1137,6 @@ public final class ModManager {
         Minecraft.getInstance().execute(() -> Toasts.push(icon, title, body, false));
     }
 
-    // =========================================================================== Restart
-
     /** Closes the game; {@link #applyOnExit()} starts it again once the files are in place. */
     public static void restart() {
         relaunch = true;
@@ -1191,7 +1165,6 @@ public final class ModManager {
 
             String javaExe = ProcessHandle.current().info().command()
                     .orElse(Path.of(System.getProperty("java.home"), "bin", "java").toString());
-            // javaw : pas de fenêtre console pour l'assistant
             Path javaw = Path.of(javaExe).resolveSibling("javaw.exe");
             if (Files.exists(javaw)) javaExe = javaw.toString();
             String cp = String.join(java.io.File.pathSeparator, FabricLoader.getInstance().getModContainer(Aurora.MOD_ID)

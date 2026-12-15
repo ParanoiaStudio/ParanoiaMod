@@ -62,7 +62,7 @@ public final class Vegetation {
         try {
             return b.defaultBlockState().is(BlockTags.FLOWERS);
         } catch (RuntimeException e) {
-            return false; // tags pas encore chargés (hors d'un monde)
+            return false;
         }
     }
 }

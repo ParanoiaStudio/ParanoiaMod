@@ -110,7 +110,6 @@ public final class LightOverlay {
         if (!LIGHT.enabled || count == 0 || out == null) return;
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
-        // flat text on top and bottom faces reads in the direction the player looks (snapped to 90°)
         float yaw = Math.round(mc.gameRenderer.getMainCamera().yRot() / 90f) * 90f;
         float s = 0.025f;
         int[] f = faces;
@@ -118,7 +117,6 @@ public final class LightOverlay {
             int i = k * 5;
             Direction d = DIRS[f[i + 3]];
             double fx = f[i] + 0.5 + d.getStepX() * 0.5, fy = f[i + 1] + 0.5 + d.getStepY() * 0.5, fz = f[i + 2] + 0.5 + d.getStepZ() * 0.5;
-            // only faces turned toward the camera
             if ((cam.x - fx) * d.getStepX() + (cam.y - fy) * d.getStepY() + (cam.z - fz) * d.getStepZ() <= 0) continue;
             pose.pushPose();
             pose.translate(fx - cam.x + d.getStepX() * 0.01, fy - cam.y + d.getStepY() * 0.01, fz - cam.z + d.getStepZ() * 0.01);

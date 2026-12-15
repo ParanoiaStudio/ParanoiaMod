@@ -1,10 +1,8 @@
 package gg.aurora.render;
 
 //? if >=26.2 {
-/*// 26.2+ : le jeu regroupe déjà les soumissions par type de rendu, le lot additif maison n'a plus d'objet.
-// Reste l'interface begin/end : end() soumet tout ce que les effets ont enregistré.
+/*
 public final class FxBatch {
-    // Interrupteur de comparaison (AbTest), sans effet depuis 26.2.
     public static boolean legacy;
 
     private FxBatch() {}

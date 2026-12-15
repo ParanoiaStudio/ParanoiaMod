@@ -96,7 +96,7 @@ public final class XaeroImport {
         int added = 0;
         for (Waypoint w : found) {
             w.folder = folder.id;
-            if (WaypointStore.duplicateOf(w) != null) continue; // already here (imported before)
+            if (WaypointStore.duplicateOf(w) != null) continue;
             WaypointStore.LIST.add(w);
             added++;
         }

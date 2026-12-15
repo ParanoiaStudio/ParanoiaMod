@@ -38,8 +38,6 @@ final class Hats {
         m.ps.popPose();
     }
 
-    // ================================================================ formes
-
     /** Tube (tronc de cône) entre a et b, rayons ra → rb, dégradé de couleur. */
     private static void tube(Mesh m, Vector3f a, Vector3f b, float ra, float rb, int seg, int ca, int cb) {
         Vector3f d = new Vector3f(b).sub(a);
@@ -51,7 +49,6 @@ final class Hats {
         for (int i = 0; i < seg; i++) {
             double a0 = Math.PI * 2 * i / seg, a1 = Math.PI * 2 * (i + 1) / seg;
             float c0 = Mesh.cos(a0), s0 = Mesh.sin(a0), c1 = Mesh.cos(a1), s1 = Mesh.sin(a1);
-            // relief : un côté légèrement plus clair
             float l0 = 0.86f + 0.14f * c0, l1 = 0.86f + 0.14f * c1;
             m.quad(ring(a, u, w, ra, c0, s0), ring(a, u, w, ra, c1, s1), ring(b, u, w, rb, c1, s1), ring(b, u, w, rb, c0, s0),
                     shade(ca, l0), shade(ca, l1), shade(cb, l1), shade(cb, l0));
@@ -91,8 +88,6 @@ final class Hats {
     private static Vector3f mix(Vector3f a, Vector3f b, float s) {
         return v(a.x + (b.x - a.x) * s, a.y + (b.y - a.y) * s, a.z + (b.z - a.z) * s);
     }
-
-    // ================================================================ chapeaux
 
     private static void topHat(Mesh m, boolean glow, float pulse) {
         int black = argb(255, 0x17161C), band = argb(255, 0x7A4DFF);
@@ -159,7 +154,6 @@ final class Hats {
             tube(m, witchAxis(s0), witchAxis(s1), r0, r1, 16, shade(cloth, 1 + 0.25f * s0), shade(cloth, 1 + 0.25f * s1));
         }
         tube(m, p(0, 0.045f, 0), p(0, 0.10f, 0.003f), 0.282f, 0.276f, 24, band, shade(band, 1.1f));
-        // boucle dorée sur l'avant
         m.quad(p(-0.055f, 0.04f, -0.288f), p(0.055f, 0.04f, -0.288f), p(0.055f, 0.105f, -0.284f), p(-0.055f, 0.105f, -0.284f), gold);
         m.quad(p(-0.03f, 0.055f, -0.292f), p(0.03f, 0.055f, -0.292f), p(0.03f, 0.09f, -0.289f), p(-0.03f, 0.09f, -0.289f), band);
     }
@@ -180,7 +174,6 @@ final class Hats {
             for (int i = 0; i < n; i++) {
                 float s0 = i / (float) n, s1 = (i + 1) / (float) n;
                 float r0 = 0.07f * (1 - s0) + 0.006f, r1 = 0.07f * (1 - s1) + 0.006f;
-                // stries : un anneau sur deux plus sombre
                 int c0 = lerp(base, tip, s0), c1 = lerp(base, tip, s1);
                 if (i % 2 == 1) {
                     c0 = shade(c0, 0.82f);
@@ -231,12 +224,10 @@ final class Hats {
         int frame = argb(255, 0x101014), lensCol = argb(255, 0x2A2638);
         for (float[] l : lens) {
             m.quad(p(l[0], top, z), p(l[1], top, z), p(l[1], bot, z), p(l[0], bot, z), lensCol);
-            // monture : quatre bords
             float w = 0.012f;
             m.quad(p(l[0] - w, top + w, z - 0.002f), p(l[1] + w, top + w, z - 0.002f), p(l[1] + w, top, z - 0.002f), p(l[0] - w, top, z - 0.002f), frame);
             m.quad(p(l[0] - w, bot, z - 0.002f), p(l[1] + w, bot, z - 0.002f), p(l[1] + w, bot - w, z - 0.002f), p(l[0] - w, bot - w, z - 0.002f), frame);
         }
-        // pont et branches jusqu'aux oreilles
         m.quad(p(-0.035f, top - 0.005f, z), p(0.035f, top - 0.005f, z), p(0.035f, top - 0.03f, z), p(-0.035f, top - 0.03f, z), frame);
         for (int s = -1; s <= 1; s += 2) {
             float x = s * 0.27f;
@@ -253,20 +244,14 @@ final class Hats {
             return;
         }
         float w = 0.295f, top = 0.035f;
-        // dessus de la tête
         stripes(m, p(-w, top, -w), p(-w, top, w), p(w, top, w), p(w, top, -w), 9, blue, gold);
         for (int side = -1; side <= 1; side += 2) {
             float x = side * w, xe = side * 0.31f, xl = side * 0.36f;
-            // côté collé à la tête jusqu'à la hauteur de l'oreille (le visage reste dégagé)
             stripes(m, p(x, top, -w + 0.04f), p(x, top, w), p(xe, -0.28f, w), p(xe, -0.28f, -w + 0.06f), 6, gold, blue);
-            // rabat derrière l'oreille qui tombe sur l'épaule en s'élargissant légèrement
             stripes(m, p(xe, -0.28f, -0.08f), p(xe, -0.28f, w), p(xl, -0.86f, 0.18f), p(xl, -0.86f, -0.14f), 9, blue, gold);
-            // tranche avant du rabat (épaisseur), dorée
             m.quad(p(xe, -0.28f, -0.08f), p(xl, -0.86f, -0.14f), p(xl - side * 0.03f, -0.86f, -0.14f), p(xe - side * 0.03f, -0.28f, -0.08f), gold);
         }
-        // arrière : tombe en se resserrant
         stripes(m, p(-w, top, w), p(w, top, w), p(0.13f, -0.7f, 0.31f), p(-0.13f, -0.7f, 0.31f), 12, blue, gold);
-        // bandeau doré sur le front et cobra
         m.quad(p(-w, -0.02f, -w - 0.003f), p(w, -0.02f, -w - 0.003f), p(w, top, -w - 0.003f), p(-w, top, -w - 0.003f), gold);
         m.spike(0, -0.03f, -w - 0.02f, 0.03f, 0.1f, gold, argb(255, 0xFFF0B8));
         m.crystal(0, -0.13f, -w - 0.018f, 0.018f, 0.018f, argb(255, 0xE0283C));

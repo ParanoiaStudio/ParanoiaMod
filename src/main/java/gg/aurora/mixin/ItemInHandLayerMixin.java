@@ -25,7 +25,6 @@ public class ItemInHandLayerMixin {
         ShieldModules.renderDesign = null;
         var level = Minecraft.getInstance().level;
         if (state instanceof AvatarRenderState av && av.id == gg.aurora.cosmetic.CosmeticsLayer.WARDROBE_ID) {
-            // wardrobe preview: the shield design picked there
             var sel = gg.aurora.cosmetic.Cosmetics.Type.SHIELD;
             var it = gg.aurora.cosmetic.Cosmetics.shown(sel) ? gg.aurora.cosmetic.Cosmetics.find(sel, gg.aurora.cosmetic.Cosmetics.selected(sel)) : null;
             if (it != null && stack != null && stack.has(net.minecraft.core.component.DataComponents.BLOCKS_ATTACKS))

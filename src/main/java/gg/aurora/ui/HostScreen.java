@@ -60,14 +60,13 @@ public class HostScreen extends SubScreen {
     private int tab;
     private final Spring tabSlide = Motion.slide(0);
     private final Map<String, Spring> springs = new HashMap<>();
-    private final List<Object[]> hits = new ArrayList<>(); // {x, y, w, h, Runnable}
+    private final List<Object[]> hits = new ArrayList<>();
     private final Spring scroll = new Spring(0, 260, 1f);
     private float scrollTarget, listH, contentH;
     private final Segmented difficulty = new Segmented(), gameMode = new Segmented();
     /** Règles changées à l'instant : affichées tout de suite, le serveur les applique au tick suivant. */
     private final Map<GameRule<Boolean>, Boolean> ruleShown = new HashMap<>();
 
-    // fenêtre « Add Members »
     private boolean picking;
     private final Spring pick = new Spring(0, 260, 1f);
     private float px0, py0, pw0, ph0;
@@ -118,19 +117,15 @@ public class HostScreen extends SubScreen {
         hits.add(new Object[]{x, y, w, h, r});
     }
 
-    // ================================================================ rendu
-
     @Override
     protected void renderPage(GuiGraphics g, int mx, int my, float a) {
         hits.clear();
         pick.update(dt, picking ? 1 : 0);
-        // la fenêtre du dessous ne réagit plus au survol quand « Add Members » est ouverte
         int bmx = picking ? -9999 : mx, bmy = picking ? -9999 : my;
 
         IntegratedServer server = server();
         String world = server != null ? server.getWorldData().getLevelName() : "World";
 
-        // en-tête : nom du monde, fermer
         Draw.text(g, Draw.fit(world, 1.1f, ww - 60), wx + 14, wy + 10, 1.1f, Draw.withAlpha(Theme.TEXT, a));
         closeButton(g, wx + ww - 24, wy + 6, bmx, bmy, a, this::leave);
         Draw.rect(g, wx, wy + HEAD, ww, 0.7f, Draw.withAlpha(0xFFFFFF, 0.08f * a));
@@ -171,7 +166,6 @@ public class HostScreen extends SubScreen {
             });
         }
 
-        // état du monde
         String status;
         int statusCol;
         if (Host.hosting() && Host.domain() != null) {
@@ -240,8 +234,6 @@ public class HostScreen extends SubScreen {
         }
     }
 
-    // ---------------------------------------------------------------- Members
-
     private record Member(UUID id, String name, PlayerSkin skin, boolean host, boolean joined) {}
 
     private List<Member> members() {
@@ -285,7 +277,6 @@ public class HostScreen extends SubScreen {
         }
         endList(g, cx, top, cw, start, y, a);
 
-        // Start / Stop Hosting | Add Members
         float bw = (cw - 6) / 2, bh = 22;
         boolean hosting = Host.hosting();
         button(g, "host", hosting ? "Stop Hosting" : "Start Hosting", hosting ? RED : GREEN, cx, by, bw, bh, mx, my, true, a,
@@ -304,7 +295,6 @@ public class HostScreen extends SubScreen {
         if (m.host()) PixelArt.crown(g, nx + Draw.width(m.name(), 1f) + 5, y + ROW / 2 - 3.5f, 1.2f, a);
         float right = x + w - 6;
         if (!m.host()) {
-            // retirer : croix au survol de la ligne
             float s = 14, bx = right - s, byy = y + (ROW - s) / 2;
             boolean onX = onRow && inside(mx, my, bx, byy, s, s);
             float ex = hv("x" + m.id(), onX);
@@ -360,8 +350,6 @@ public class HostScreen extends SubScreen {
         Host.stop();
     }
 
-    // ---------------------------------------------------------------- General
-
     private void general(GuiGraphics g, IntegratedServer server, float cx, float cy, float cw, int mx, int my, float a) {
         heading(g, "World", cx, cy, cw, a);
         if (server == null) return;
@@ -411,8 +399,6 @@ public class HostScreen extends SubScreen {
         }
     }
 
-    // ---------------------------------------------------------------- Game Rules
-
     private void rules(GuiGraphics g, IntegratedServer server, float cx, float cy, float cw, int mx, int my, float a) {
         heading(g, "Game Rules", cx, cy, cw, a);
         if (server == null) return;
@@ -445,15 +431,13 @@ public class HostScreen extends SubScreen {
         endList(g, cx, top, cw, start, y, a);
     }
 
-    // ---------------------------------------------------------------- Packs
-
     private void packs(GuiGraphics g, IntegratedServer server, float cx, float cy, float cw, float a) {
         heading(g, "Data packs", cx, cy, cw, a);
         if (server == null) return;
         List<net.minecraft.server.packs.repository.Pack> list;
         try {
             list = List.copyOf(server.getPackRepository().getSelectedPacks());
-        } catch (RuntimeException e) { // relu par le serveur à l'instant : on réessaie à l'image suivante
+        } catch (RuntimeException e) {
             return;
         }
         float top = cy + 14, bottom = wy + wh - 22, rh = 24;
@@ -468,8 +452,6 @@ public class HostScreen extends SubScreen {
         endList(g, cx, top, cw, start, y, a);
         Draw.text(g, "Guests get the same data packs as your world", cx, wy + wh - 16, 0.8f, Draw.withAlpha(Theme.TEXT_MUTED, a));
     }
-
-    // ================================================================ Add Members
 
     private void openPicker() {
         click(1.1f);
@@ -499,7 +481,6 @@ public class HostScreen extends SubScreen {
     }
 
     private void picker(GuiGraphics g, int mx, int my, float a) {
-        // voile sur la fenêtre, puis la fenêtre « Add Members » qui monte légèrement
         Draw.rrect(g, wx, wy, ww, wh, 14, Draw.withAlpha(0x000000, 0.55f * a));
         pw0 = Math.min(230, ww - 40);
         ph0 = wh - 24;
@@ -515,7 +496,6 @@ public class HostScreen extends SubScreen {
         Draw.text(g, Draw.fit("to " + world, 0.9f, w - 24), x, py0 + 22, 0.9f, Draw.withAlpha(Theme.TEXT_DIM, a));
         closeButton(g, px0 + pw0 - 24, py0 + 8, mx, my, a, this::closePicker);
 
-        // recherche
         float sy = py0 + 38, sh = 20;
         Draw.rrect(g, x, sy, w, sh, 10, Draw.withAlpha(Theme.ROW, a));
         Draw.icon(g, Icons.SEARCH, x + 12, sy + sh / 2, 9, Draw.withAlpha(Theme.TEXT_MUTED, a));
@@ -523,7 +503,6 @@ public class HostScreen extends SubScreen {
         if (query.isEmpty()) Draw.text(g, "Search", x + 22, sy + 6, 1f, Draw.withAlpha(Theme.TEXT_MUTED, a));
         else Draw.text(g, query + (caret ? "_" : ""), x + 22, sy + 6, 1f, Draw.withAlpha(Theme.TEXT, a));
 
-        // liste à cocher
         float ly = sy + sh + 8, by = py0 + ph0 - 32;
         pickListH = by - 8 - ly;
         pickTarget = Math.max(0, Math.min(pickTarget, Math.max(0, pickContentH - pickListH)));
@@ -570,7 +549,6 @@ public class HostScreen extends SubScreen {
         if (f.online()) Draw.rrect(g, x + 15, y + ROW / 2 + 3, 4.5f, 4.5f, 2.25f, Draw.withAlpha(ONLINE, a));
         Draw.text(g, Draw.fit(f.name(), 1f, w - 50), x + 24, y + ROW / 2 - 4, 1f, Draw.withAlpha(f.online() ? Theme.TEXT : Theme.TEXT_DIM, a));
 
-        // case à cocher
         float s = 11, bx = x + w - s - 7, byy = y + (ROW - s) / 2;
         Spring c = springs.computeIfAbsent("chk" + f.id(), k -> Motion.hover(checked ? 1 : 0));
         c.update(dt, checked ? 1 : 0);
@@ -599,8 +577,6 @@ public class HostScreen extends SubScreen {
         closePicker();
     }
 
-    // ================================================================ entrées
-
     @Override
     protected boolean clickPage(double mx, double my) {
         if (!picking) {
@@ -622,7 +598,6 @@ public class HostScreen extends SubScreen {
                 }
             }
         }
-        // fenêtre « Add Members » ouverte : seuls ses boutons répondent
         List<Object[]> live = picking ? List.copyOf(hits.subList(Math.min(pickHits, hits.size()), hits.size())) : List.copyOf(hits);
         for (Object[] h : live) {
             if (inside(mx, my, (float) h[0], (float) h[1], (float) h[2], (float) h[3])) {

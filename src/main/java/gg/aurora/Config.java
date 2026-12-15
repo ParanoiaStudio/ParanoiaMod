@@ -30,12 +30,10 @@ public final class Config {
 
     public static void load() {
         if (!Files.exists(FILE)) {
-            if (Files.exists(BACKUP)) loadFrom(BACKUP); // fichier perdu : on reprend la dernière copie saine
+            if (Files.exists(BACKUP)) loadFrom(BACKUP);
             return;
         }
         if (!loadFrom(FILE)) {
-            // fichier illisible (coupure, disque plein…) : on le garde de côté et on reprend la copie saine,
-            // au lieu de tout remettre par défaut puis d'écraser
             try {
                 Files.copy(FILE, FILE.resolveSibling("aurora.json.broken-" + System.currentTimeMillis()));
             } catch (Exception ignored) {
@@ -106,7 +104,6 @@ public final class Config {
                 if (o.has("color")) h.colorMode = o.get("color").getAsInt();
             }
         } catch (Exception e) {
-            // une entrée abîmée ne fait pas perdre les autres
             Aurora.LOGGER.warn("Module ignoré dans la config : {}", m.id);
         }
     }
@@ -114,12 +111,11 @@ public final class Config {
     /** Écrit depuis le rendu et depuis le thread social : un seul à la fois, fichier remplacé d'un bloc. */
     public static void save() {
         var client = net.minecraft.client.Minecraft.getInstance();
-        if (client != null && !client.isSameThread()) { // social thread: maps are render-thread only
+        if (client != null && !client.isSameThread()) {
             client.execute(Config::save);
             return;
         }
         JsonObject root = new JsonObject();
-        // entries of modules not registered yet are kept as read, not dropped
         if (loaded != null) for (String k : loaded.keySet()) if (Modules.byId(k) == null && loaded.get(k).isJsonObject() && !k.equals("settings") && !k.equals("boost")) root.add(k, loaded.get(k));
         for (Module m : Modules.ALL) {
             JsonObject o = new JsonObject();
@@ -142,13 +138,11 @@ public final class Config {
             root.add(m.id, o);
         }
         JsonObject settings = writeSettings();
-        // mode adaptatif : on enregistre la qualité choisie, pas celle baissée temporairement
         int q = gg.aurora.module.PerfModules.userQuality();
         if (q >= 0) settings.addProperty("cosmeticQuality", q);
         root.add("settings", settings);
         root.add("boost", Boost.write());
         root.add("friends", Friends.write());
-        // the disk write (antivirus included) never runs on the render thread; bursts collapse into one write
         pending = root;
         if (!writerStarted) {
             writerStarted = true;
@@ -196,7 +190,6 @@ public final class Config {
 
     private static Iterable<Field> settingFields() {
         java.util.List<Field> out = new java.util.ArrayList<>();
-        // transient: never written to disk, and ignored if an old or imported file still has it
         for (Field f : Settings.class.getFields()) if (Modifier.isStatic(f.getModifiers()) && !Modifier.isTransient(f.getModifiers())) out.add(f);
         return out;
     }

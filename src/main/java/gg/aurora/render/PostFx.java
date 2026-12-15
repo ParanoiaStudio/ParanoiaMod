@@ -56,8 +56,6 @@ public final class PostFx {
         return t;
     }
 
-    // ---------------------------------------------------------------- shockwaves
-
     private static final int WAVES = 4;
     private static final double[][] WAVE = new double[WAVES][3];
     private static final long[] WAVE_START = new long[WAVES];
@@ -130,8 +128,6 @@ public final class PostFx {
         }
     }
 
-    // ---------------------------------------------------------------- sol miroir
-
     private static UniformRing ssrRing, blurRing, shockRing;
     private static final Matrix4f SSR_INV = new Matrix4f(), SSR_V2W = new Matrix4f();
     private static final Quaternionf SSR_Q = new Quaternionf();
@@ -159,7 +155,6 @@ public final class PostFx {
             float time = (float) ((System.currentTimeMillis() % 100000L) / 1000.0);
             if (ssrRing == null) ssrRing = new UniformRing("Paranoia reflets", 272);
             {
-                // flaques : mouillé = pluie (ou toujours), seuil = 1 - quantité
                 float wet = 0, rain = mc.level.getRainLevel(pt);
                 if (m.flag("puddles", true)) {
                     wet = m.flag("puddlesDry", false) ? 1f : mc.level.getRainLevel(pt);
@@ -197,8 +192,6 @@ public final class PostFx {
         }
     }
 
-    // ---------------------------------------------------------------- motion blur
-
     private static final Matrix4f prevProj = new Matrix4f();
     private static final Quaternionf prevRot = new Quaternionf();
     private static final Quaternionf prevRotBefore = new Quaternionf();
@@ -232,10 +225,8 @@ public final class PostFx {
         lastBlur = now;
         double dx = pos.x - prevX, dy = pos.y - prevY, dz = pos.z - prevZ;
         boolean ok = prevValid && dx * dx + dy * dy + dz * dz < 16 && mc.screen == null;
-        // camera still: nothing to blur, the whole pass and its copy are skipped
         boolean still = dx * dx + dy * dy + dz * dz < 1e-8 && Math.abs(rot.dot(prevRot)) > 0.9999999f;
         if (still) ok = false;
-        // NDC courant -> clip précédent
         prevRotBefore.set(prevRot);
         Matrix4f reproj = new Matrix4f(prevProj).rotate(new Quaternionf(prevRot).conjugate())
                 .translate((float) dx, (float) dy, (float) dz).rotate(rot).mul(new Matrix4f(proj).invert());
@@ -250,9 +241,7 @@ public final class PostFx {
         try {
             if (blurPipe == null) blurPipe = pipeline("motionblur", "motionblur", "BlurInfo", "InSampler", "DepthSampler");
             tmp = fit(tmp, main, "Paranoia reflets");
-            // obturateur : fraction (force) d'une image à 60 FPS, ramenée au vrai temps de frame
             float shutter = (float) m.opt("strength", 0.5) * (1 / 60f) / dt;
-            // fewer samples for slow movement: the streak is short, the result is identical
             float move = (float) Math.sqrt(dx * dx + dy * dy + dz * dz) + (1 - Math.abs(rot.dot(prevRotBefore))) * 200;
             int samples = Math.max(4, Math.min((int) m.opt("samples", 12), 4 + (int) (move * 40)));
             if (blurRing == null) blurRing = new UniformRing("Paranoia motion blur", 80);

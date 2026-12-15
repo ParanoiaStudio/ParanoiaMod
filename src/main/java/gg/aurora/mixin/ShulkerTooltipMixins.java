@@ -34,7 +34,6 @@ public final class ShulkerTooltipMixins {
     public static class Lines {
         @Inject(method = "addToTooltip", at = @At("HEAD"), cancellable = true)
         private void aurora$hideLines(Item.TooltipContext ctx, Consumer<Component> out, TooltipFlag flag, DataComponentGetter getter, CallbackInfo ci) {
-            // l'objet n'est pas transmis ici (seulement ses composants) : on le reconnaît à son modèle de shulker
             if (ShulkerViewer.hideTextFor(getter)) ci.cancel();
         }
     }

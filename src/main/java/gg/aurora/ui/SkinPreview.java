@@ -48,7 +48,6 @@ final class SkinPreview {
         Minecraft minecraft = Minecraft.getInstance();
         EntityRenderState state;
         if (minecraft.level == null) {
-            // hors du monde : pas d'entité, on remplit l'état de rendu à la main
             AvatarRenderState s = offline;
             s.entityType = EntityType.PLAYER;
             s.showHat = s.showJacket = s.showLeftPants = s.showRightPants = s.showLeftSleeve = s.showRightSleeve = true;
@@ -69,7 +68,6 @@ final class SkinPreview {
         } else {
             if (poser == null || poser.level() != minecraft.level) {
                 poser = new Poser(minecraft.level);
-                // le rendu des objets tenus lit l'id de l'entité : un id négatif, hors de ceux du monde
                 poser.setId(-4242);
             }
             poser.skin = skin;

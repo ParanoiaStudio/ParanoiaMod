@@ -15,7 +15,6 @@ public final class Sfx {
 
     /** Clic de bouton. Convention des écrans : pitch > 1 pour avancer / activer, < 1 pour revenir / couper. */
     public static void click(float pitch) {
-        // bois de cerisier : clic court et feutré, moins sec que le bouton vanilla
         play(SoundEvents.CHERRY_WOOD_BUTTON_CLICK_ON, 1.35f * pitch, 0.4f);
     }
 

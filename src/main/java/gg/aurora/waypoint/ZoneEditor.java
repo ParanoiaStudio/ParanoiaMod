@@ -70,7 +70,6 @@ public final class ZoneEditor {
             return;
         }
         if (zoneEnd == null) {
-            // 2e coin figé : la boîte reste affichée jusqu'à la confirmation
             zoneEnd = Waypoints.target(mc);
             return;
         }
@@ -114,8 +113,6 @@ public final class ZoneEditor {
         cancelZone();
         mc.setScreen(new WaypointsScreen(null, w));
     }
-
-    // ===================================================================== zone bloc par bloc
 
     /** Sélection bloc par bloc en cours : blocs choisis, dans l'ordre (Retour arrière retire le dernier). */
     static boolean blockPicking;
@@ -230,7 +227,6 @@ public final class ZoneEditor {
         }
         long last = PICKED.getLast();
         if (!removeBlock(last, false)) {
-            // le dernier bloc relie d'autres blocs : on retire le plus récent qui peut partir
             java.util.List<Long> order = new java.util.ArrayList<>(PICKED);
             for (int i = order.size() - 1; i >= 0; i--) if (removeBlock(order.get(i), false)) return;
         }
@@ -251,7 +247,6 @@ public final class ZoneEditor {
             y1 = Math.max(y1, b.getY());
             z1 = Math.max(z1, b.getZ());
         }
-        // boîte englobante : sert à l'étiquette, à la distance et à la liste
         w.x = x0;
         w.y = y0;
         w.z = z0;
@@ -304,7 +299,7 @@ public final class ZoneEditor {
         if (volume > 1_000_000) return "These zones are too big to merge";
         java.util.LinkedHashSet<Long> cells = new java.util.LinkedHashSet<>();
         for (Waypoint w : ws) {
-            if (!w.area) cells.add(BlockPos.asLong(w.x, w.y, w.z)); // a plain waypoint is its block
+            if (!w.area) cells.add(BlockPos.asLong(w.x, w.y, w.z));
             else if (w.blocks != null) for (int[] b : w.blocks) cells.add(BlockPos.asLong(b[0], b[1], b[2]));
             else for (int y = w.minY(); y <= w.maxY(); y++) for (int z = w.minZ(); z <= w.maxZ(); z++)
                 for (int x = w.minX(); x <= w.maxX(); x++) cells.add(BlockPos.asLong(x, y, z));
@@ -320,7 +315,6 @@ public final class ZoneEditor {
             z1 = Math.max(z1, b.getZ());
         }
         if (cells.size() == (long) (x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1)) {
-            // l'union est une boîte pleine : on garde une zone à coins (pas de limite de blocs)
             first.area = true;
             first.blocks = null;
             first.mesh = null;

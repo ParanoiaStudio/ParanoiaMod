@@ -62,7 +62,6 @@ public final class ShieldImport {
     private static CapeImport.Frames model(CapeImport.Frames faces, int k) {
         int[] b = base();
         int W = 64 * k;
-        // the vanilla texture, scaled without smoothing: rim, handle and the rest of the layout
         int[] template = new int[W * W];
         for (int y = 0; y < W; y++) {
             for (int x = 0; x < W; x++) template[y * W + x] = b[(y / k) * 64 + x / k];
@@ -74,10 +73,8 @@ public final class ShieldImport {
             for (int y = 0; y < fh; y++) {
                 for (int x = 0; x < fw; x++) {
                     int p = face[y * fw + x];
-                    // the plate is solid: transparent parts of the picture show a dark plate
                     if ((p >>> 24) < 255) p = blend(0xFF141418, p);
                     img[(k + y) * W + k + x] = p;
-                    // back (14,1): mirrored and darker, like the inside of the plate
                     img[(k + y) * W + 14 * k + (fw - 1 - x)] = shade(p, 0.5f);
                 }
             }

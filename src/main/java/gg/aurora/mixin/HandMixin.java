@@ -44,7 +44,6 @@ public abstract class HandMixin {
                                  float equip, PoseStack pose, SubmitNodeCollector collector, int light, CallbackInfo ci) {
         int d = Math.min(3, aurora$depth++);
         int n = 0;
-        // Zoom : la main et l'objet tenu descendent hors de l'écran, puis remontent à la sortie du zoom
         float away = gg.aurora.module.Modules.zoomHandAway();
         if (away > 0) {
             pose.pushPose();
@@ -55,11 +54,9 @@ public abstract class HandMixin {
         if (aurora$shieldSize(pose, hand, stack)) n++;
         aurora$pushed[d] = n;
         ShieldModules.renderDesign = ShieldModules.designFor(player, stack);
-        // animations 1.7 : pose de blocage à l'épée, consommation plus proche
         if (hand == InteractionHand.MAIN_HAND && gg.aurora.module.ClientModules.swordBlocking(player, stack)) {
             pose.pushPose();
             float side = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? 1 : -1;
-            // séquence de la 1.7 (Y 30°, X -80°, Y 60°) autour de la main, épée en travers devant soi
             pose.translate(side * 0.56f - side * 0.2f, -0.52f + 0.1f, -0.72f);
             pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(side * 30));
             pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-50));
@@ -88,7 +85,6 @@ public abstract class HandMixin {
     @Inject(method = "tick", at = @At("TAIL"))
     private void aurora$noDip(CallbackInfo ci) {
         var player = net.minecraft.client.Minecraft.getInstance().player;
-        // seulement quand l'objet affiché est déjà le bon : sinon l'échange d'objet (main baissée) ne se ferait jamais
         if (player != null && gg.aurora.module.ClientModules.OLD_ANIM.enabled && gg.aurora.module.ClientModules.OLD_ANIM.flag("noDip", true)
                 && ItemStack.matches(mainHandItem, player.getMainHandItem())) {
             mainHandHeight = 1;
@@ -122,19 +118,16 @@ public abstract class HandMixin {
             if (glow != null) {
                 aurora$glowing = true;
                 int savedDepth = aurora$depth;
-                // pile séparée : une erreur au milieu (autre mod) ne déséquilibre pas la vraie pile
-                // réutilisée (une seule pose de base) ; recréée seulement si une erreur l'a laissée déséquilibrée
                 PoseStack copy = aurora$glowStack;
                 copy.last().set(pose.last());
                 try {
-                    // seconde passe : même main, même pose, géométrie remplacée par sa silhouette lumineuse
                     renderArmWithItem(player, pt, pitch, hand, swing, stack, equip, copy, glow, light);
                 } catch (RuntimeException e) {
                     aurora$glowStack = new PoseStack();
                     aurora$glowFailed = true;
                     Aurora.LOGGER.warn("Hand Aura désactivée pour cette session (conflit avec un autre mod) : {}", e.toString());
                 } finally {
-                    if (!copy.isEmpty()) aurora$glowStack = new PoseStack(); // pile restée ouverte : on repart d'une neuve
+                    if (!copy.isEmpty()) aurora$glowStack = new PoseStack();
                     aurora$depth = savedDepth;
                     aurora$glowing = false;
                 }

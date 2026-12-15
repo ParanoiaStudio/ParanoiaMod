@@ -1,9 +1,5 @@
 package gg.aurora.render;
 
-// 26.2 a supprimé MultiBufferSource : la géométrie passe par SubmitNodeCollector.submitCustomGeometry.
-// Ce shim garde l'ancienne forme (getBuffer / endBatch) pour les effets du monde : les sommets sont
-// enregistrés déjà transformés, puis rejoués au moment où le jeu dessine la soumission.
-// En 1.21.x, l'import de la vraie classe vanilla est utilisé et ce fichier reste vide.
 //? if >=26.2 {
 /*import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -39,7 +35,6 @@ public interface MultiBufferSource {
         }
     }
 
-    // Sommets enregistrés : pos(3) couleur(1) uv(2) uv1(2) uv2(2) normale(3) + masque des attributs posés.
     final class Recorder implements VertexConsumer {
         private static final int STRIDE = 14, MASK = 13, COLOR = 1, UV = 2, UV1 = 4, UV2 = 8, NORMAL = 16;
         private float[] d = new float[STRIDE * 64];

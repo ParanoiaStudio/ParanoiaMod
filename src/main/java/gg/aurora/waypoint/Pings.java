@@ -94,7 +94,6 @@ public final class Pings {
         String item = "";
         long born, life;
         ItemStack stack = ItemStack.EMPTY;
-        // last HUD position (to re-ping your own ping and remove it)
         float sx, sy;
         boolean seen;
 
@@ -126,8 +125,6 @@ public final class Pings {
         key = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.aurora.ping", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, category));
     }
 
-    // ===================================================================== input
-
     /** Real key / mouse button state (key mappings are released when a screen opens). */
     /** Dev captures only: keeps the wheel open without a key held. */
     public static boolean devHold;
@@ -158,11 +155,9 @@ public final class Pings {
             return;
         }
         while (key.consumeClick()) {
-            // state is read below; just drain the queue
         }
         long now = System.currentTimeMillis();
         boolean down = Settings.pingEnabled && mc.screen == null && physicallyDown();
-        // after the wheel: wait for the key to be let go before a new press counts
         if (waitRelease) {
             if (!down && mc.screen == null) waitRelease = false;
             down = false;
@@ -183,7 +178,6 @@ public final class Pings {
     }
 
     private static void tap(Minecraft mc, Target t, long now) {
-        // second tap right after the first: the ping becomes a danger ping
         if (lastTap != null && now - lastTapAt < DOUBLE_MS && LIST.contains(lastTap)) {
             Ping d = lastTap;
             lastTap.kind = Kind.DANGER;
@@ -197,7 +191,6 @@ public final class Pings {
             send(d);
             return;
         }
-        // tapping your own ping again removes it
         Ping own = aimedOwn(mc);
         if (own != null) {
             LIST.remove(own);
@@ -229,7 +222,6 @@ public final class Pings {
         p.y = t.pos().y;
         p.z = t.pos().z;
         p.dim = mc.level.dimension().identifier().toString();
-        // the item / enemy is followed while it moves; other kinds stay where they were placed
         boolean follow = kind == Kind.ITEM || kind == Kind.ENEMY || (kind == Kind.LOOT && !t.item().isEmpty());
         p.entity = follow ? t.entity() : -1;
         p.item = kind == Kind.ITEM || kind == Kind.LOOT ? t.item() : "";
@@ -237,7 +229,6 @@ public final class Pings {
         p.born = System.currentTimeMillis();
         p.life = life(kind);
         resolve(mc, p);
-        // at most 3 of my pings at once: the oldest goes
         int mine = 0;
         for (Ping q : LIST) if (q.mine) mine++;
         if (mine >= 3) for (int i = 0; i < LIST.size(); i++) if (LIST.get(i).mine) {
@@ -273,8 +264,6 @@ public final class Pings {
         return best;
     }
 
-    // ===================================================================== aiming
-
     public static Target aim(Minecraft mc) {
         Entity cam = mc.getCameraEntity() != null ? mc.getCameraEntity() : mc.player;
         float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
@@ -290,7 +279,6 @@ public final class Pings {
         Vec3 reach = eye.add(look.scale(Math.sqrt(best)));
         for (Entity e : mc.level.getEntities(cam, new AABB(eye, reach).inflate(1.5),
                 e -> !e.isSpectator() && e != mc.player && (e instanceof ItemEntity || e instanceof LivingEntity))) {
-            // items are tiny: a bigger target makes them easy to ping
             double grow = e instanceof ItemEntity ? 0.5 : 0.2;
             Optional<Vec3> o = e.getBoundingBox().inflate(grow).clip(eye, reach);
             if (o.isEmpty()) continue;
@@ -307,12 +295,10 @@ public final class Pings {
                 hit = o.get();
             }
         }
-        // an item right behind a mob or a player (feet, legs) is what you meant to ping
         if (item != null && (hitE == null || !(hitE instanceof Enemy) && Math.sqrt(itemD) - Math.sqrt(best) < 2.5)) {
             hitE = item;
             hit = itemHit;
         }
-        // aimed at the ground next to an item: take the item
         if (hitE == null && hit != null) {
             double bd = 1.6 * 1.6;
             for (ItemEntity it : mc.level.getEntitiesOfClass(ItemEntity.class, new AABB(hit, hit).inflate(1.6))) {
@@ -353,8 +339,6 @@ public final class Pings {
         }
     }
 
-    // ===================================================================== lifetime
-
     private static void update(Minecraft mc, long now) {
         LIST.removeIf(p -> now - p.born > p.life);
         for (Ping p : LIST) resolve(mc, p);
@@ -386,8 +370,6 @@ public final class Pings {
         }
         return new Vec3(p.x, p.y, p.z);
     }
-
-    // ===================================================================== sharing
 
     private static JsonObject json(Ping p) {
         JsonObject o = new JsonObject();
@@ -432,7 +414,7 @@ public final class Pings {
                 Kind kind = Kind.of(o.get("kind").getAsString());
                 Ping old = null;
                 for (Ping p : LIST) if (!p.mine && owner.equals(p.owner)) old = p;
-                if (kind == null) { // cleared
+                if (kind == null) {
                     if (old != null && old.id.equals(id)) LIST.remove(old);
                     continue;
                 }
@@ -459,7 +441,6 @@ public final class Pings {
                 LIST.add(p);
                 if (old == null || old.kind != kind) sound(kind, false);
             } catch (RuntimeException ignored) {
-                // malformed ping: skipped
             }
         }
     }
@@ -475,8 +456,6 @@ public final class Pings {
         } else if (k == Kind.HELP || k == Kind.ENEMY) mgr.play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BELL.value(), 1.1f, vol));
         else mgr.play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), 1.6f, vol));
     }
-
-    // ===================================================================== world: light beam
 
     private static RenderType beamType;
 
@@ -497,7 +476,6 @@ public final class Pings {
             if (vc == null) vc = consumers.getBuffer(beamType);
             float x = (float) (v.x - cam.x), y = (float) (v.y - cam.y), z = (float) (v.z - cam.z);
             float dist = (float) Math.sqrt(x * x + y * y + z * z);
-            // vertical beam facing the camera, fading toward the top; thin but never invisible
             float sx = -z, sz = x, len = (float) Math.sqrt(sx * sx + sz * sz);
             if (len < 1e-4f) continue;
             float w = Math.max(0.03f, dist * 0.0022f);
@@ -509,7 +487,6 @@ public final class Pings {
             vc.addVertex(m, x + sx, y, z + sz).setColor(bottom).setLight(0xF000F0);
             vc.addVertex(m, x + sx, y + h, z + sz).setColor(top).setLight(0xF000F0);
             vc.addVertex(m, x - sx, y + h, z - sz).setColor(top).setLight(0xF000F0);
-            // ring that opens up when the ping lands (danger keeps pulsing)
             long age = now - p.born;
             float t = p.kind == Kind.DANGER ? (age % 1100) / 1100f : Math.min(1, age / 700f);
             if (t < 1) ring(vc, m, x, y + 0.02f, z, 0.25f + t * 1.6f, Math.max(0.04f, dist * 0.003f),
@@ -524,7 +501,6 @@ public final class Pings {
         for (int i = 0; i < 4; i++) {
             float c0 = k[i][0], s0 = k[i][1], c1 = k[(i + 1) % 4][0], s1 = k[(i + 1) % 4][1];
             float ri = r - th, ro = r + th;
-            // both windings so the ring shows from above and below
             vc.addVertex(m, x + c0 * ri, y, z + s0 * ri).setColor(col).setLight(0xF000F0);
             vc.addVertex(m, x + c1 * ri, y, z + s1 * ri).setColor(col).setLight(0xF000F0);
             vc.addVertex(m, x + c1 * ro, y, z + s1 * ro).setColor(col).setLight(0xF000F0);
@@ -541,10 +517,7 @@ public final class Pings {
         return Draw.clamp01(age / 120f) * Draw.clamp01(left / 600f);
     }
 
-    // ===================================================================== HUD marker
-
     public static void renderHud(GuiGraphics g, DeltaTracker delta) {
-        // square markers, like the waypoint labels
         Draw.squareOn();
         try {
             renderHud0(g, delta);
@@ -593,7 +566,6 @@ public final class Pings {
         g.pose().translate(x, y);
         g.pose().scale(scale, scale);
         float r = 9, cy = -r - 6;
-        // pulse when it lands, and keeps pulsing for danger
         long age = now - p.born;
         float t = p.kind == Kind.DANGER ? (age % 1100) / 1100f : Math.min(1, age / 600f);
         if (t < 1) {
@@ -614,10 +586,8 @@ public final class Pings {
         } else {
             Draw.icon(g, p.kind.icon, 0, cy, 11, Draw.withAlpha(fg, a));
         }
-        // stem to the exact spot
         Draw.rrect(g, -0.75f, cy + r, 1.5f, 4, 0.75f, Draw.withAlpha(col, 0.9f * a));
         Draw.rrect(g, -2, -2, 4, 4, 2, Draw.withAlpha(col, a));
-        // text under the spot
         String title = p.title();
         String sub = WaypointHud.distText(dist) + (p.mine || p.ownerName.isEmpty() ? "" : "  ·  " + p.ownerName);
         WaypointHud.shadowText(g, title, -Draw.width(title, 0.85f) / 2, 5, 0.85f, Draw.withAlpha(0xFFFFFF, a));

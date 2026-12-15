@@ -36,7 +36,6 @@ public class ChatComponentMixin {
         if (!ChatPlus.visible(msg)) ci.cancel();
     }
 
-    // vanilla ne garde que 100 messages, 100 lignes et 100 messages envoyés
     @ModifyConstant(method = "addMessageToQueue", constant = @Constant(intValue = 100))
     private int aurora$maxMessages(int max) {
         return ChatHistory.MAX_MESSAGES;

@@ -16,7 +16,6 @@ public final class FxCull {
     public static void begin() {
         var mc = Minecraft.getInstance();
         mc.gameRenderer.getMainCamera().rotation().transform(FWD.set(0, 0, -1));
-        // demi-angle du champ de vision le plus large (diagonale) + marge
         double fov = Math.toRadians(mc.options.fov().get() * 1.6);
         minDot = (float) Math.cos(Math.min(Math.PI, fov * 0.5 + 0.35));
     }
@@ -27,7 +26,6 @@ public final class FxCull {
         double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (d <= margin + 1) return true;
         double dot = (dx * FWD.x + dy * FWD.y + dz * FWD.z) / d;
-        // marge angulaire due à la taille de l'effet
         return dot >= minDot - margin / d;
     }
 }

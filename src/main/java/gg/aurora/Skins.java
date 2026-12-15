@@ -104,8 +104,6 @@ public final class Skins {
         Config.save();
     }
 
-    // ===================================================================== noms affichés
-
     private static Path labelsFile() {
         return folder().resolve("names.json");
     }
@@ -188,8 +186,6 @@ public final class Skins {
         }
     }
 
-    // ===================================================================== textures
-
     private static PlayerModelType model(boolean slim) {
         return slim ? PlayerModelType.SLIM : PlayerModelType.WIDE;
     }
@@ -265,8 +261,6 @@ public final class Skins {
         return body == null ? s : with(s, body, model("slim".equals(prof.skinModel())));
     }
 
-    // ===================================================================== choix
-
     public static void select(String name) {
         Settings.skin = name == null ? "" : name;
         PlayerSkin s = name == null || name.isEmpty() ? null : of(name);
@@ -308,14 +302,12 @@ public final class Skins {
 
     private static void changed() {
         Config.save();
-        Media.sharedSkinCode(); // l'envoi du PNG commence tout de suite, pas à la publication du profil
+        Media.sharedSkinCode();
         NametagSync.markDirty();
         if (Settings.skinMojang && !Settings.skin.isEmpty() && onRemoteServer(Minecraft.getInstance())) {
             Toasts.push(Icons.INFO, "Skin", "Mod players see it now, everyone else after you leave this server", false);
         }
     }
-
-    // ===================================================================== compte Minecraft
 
     private static final String SERVICES = "https://api.minecraftservices.com/minecraft/profile";
     private static volatile boolean mojangBusy;
@@ -351,7 +343,7 @@ public final class Skins {
         if (want == null || want.equals(Settings.skinMojangApplied) || onRemoteServer(mc) || mc.getUser() == null) return;
         String token = mc.getUser().getAccessToken();
         if (token == null || token.length() < 20) {
-            mojangRetryAt = Long.MAX_VALUE; // compte hors ligne : rien à faire pour cette session
+            mojangRetryAt = Long.MAX_VALUE;
             return;
         }
         Path f = file(Settings.skin);
@@ -440,8 +432,6 @@ public final class Skins {
             Aurora.LOGGER.warn("Account skin not kept: {}", e.toString());
         }
     }
-
-    // ===================================================================== import
 
     private static void fail(String msg) {
         Toasts.push(Icons.INFO, "Skin", msg, true);
@@ -578,7 +568,7 @@ public final class Skins {
         Files.write(folder().resolve(slug + ".png"), png);
         String done = slug;
         Minecraft.getInstance().execute(() -> {
-            List<String> before = new ArrayList<>(library()); // l'ordre d'avant l'import
+            List<String> before = new ArrayList<>(library());
             if (!existed) before.remove(done);
             unload(done);
             scan();
@@ -600,7 +590,6 @@ public final class Skins {
         int[] out = new int[64 * 64];
         System.arraycopy(px, 0, out, 0, 64 * h);
         if (h == 32) {
-            // jambe et bras gauches : copie miroir des droits
             mirror(out, 4, 16, 4, 4, 20, 48);
             mirror(out, 8, 16, 4, 4, 24, 48);
             mirror(out, 0, 20, 4, 12, 24, 52);

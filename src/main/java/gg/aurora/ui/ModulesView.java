@@ -20,19 +20,15 @@ final class ModulesView {
         this.screen = screen;
     }
 
-    // ---------------------------------------------------------------- vue modules
-
     float toolbarY() {
         return screen.py + ClickGuiScreen.HEADER + 6;
     }
 
     void drawModules(GuiGraphics g, int mx, int my, float a) {
         float y = toolbarY();
-        // filtres (segmenté) + recherche
         screen.filters.draw(g, screen.cx, y, 14, ClickGuiScreen.FILTERS, screen.filter, mx, my, screen.frameDt, a);
         screen.pointer |= screen.filters.hovered(mx, my);
         float fx = screen.cx + screen.filters.width(ClickGuiScreen.FILTERS, 0.75f) + 6;
-        // onglet HUD : l'action principale de la page (éditer la disposition) vit dans la barre d'outils
         float actionW = 0;
         if (screen.tab == ClickGuiScreen.Tab.HUD && screen.query.isEmpty()) {
             actionW = 58;
@@ -60,7 +56,6 @@ final class ModulesView {
             Draw.centered(g, "×", sx + sw - 6.5f, y + 2.8f, 0.95f, Draw.withAlpha(xh ? Theme.TEXT : Theme.TEXT_DIM, a));
         }
 
-        // réglages du module : page entière qui glisse par-dessus la grille
         screen.drawer.update(screen.frameDt, screen.selected != null ? 1 : 0);
         float d = Draw.clamp01(screen.drawer.value);
         screen.gridY = y + 20;
@@ -82,7 +77,6 @@ final class ModulesView {
     void drawGrid(GuiGraphics g, int mx, int my, float x, float w, float a) {
         gridW = w;
         List<Module> mods = screen.visible();
-        // 3 colonnes, 2 quand le tiroir est ouvert ; les cartes gardent une largeur lisible
         int cols = w > 300 ? 3 : 2;
         float cwid = (w - (cols - 1) * ClickGuiScreen.CARD_GAP) / cols;
         cells.clear();
@@ -106,7 +100,6 @@ final class ModulesView {
             }
         }
         if (col != 0) cy += ClickGuiScreen.CARD_H + ClickGuiScreen.CARD_GAP;
-        // Performance : la page montre ce qu'elle optimise ; carte de mesure sous les modules
         perfY = -1;
         if (screen.tab == ClickGuiScreen.Tab.OPTIMISATION && screen.query.isEmpty() && screen.filter == 0) {
             perfY = cy + 4;
@@ -123,7 +116,6 @@ final class ModulesView {
         for (Cell c : cells) {
             float ry = c.y - gridScroll;
             if (ry + ClickGuiScreen.CARD_H < screen.gridY - 2 || ry > screen.gridY + screen.gridH) continue;
-            // cascade d'entrée : 8 premières cartes décalées de 18 ms, le reste d'un coup
             float e = Settings.anim() ? Draw.easeOutCubic(((System.nanoTime() - screen.contentShownAt) / 1e9f * Settings.animFactor() - Math.min(shown, 8) * 0.018f) / 0.18f) : 1;
             shown++;
             float ca = a * e;
@@ -137,7 +129,6 @@ final class ModulesView {
             screen.pointer |= h1;
             float hvv = screen.hv(m, h1).value;
             boolean sel = m == screen.selected;
-            // carte : surface bg-2, survol +1 niveau, sélection = surface haute + anneau accent fin
             int bg = sel ? Theme.ROW_HOVER : Draw.lerpColor(Theme.ROW, Theme.ROW_HOVER, 0.6f * hvv);
             Draw.rrect(g, c.x, ry, c.w, ClickGuiScreen.CARD_H, 5, Draw.withAlpha(bg, 0.95f * ca));
             if (sel) Draw.ring(g, c.x, ry, c.w, ClickGuiScreen.CARD_H, 5, Draw.withAlpha(Theme.accent(), 0.55f * ca));
@@ -186,7 +177,6 @@ final class ModulesView {
         Draw.text(g, "FPS", x + 13 + fw, y + 23, 0.72f, Draw.withAlpha(Theme.TEXT_DIM, a));
         if (low > 0) {
             String l = "1% low " + low;
-            // rouge seulement quand les creux sont vraiment sous le rythme moyen (moins de 30 %)
             int lc = low < fps * 0.3f ? 0xF2545B : Theme.TEXT_DIM;
             Draw.text(g, l, x + 44 + fw, y + 23, 0.72f, Draw.withAlpha(lc, a));
         }
@@ -206,7 +196,6 @@ final class ModulesView {
         Module m = screen.selected;
         if (m == null) return;
         Draw.rrect(g, x, y, w, h, 7, Draw.withAlpha(Theme.TILE, 0.98f * a));
-        // en-tête : icône, nom, coût ; à droite étoile, interrupteur, fermer
         Draw.icon(g, m.icon, x + 13, y + 12, 10, Draw.withAlpha(Theme.accent(), a));
         float maxName = w - 24 - 64;
         String name = m.name;
@@ -250,7 +239,7 @@ final class ModulesView {
         screen.detail.render(g, x + 2, y + 25, w - 4, h - 27, mx, my, 1);
         String hint = "Drag on the game to look around  ·  Esc: back to the menu";
         float hw = Draw.width(hint, 0.7f) + 16, hx = x + w + (screen.width - x - w - hw) / 2;
-        if (hx > x + w + 4) { // top of the view: the hotbar and chat own the bottom
+        if (hx > x + w + 4) {
             Draw.rrect(g, hx, 8, hw, 14, 5, Draw.withAlpha(Theme.PANEL, 0.9f));
             Draw.text(g, hint, hx + 8, 11, 0.7f, Draw.withAlpha(Theme.TEXT, 1));
         }
@@ -259,7 +248,7 @@ final class ModulesView {
     boolean liveClick(double mx, double my) {
         float x = 8, y = 8, w = Math.min(ClickGuiScreen.LIVE_W, screen.width - 16), h = screen.height - 16;
         if (!ClickGuiScreen.inside(mx, my, x, y, w, h)) {
-            screen.liveDrag = true; // the rest of the screen is the game: dragging turns the camera
+            screen.liveDrag = true;
             return true;
         }
         if (ClickGuiScreen.inside(mx, my, x + w - 42, y + 4, 36, 14)) {

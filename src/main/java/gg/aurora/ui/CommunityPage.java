@@ -44,7 +44,6 @@ final class CommunityPage {
             screen.scroll = 0;
             screen.publishing = true;
         });
-        // controls: what, how sorted, whose, search
         float cy = y + 26;
         screen.segmented(g, mx, my, a, new String[]{"Packs", "Folders"}, screen.commFolders ? 1 : 0, x, cy, 110, i -> {
             screen.commFolders = i == 1;
@@ -150,12 +149,11 @@ final class CommunityPage {
                 if (on) return;
                 screen.click(1.05f);
                 Runnable turnOn = () -> {
-                    gg.aurora.PackFix.fix(gg.aurora.CommunityPacks.fileFor(e)); // downloaded broken by an older version
+                    gg.aurora.PackFix.fix(gg.aurora.CommunityPacks.fileFor(e));
                     List<String> next = new ArrayList<>(gg.aurora.PackProfiles.current());
-                    next.add(pid); // on top: it wins over the packs already on
+                    next.add(pid);
                     gg.aurora.PackProfiles.apply(next);
                 };
-                // downloading means wanting it: turned on right away, no second click
                 if (!e.have) gg.aurora.CommunityPacks.download(e, () -> {
                     screen.reloadPacks();
                     turnOn.run();
@@ -171,8 +169,6 @@ final class CommunityPage {
         }
         g.disableScissor();
     }
-
-    // ===================================================================== profils de packs
 
     void profilesView(GuiGraphics g, int mx, int my, float a, float x, float y, float w, float bottom) {
         Draw.text(g, "My folders", x, y + 2, 1f, Draw.withAlpha(Theme.TEXT, a));
@@ -205,7 +201,6 @@ final class CommunityPage {
             boolean full = ry >= gy && ry + rh <= gy + gh, isOn = f.name().equals(on);
             Draw.rrect(g, x, ry, w, rh, 6, Draw.withAlpha(Theme.ROW, a));
             if (isOn) Draw.ring(g, x, ry, w, rh, 6, Draw.withAlpha(Theme.accent(), 0.8f * a));
-            // actions, right to left: Delete, Share, Edit, then Turn on / Turn off (the main one)
             float bx = x + w - 10, by = ry + rh / 2 - 8;
             if (full) {
                 bx = rowButton(g, mx, my, a, "Delete", bx, by, () -> confirmDelete(f));
@@ -313,7 +308,7 @@ final class CommunityPage {
         screen.community = screen.byPack = false;
         screen.profilesView = true;
         rename(p);
-        screen.scroll = 1e6f; // new folders go last
+        screen.scroll = 1e6f;
     }
 
     void rename(gg.aurora.PackProfiles.Profile p) {
@@ -325,7 +320,6 @@ final class CommunityPage {
     /** Edit: the folder goes on, then By item changes it; Save changes or Cancel in the sidebar ends it. */
     void edit(gg.aurora.PackProfiles.Profile p) {
         screen.click(1.05f);
-        // coming back to an edit keeps its unsaved changes
         if (!p.name().equals(screen.editing) && (!gg.aurora.PackProfiles.isActive(p) || !p.items().equals(Settings.itemPacks))) gg.aurora.PackProfiles.turnOn(p);
         screen.applied = Settings.itemPacks;
         screen.editing = p.name();
@@ -342,7 +336,7 @@ final class CommunityPage {
             Settings.activeFolder = p.name();
             Toasts.push(Icons.CHECK, p.name(), "Changes saved", false);
         } else if (p != null) {
-            gg.aurora.PackProfiles.turnOn(p); // back to what the folder holds
+            gg.aurora.PackProfiles.turnOn(p);
             screen.applied = Settings.itemPacks;
         }
         screen.click(save ? 1.1f : 0.9f);
@@ -398,7 +392,6 @@ final class CommunityPage {
 
     static void badge(GuiGraphics g, String s, float x, float y, float a) {
         float w = Draw.width(s, 0.68f) + 10;
-        // tinted, not solid: small text can land under the pill in the GUI batch, white stays readable either way
         Draw.rrect(g, x, y, w, 11, 5.5f, Draw.withAlpha(Theme.accent(), 0.3f * a));
         Draw.text(g, s, x + 5, y + 2.4f, 0.68f, Draw.withAlpha(Theme.TEXT, a));
     }
@@ -464,7 +457,6 @@ final class CommunityPage {
         gg.aurora.PackProfiles.Shared s = null;
         for (var sh : gg.aurora.PackProfiles.shared) if (sh.id.equals(screen.viewing)) s = sh;
         if (s == null) {
-            // deleted, or gone after a refresh: back to the list once loading is over
             if (!gg.aurora.PackProfiles.loading) screen.viewing = null;
             return;
         }
@@ -508,10 +500,8 @@ final class CommunityPage {
                 ix, hy + 15, 0.72f, Draw.withAlpha(Theme.TEXT_DIM, a));
 
         float gy = hy + 36, gh = bottom - gy - 2;
-        // packs the item styles use that are not here yet: the gallery can only draw files on this computer
         int missing = 0, lost = 0;
         if (s.mine) {
-            // its author has the files: what counts is which packs went without an id (players cannot download those)
             java.util.Set<String> unsent = new java.util.HashSet<>();
             for (String[] p : s.packs) if (p[1] == null && p[0].startsWith("file/")) unsent.add(p[0].substring(5));
             for (String[] p : s.itemPacks) if (p[1] == null) unsent.add(p[0]);
@@ -561,7 +551,6 @@ final class CommunityPage {
             if (missing > 0 && gg.aurora.PackProfiles.busy) {
                 Draw.text(g, "Downloading…", x + w - Draw.width("Downloading…", 0.75f), cy + 4, 0.75f, Draw.withAlpha(Theme.TEXT_DIM, a));
             } else if (missing == 0 && f.mine) {
-                // shared before its packs went with it: send them now, then players download them
                 float dw = Draw.width("Send its packs", 0.78f) + 20;
                 ghost(g, mx, my, a, "Send its packs", x + w - dw, cy, dw, () -> {
                     screen.click(1.05f);
@@ -632,7 +621,6 @@ final class CommunityPage {
                 ids.add(p[0]);
                 if (!gg.aurora.PackProfiles.present(p[0]) && p[1] == null) unavailable++;
             }
-            // stored bottom first, shown top first
             java.util.Collections.reverse(ids);
             for (String id : ids) if (names.size() < 3) names.add(gg.aurora.PackProfiles.title(id));
             float bx = x + w - 10, by = ry + rh / 2 - 8;

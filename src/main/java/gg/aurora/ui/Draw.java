@@ -73,8 +73,6 @@ public final class Draw {
         return (float) Minecraft.getInstance().getWindow().getGuiScale();
     }
 
-    // ================================================================ formes
-
     /** Rectangle arrondi plein, anticrénelé. */
     public static void rrect(GuiGraphics g, float x, float y, float w, float h, float r, int argb) {
         nine(g, FILL, 64, 24, x, y, w, h, r, argb);
@@ -126,7 +124,6 @@ public final class Draw {
         if ((argb & 0xFFFFFF) != 0) return;
         argb = withAlpha(0x000000, (argb >>> 24) / 255f * 0.4f);
         if ((argb >>> 24) < 2) return;
-        // texture : 24 de marge + rayon 12 = coin de 36 texels
         float m = spread;
         nine(g, GLOW, 96, 36, x - m, y - m, w + 2 * m, h + 2 * m, m * 1.5f, argb);
     }
@@ -181,7 +178,6 @@ public final class Draw {
         int R = Math.max(1, Math.min(Math.round(r * s), Math.min(W, H) / 2));
         int mid = size - 2 * corner;
         int innerW = W - 2 * R, innerH = H - 2 * R;
-        // coins
         blit(g, tex, X, Y, R, R, 0, 0, corner, corner, size, argb);
         blit(g, tex, X + W - R, Y, R, R, size - corner, 0, corner, corner, size, argb);
         blit(g, tex, X, Y + H - R, R, R, 0, size - corner, corner, corner, size, argb);
@@ -190,7 +186,6 @@ public final class Draw {
             g.pose().popMatrix();
             return;
         }
-        // bords
         if (innerW > 0) {
             blit(g, tex, X + R, Y, innerW, R, corner, 0, mid, corner, size, argb);
             blit(g, tex, X + R, Y + H - R, innerW, R, corner, size - corner, mid, corner, size, argb);
@@ -229,7 +224,6 @@ public final class Draw {
     /** Icône centrée en (cx, cy), taille en unités GUI. */
     public static void icon(GuiGraphics g, String name, float cx, float cy, float size, int argb) {
         if ((argb >>> 24) == 0) return;
-        // l'emblème fantôme garde ses couleurs (corps blanc, yeux noirs, marque violette) : seule l'opacité suit
         if (Icons.GHOST.equals(name)) argb = withAlpha(0xFFFFFF, (argb >>> 24) / 255f);
         float s = gs();
         int px = Math.round(size * s);
@@ -246,11 +240,9 @@ public final class Draw {
     public static void toggle(GuiGraphics g, float x, float y, float t, float vel, float alpha) {
         float w = 20, h = 10.5f;
         float c = clamp01(t);
-        // piste : gris neutre à l'arrêt (pas de teinte accent en OFF), accent en ON ; la position du bouton suffit à lire l'état
         int bg = lerpColor(0x333333, Theme.accent(), c);
         rrect(g, x, y, w, h, h / 2, withAlpha(bg, alpha));
         if (c < 0.99f) ring(g, x, y, w, h, h / 2, withAlpha(0xFFFFFF, alpha * 0.10f * (1 - c)));
-        // anneau unique au passage ON : visible seulement pendant le dépassement du ressort
         float over = clamp01((t - 1f) * 10f);
         if (over > 0.01f) ring(g, x - 2 * over, y - 2 * over, w + 4 * over, h + 4 * over, (h + 4 * over) / 2, withAlpha(Theme.accent(), 0.45f * (1 - over * 0.5f) * alpha));
         float knob = h - 3;
@@ -259,8 +251,6 @@ public final class Draw {
         int kc = lerpColor(0xBFBFBF, 0xFFFFFF, c);
         rrect(g, kx, y + 1.5f, knob + stretch, knob, knob / 2, withAlpha(kc, alpha));
     }
-
-    // ================================================================ texte
 
     /** Composants immuables mis en cache (textes de HUD et de menus redessinés à chaque image). */
     private static final java.util.HashMap<String, Component> UI_CACHE = new java.util.HashMap<>();
@@ -305,7 +295,6 @@ public final class Draw {
         g.pose().pushMatrix();
         g.pose().translate(Math.round(x * s) / s, Math.round(y * s) / s);
         g.pose().scale(scale, scale);
-        // échelle réelle : celle du texte, du zoom des menus (pose) et de l'échelle GUI
         float ratio = scale * s * (float) Math.hypot(g.pose().m00(), g.pose().m01());
         FontDescription f = c.getStyle().getFont(), v = variant(f, ratio);
         if (v != f) c = c.copy().withStyle(st -> st.withFont(v));
@@ -324,8 +313,6 @@ public final class Draw {
     public static void centered(GuiGraphics g, String s, float cx, float y, float scale, int argb) {
         centered(g, ui(s), cx, y, scale, argb);
     }
-
-    // ================================================================ couleurs / maths
 
     public static int lerpColor(int a, int b, float t) {
         t = clamp01(t);

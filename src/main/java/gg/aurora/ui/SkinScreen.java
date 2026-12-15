@@ -46,10 +46,8 @@ public class SkinScreen extends SubScreen {
     /** Skin dont la poubelle a été cliquée une fois : un second clic dans les 3 s le supprime. */
     private String confirmDelete;
     private long confirmAt;
-    // géométrie (calculée au rendu, réutilisée pour les clics)
     private float gx, gy, gw, gh, prevX, prevY, prevW, prevH;
 
-    // fenêtre par-dessus la page
     private int modal, shownModal;
     private final Spring modalAnim = Motion.panel(0);
     private float mX, mY, mW, mH;
@@ -153,7 +151,6 @@ public class SkinScreen extends SubScreen {
         float top = wy + 30, bottom = wy + wh - 8;
         float rw = Math.min(200, ww * 0.34f), rx = wx + ww - 8 - rw;
         float lx = wx + 8, lw = rx - GAP - lx;
-        // fenêtre ouverte : la page dessous ne réagit plus à la souris
         int gmx = modal != NONE ? -1000 : mx, gmy = modal != NONE ? -1000 : my;
 
         grid(g, lx, top, lw, bottom - top, gmx, gmy, a);
@@ -165,12 +162,9 @@ public class SkinScreen extends SubScreen {
         else modalHits.clear();
     }
 
-    // ===================================================================== grille
-
     private void grid(GuiGraphics g, float x, float y, float w, float h, int mx, int my, float a) {
         List<String> fav = Skins.favorites(), lib = Skins.library();
 
-        // en-tête : titre et nombre, « + Add Skin » à droite
         Draw.text(g, "Skins", x + 8, y + 7.5f, 1f, Draw.withAlpha(Theme.TEXT, a));
         Draw.text(g, "[" + lib.size() + "]", x + 8 + Draw.width("Skins", 1f) + 5, y + 8.8f, 0.8f, Draw.withAlpha(Theme.TEXT_MUTED, a));
         Draw.rect(g, x, y + HH, w, 0.8f, Draw.withAlpha(0xFFFFFF, 0.08f * a));
@@ -182,7 +176,6 @@ public class SkinScreen extends SubScreen {
         Draw.centered(g, "+ Add Skin", bx + bw / 2, by + 3.8f, 0.8f, Draw.withAlpha(0x000000, a));
         hits.add(new Hit(bx, by, bw, bh, this::openAdd));
 
-        // grille défilante
         gx = x;
         gy = y + HH + 4;
         gw = w;
@@ -222,7 +215,6 @@ public class SkinScreen extends SubScreen {
         contentH = cy + scroll - (gy + 4);
         scrollTarget = Math.max(0, Math.min(scrollTarget, contentH - gh + 8));
         if (contentH > gh) {
-            // barre de défilement fine
             float th = Math.max(16, gh * gh / contentH), ty = gy + (gh - th) * (scroll / Math.max(1, contentH - gh + 8));
             Draw.rect(g, gx + gw - 2, ty, 2, th, Draw.withAlpha(0xFFFFFF, 0.18f * a));
         }
@@ -240,7 +232,7 @@ public class SkinScreen extends SubScreen {
             for (int i = 0; i < list.size(); i++) {
                 SkinLookup.Past s = list.get(i);
                 float cx = gx + 4 + (i % cols) * (cw + GAP), yy = cy + (i / cols) * rowStep;
-                if (yy + ch + NAME_H < gy || yy > gy + gh) continue; // hors de la vue : pas de téléchargement
+                if (yy + ch + NAME_H < gy || yy > gy + gh) continue;
                 card(g, "lh:" + s.hash(), s.active() ? "Current" : date(s.first()), s.tex().skin(), !s.tex().failed(), null,
                         () -> pick(me, s), cx, yy, cw, ch, mx, my, a);
             }
@@ -305,7 +297,7 @@ public class SkinScreen extends SubScreen {
      */
     private void card(GuiGraphics g, String key, String label, PlayerSkin skin, boolean loading, String name, Runnable pick,
                       float x, float y, float w, float h, int mx, int my, float a) {
-        if (y + h + NAME_H < gy || y > gy + gh) return; // hors de la vue
+        if (y + h + NAME_H < gy || y > gy + gh) return;
         boolean inView = my >= gy && my < gy + gh;
         boolean over = inView && inside(mx, my, x, y, w, h + NAME_H);
         float e = hv(key, over);
@@ -313,7 +305,6 @@ public class SkinScreen extends SubScreen {
         boolean usable = skin != null || name != null;
         pointer |= over && !worn && usable;
         Draw.rect(g, x, y, w, h, Draw.withAlpha(Draw.lerpColor(Theme.ROW, Theme.ROW_HOVER, Math.max(e, worn ? 1 : 0)), a));
-        // socle en dégradé sous les pieds, comme une vitrine
         Draw.rect(g, x, y + h - 3, w, 3, Draw.withAlpha(0xFFFFFF, (worn ? 0.55f : 0.1f + 0.2f * e) * a));
         if (skin != null && a > 0.6f) {
             SkinPreview p = cards.computeIfAbsent(key, k -> new SkinPreview());
@@ -328,7 +319,6 @@ public class SkinScreen extends SubScreen {
             Draw.rect(g, x, y + h - 1, w, 1, Draw.withAlpha(0xFFFFFF, 0.9f * a));
             Draw.rect(g, x, y + 1, 1, h - 2, Draw.withAlpha(0xFFFFFF, 0.9f * a));
             Draw.rect(g, x + w - 1, y + 1, 1, h - 2, Draw.withAlpha(0xFFFFFF, 0.9f * a));
-            // pastille « porté » en haut à gauche
             Draw.rect(g, x + 3, y + 3, 11, 11, Draw.withAlpha(Theme.accent(), a));
             Draw.icon(g, Icons.ARMOR, x + 8.5f, y + 8.5f, 7, Draw.withAlpha(0xFFFFFF, a));
         }
@@ -344,7 +334,6 @@ public class SkinScreen extends SubScreen {
                 }
             }));
         }
-        // cœur (favori), crayon et poubelle : bibliothèque seulement, hors skin Mojang
         if (name == null || name.isEmpty()) return;
         boolean fav = Skins.favorite(name);
         boolean armed = name.equals(confirmDelete) && System.currentTimeMillis() - confirmAt < 3000;
@@ -394,10 +383,7 @@ public class SkinScreen extends SubScreen {
         }
     }
 
-    // ===================================================================== aperçu
-
     private void preview(GuiGraphics g, float x, float y, float w, float h, int mx, int my, float a) {
-        // en-tête : < nom >
         float bh = 14, hy = y + 4;
         String name = Settings.skin.isEmpty() ? "Mojang skin" : Skins.label(Settings.skin);
         for (int d = -1; d <= 1; d += 2) {
@@ -414,7 +400,6 @@ public class SkinScreen extends SubScreen {
         Draw.centered(g, name, x + w / 2, y + 11 - 4 * ns, ns, Draw.withAlpha(Theme.TEXT, a));
         Draw.rect(g, x, y + HH, w, 0.8f, Draw.withAlpha(0xFFFFFF, 0.08f * a));
 
-        // le skin porté, en grand
         boolean paranoia = !Settings.skin.isEmpty();
         float foot = paranoia ? 44 : 22;
         prevX = x;
@@ -428,7 +413,6 @@ public class SkinScreen extends SubScreen {
         if (a > 0.6f) big.draw(g, wearing(), yaw, 0, time() * 20, prevX + 8, prevY + 4, prevX + prevW - 8, prevY + prevH);
         if (inside(mx, my, prevX, prevY, prevW, prevH)) pointer = true;
 
-        // modèle Classic / Slim (skins Paranoia seulement : le skin Mojang garde celui du compte)
         float fy = y + h - foot + 4;
         if (paranoia) {
             String[] opts = {"Classic", "Slim"};
@@ -459,12 +443,10 @@ public class SkinScreen extends SubScreen {
         Draw.centered(g, sub, x + w / 2, fy + 2, 0.72f, Draw.withAlpha(Theme.TEXT_DIM, a));
     }
 
-    // ===================================================================== fenêtre par-dessus la page
-
     private void openAdd() {
         click(1.05f);
         modal = shownModal = ADD;
-        typedAt = 0; // le pseudo déjà tapé se recherche tout de suite
+        typedAt = 0;
         userPanel.focus(userField);
     }
 
@@ -492,7 +474,7 @@ public class SkinScreen extends SubScreen {
     /** Ajoute un skin trouvé (actuel ou passé) à la bibliothèque et le porte. */
     private void pick(String player, SkinLookup.Past s) {
         int[] px = s.tex().pixels();
-        if (px == null) return; // encore en chargement
+        if (px == null) return;
         click(1.15f);
         String when = s.active() || s.first() <= 0 ? "" : " · " + java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale.ENGLISH)
                 .format(java.time.Instant.ofEpochMilli(s.first()).atZone(java.time.ZoneId.systemDefault()));
@@ -515,7 +497,6 @@ public class SkinScreen extends SubScreen {
 
     private void modal(GuiGraphics g, int mx, int my, float a, float open) {
         modalHits.clear();
-        // voile sur la page, puis la fenêtre centrée (même dessin que les réglages d'un module)
         Draw.rrect(g, wx, wy, ww, wh, 10, Draw.withAlpha(0x0A0A0A, 0.55f * a));
         boolean add = shownModal == ADD;
         mW = Math.min(add ? 330 : 240, ww - 24);
@@ -547,7 +528,6 @@ public class SkinScreen extends SubScreen {
         SkinLookup.Player p = looked();
         boolean known = p != null && (p.state == SkinLookup.State.FOUND || p.state == SkinLookup.State.NO_SKIN);
 
-        // le joueur : tête, nom, état, et l'action principale
         float sx = mX + 10, sy = mY + 86, sw = mW - 20, sh = 40;
         Draw.rrect(g, sx, sy, sw, sh, 6, Draw.withAlpha(Theme.ROW, 0.9f * a));
         float hs = 28, hxx = sx + 6, hyy = sy + 6;
@@ -590,7 +570,6 @@ public class SkinScreen extends SubScreen {
         SkinLookup.Player fp = p;
         primary(g, mx, my, "Add skin", sx + sw - bw - 6, sy + (sh - 16) / 2, bw, ready, () -> addCurrent(fp), a);
 
-        // historique et lien NameMC
         float ay = sy + sh + 6, aw = (sw - 6) / 2;
         if (known) {
             String name = p.name;
@@ -606,7 +585,6 @@ public class SkinScreen extends SubScreen {
                     }, a);
         }
 
-        // zone de l'historique
         hx = sx;
         hy = ay + 22;
         hw = sw;
@@ -617,7 +595,6 @@ public class SkinScreen extends SubScreen {
                     Draw.withAlpha(Theme.TEXT_MUTED, a));
         }
 
-        // autres sources, en pied
         float fy = mY + mH - 24;
         Draw.rrect(g, mX + 10, fy - 4, mW - 20, 0.8f, 0.4f, Draw.withAlpha(0xFFFFFF, 0.08f * a));
         ghost(g, mx, my, "Import a PNG file", Icons.FOLDER, sx, fy, aw, () -> {
@@ -658,7 +635,7 @@ public class SkinScreen extends SubScreen {
         for (int i = 0; i < list.size(); i++) {
             SkinLookup.Past s = list.get(i);
             float x = hx + (i % cols) * (cw + GAP), y = hy + (i / cols) * step - hScroll;
-            if (y + ch + 11 < hy || y > hy + hh) continue; // hors de la vue : pas de téléchargement
+            if (y + ch + 11 < hy || y > hy + hh) continue;
             boolean over = inView && inside(mx, my, x, y, cw, ch + 11);
             float e = hv("mh:" + s.hash(), over);
             PlayerSkin skin = s.tex().skin();
@@ -705,8 +682,6 @@ public class SkinScreen extends SubScreen {
         modalHits.add(new Hit(x, y, w, 16, run));
     }
 
-    // ===================================================================== entrées
-
     @Override
     public boolean typing() {
         return modal == ADD && userPanel.focused() != null || modal == RENAME && renamePanel.focused() != null;
@@ -719,7 +694,6 @@ public class SkinScreen extends SubScreen {
 
     @Override
     protected boolean clickPage(double mx, double my) {
-        // fenêtre ouverte : un clic à côté la referme seulement
         if (modal != NONE) {
             if (!inside(mx, my, mX, mY, mW, mH)) {
                 closeModal();

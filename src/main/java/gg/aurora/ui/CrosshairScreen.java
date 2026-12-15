@@ -108,8 +108,6 @@ public class CrosshairScreen extends Screen {
         showTab(tab);
     }
 
-    // ===================================================================== état
-
     private CrosshairArt art() {
         return tab == TARGET ? CrosshairArt.TARGET : CrosshairArt.MAIN;
     }
@@ -213,8 +211,6 @@ public class CrosshairScreen extends Screen {
         touched();
     }
 
-    // ===================================================================== rendu
-
     private void click(float pitch) {
         Sfx.click(pitch);
     }
@@ -245,7 +241,6 @@ public class CrosshairScreen extends Screen {
         Draw.glass(g, px, py, pw, ph, 12, Draw.withAlpha(Theme.PANEL, 0.97f * a), Draw.withAlpha(0xFFFFFF, 0.12f * a));
         float pad = 10;
 
-        // ---- onglets + on/off du module
         float tx = px + pad, ty = py + pad;
         for (int i = 0; i < TABS.length; i++) {
             float tw = Draw.width(TABS[i], 1f) + 16;
@@ -270,7 +265,6 @@ public class CrosshairScreen extends Screen {
             click(m.enabled ? 1.25f : 0.85f);
         }));
 
-        // ---- pied : annuler / rétablir, réinitialiser, terminer
         float fy = py + ph - pad - 18;
         float ux = px + pad;
         ux += textButton(g, mx, my, "Undo", ux, fy, !undo.isEmpty(), this::undo, a) + 12;
@@ -281,7 +275,6 @@ public class CrosshairScreen extends Screen {
         float rw0 = Draw.width("Reset", 1f);
         textButton(g, mx, my, "Reset", dx - 14 - rw0, fy, true, this::resetAll, a);
 
-        // ---- grille à gauche, onglet à droite
         float top = ty + 18 + 10, bottom = fy - 10, rh = bottom - top;
         float gs = Math.min(rh, pw * 0.46f);
         grid(g, mx, my, px + pad, top, gs, a);
@@ -300,7 +293,6 @@ public class CrosshairScreen extends Screen {
     private void grid(GuiGraphics g, int mx, int my, float x, float y, float gs, float a) {
         CrosshairArt art = art();
         int n = art.size;
-        // Target montre le viseur principal en fantôme pour caler la forme de visée dessus
         int[] ghost = tab == TARGET && CrosshairArt.MAIN.size == n ? CrosshairArt.MAIN.pixels : null;
         cell = gs / n;
         gx = x;
@@ -314,7 +306,6 @@ public class CrosshairScreen extends Screen {
                 int col;
                 if ((c >>> 24) > 0) col = c;
                 else if (ghost != null && (ghost[cy * n + cx] >>> 24) > 0) col = 0xFF3A3A3A;
-                // repère du centre : une ligne en grille impaire, deux en grille paire (ancien dessin)
                 else col = cx == mid || cy == mid || n % 2 == 0 && (cx == mid - 1 || cy == mid - 1) ? 0xFF262626 : 0xFF1A1A1A;
                 Draw.rect(g, x + cx * cell + gap, y + cy * cell + gap, cell - 2 * gap, cell - 2 * gap, Draw.withAlpha(col & 0xFFFFFF, (col >>> 24) / 255f * a));
             }
@@ -460,7 +451,6 @@ public class CrosshairScreen extends Screen {
                 click(1.2f);
             }));
         }
-        // le modèle choisi se voit tout de suite, en taille réelle
         float py = y + 2 * (t + 5) + 5;
         if (bottom - py >= 30) preview(g, x, py, w, bottom - py, false, "Real size", a);
     }
@@ -496,8 +486,6 @@ public class CrosshairScreen extends Screen {
             }
         }
     }
-
-    // ===================================================================== composants
 
     private void button(GuiGraphics g, int mx, int my, String label, float x, float y, float w, float h, boolean primary, Runnable action, float a) {
         boolean hv = in(mx, my, x, y, w, h);
@@ -566,7 +554,6 @@ public class CrosshairScreen extends Screen {
         boolean hv = in(mx, my, x - 4, y, w + 8, 22), active = drag != null && drag.x() == x && drag.w() == w;
         pointer |= hv;
         float ks = 8 + (active ? 2 : hv ? 1 : 0);
-        // la barre s'arrête sous le bord du bouton : le rendu GUI peut la poser par-dessus
         if (w * f - ks / 2 > 1) Draw.rrect(g, x, ty, w * f - ks / 2 + 1, 3, 1.5f, Draw.withAlpha(Theme.accent(), a));
         Draw.rrect(g, x + w * f - ks / 2, ty + 1.5f - ks / 2, ks, ks, ks / 2, Draw.withAlpha(0xFFFFFF, a));
         hits.add(new Hit(x - 4, y, w + 8, 22, () -> {
@@ -596,8 +583,6 @@ public class CrosshairScreen extends Screen {
         }
     }
 
-    // ===================================================================== dessin
-
     private void paint(int x, int y) {
         int n = art().size, c = erasing ? 0 : pencil, mode = (int) m.opt("mirror", 3);
         set(x, y, c);
@@ -620,8 +605,6 @@ public class CrosshairScreen extends Screen {
         touched();
     }
 
-    // ===================================================================== entrées
-
     private boolean panelTab() {
         return tab == COLORS || tab == SETTINGS;
     }
@@ -639,7 +622,6 @@ public class CrosshairScreen extends Screen {
             stroke = snap(false);
             painting = true;
             erasing = event.button() == 1;
-            // dessiner sur le viseur principal en fait le viseur actif
             if (tab != TARGET && !erasing) m.set("style", VisualModules.CUSTOM);
             paint((int) ((mx - gx) / cell), (int) ((my - gy) / cell));
             return true;
@@ -650,7 +632,6 @@ public class CrosshairScreen extends Screen {
                     try {
                         Files.deleteIfExists(CrosshairArt.presetFile(i));
                     } catch (Exception ignored) {
-                        // fichier verrouillé : l'emplacement reste plein
                         return true;
                     }
                     slots[i] = slotThumbs[i] = null;

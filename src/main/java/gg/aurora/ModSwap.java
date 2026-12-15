@@ -25,13 +25,11 @@ public final class ModSwap {
         Path log = plan.resolveSibling("swap.log");
         List<String> lines = Files.readAllLines(plan, StandardCharsets.UTF_8);
         Files.deleteIfExists(plan);
-        // trace immédiate : si le processus meurt plus tard, on sait au moins qu'il a démarré
         Files.writeString(log, LocalDateTime.now() + " started\n", StandardCharsets.UTF_8);
         StringBuilder out = new StringBuilder(LocalDateTime.now() + "\n");
         try {
             run(lines, plan, out);
         } catch (Throwable t) {
-            // javaw n'a pas de console : sans ça, une erreur ici disparaît sans laisser de trace
             out.append("FAILED: ").append(t).append('\n');
             for (StackTraceElement e : t.getStackTrace()) out.append("  at ").append(e).append('\n');
         }
@@ -44,16 +42,13 @@ public final class ModSwap {
             try {
                 p.onExit().get(2, TimeUnit.MINUTES);
             } catch (Exception ignored) {
-                // still running after 2 minutes: try anyway, moves retry below
             }
         });
-        Thread.sleep(700); // Windows releases file handles a moment after the process ends
+        Thread.sleep(700);
 
         List<String> cmd = new ArrayList<>();
         Path cwd = null;
         for (String line : lines.subList(1, lines.size())) {
-            // -1 : garde les champs vides. Le launcher passe des arguments vides (--clientId "", --xuid "") :
-            // « ARG\t » sans ce -1 n'avait qu'un champ et faisait planter la relance.
             String[] p = line.split("\t", -1);
             switch (p[0]) {
                 case "MOVE" -> out.append(move(Path.of(p[1]), Path.of(p[2]))).append('\n');
@@ -92,7 +87,6 @@ public final class ModSwap {
             ProcessBuilder pb = new ProcessBuilder(line).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
             if (cwd != null) pb.directory(cwd.toFile());
             Process game = pb.start();
-            // a game that dies within seconds failed to start
             if (game.waitFor(8, TimeUnit.SECONDS)) return "Game exited right away, code " + game.exitValue();
             return "Game started again" + (viaFile ? " (argument file)" : "");
         } finally {
@@ -108,7 +102,7 @@ public final class ModSwap {
                 Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
                 return "moved " + from.getFileName() + " -> " + to;
             } catch (Exception e) {
-                Thread.sleep(250); // still locked
+                Thread.sleep(250);
             }
         }
         return "FAILED " + from;

@@ -84,8 +84,6 @@ public final class PackProfiles {
         return net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("aurora/pack_profiles.json");
     }
 
-    // ------------------------------------------------------------------ local profiles
-
     public static synchronized List<Profile> all() {
         if (profiles == null) load();
         return List.copyOf(profiles);
@@ -103,7 +101,6 @@ public final class PackProfiles {
             }
             if (o.has("known")) for (var k : o.getAsJsonObject("known").entrySet()) known.put(k.getKey(), k.getValue().getAsString());
         } catch (Exception e) {
-            // no file yet
         }
     }
 
@@ -163,7 +160,7 @@ public final class PackProfiles {
             try {
                 List<String[]> need = withIds(absent);
                 if (need.size() < absent.size()) {
-                    learnIds(p.name()); // ids unknown here: the shared folder of that name may have them now
+                    learnIds(p.name());
                     need = withIds(absent);
                 }
                 if (!need.isEmpty()) {
@@ -179,7 +176,7 @@ public final class PackProfiles {
             }
             boolean any = got > 0;
             Minecraft.getInstance().execute(() -> {
-                if (!isActive(p)) return; // another folder went on meanwhile
+                if (!isActive(p)) return;
                 if (!any) {
                     warnMissing(missing);
                     return;
@@ -230,14 +227,13 @@ public final class PackProfiles {
     /** {@link #turnOn} without the toast: returns the names of its packs that are not here. */
     private static List<String> turnOnQuiet(Profile p) {
         boolean items = !p.items().equals(Settings.itemPacks);
-        // item styles read the zips directly: one zipped inside a folder would give nothing
         for (String file : new java.util.LinkedHashSet<>(ItemPacks.mapping(p.items()).values())) if (safeFile(file)) items |= PackFix.fix(ItemPacks.packDir().resolve(file));
         Settings.itemPacks = p.items();
         Settings.activeFolder = p.name();
         Config.save();
         List<String> before = current();
         List<String> missing = applyQuiet(p.packs());
-        if (items && current().equals(before)) Minecraft.getInstance().reloadResourcePacks(); // apply() only reloads when the pack list changed
+        if (items && current().equals(before)) Minecraft.getInstance().reloadResourcePacks();
         return missing;
     }
 
@@ -261,7 +257,6 @@ public final class PackProfiles {
         Profile p = new Profile("Folder " + n, current(), Settings.itemPacks);
         profiles.add(p);
         save();
-        // it is the setup on now
         Settings.activeFolder = p.name();
         Config.save();
         return p;
@@ -383,7 +378,6 @@ public final class PackProfiles {
         PackRepository repo = mc.getResourcePackRepository();
         repo.reload();
         var available = repo.getAvailableIds();
-        // a pack Minecraft dropped (zipped in a folder, format lines 1.21.9+ refuses): repaired, then read again
         boolean repaired = false;
         for (String id : ids) {
             if (!id.startsWith("file/") || available.contains(id) || moved(id, available) != null) continue;
@@ -428,8 +422,6 @@ public final class PackProfiles {
         if (items && next.equals(current())) Minecraft.getInstance().reloadResourcePacks();
         apply(next);
     }
-
-    // ------------------------------------------------------------------ community
 
     private static HttpRequest.Builder request(String path) throws Exception {
         if (!Friends.ensureSession()) throw new IllegalStateException("session");
@@ -539,9 +531,7 @@ public final class PackProfiles {
         JsonObject body = new JsonObject();
         body.addProperty("name", p.name());
         JsonArray packs = new JsonArray();
-        // file name -> the entries that name it (a pack can be on and used by item styles), filled with the id once known
         Map<String, List<JsonObject>> noId = new LinkedHashMap<>();
-        // vanilla and the mods' packs are on for everyone: only the chosen ones travel
         for (String id : p.packs()) {
             if (!listed(id)) continue;
             JsonObject j = new JsonObject();
@@ -577,7 +567,6 @@ public final class PackProfiles {
                 List<String> left = new ArrayList<>();
                 String stopped = null;
                 if (!noId.isEmpty()) {
-                    // packs I published but never seen in the list this session: look their id up first
                     List<CommunityPacks.Entry> mine = CommunityPacks.fetchNewest();
                     for (var e : noId.entrySet()) {
                         String file = e.getKey(), cid = match(file, mine);
@@ -586,7 +575,7 @@ public final class PackProfiles {
                                 cid = CommunityPacks.upload(file, true);
                             } catch (CommunityPacks.UploadException x) {
                                 Aurora.LOGGER.warn("Pack not published with folder {}: {} ({})", p.name(), file, x.getMessage());
-                                if (x.getMessage().startsWith("You can publish")) stopped = x.getMessage(); // the daily limit: the next ones would fail too
+                                if (x.getMessage().startsWith("You can publish")) stopped = x.getMessage();
                             }
                         }
                         if (cid == null) {
@@ -638,8 +627,7 @@ public final class PackProfiles {
             }
             int f = failed;
             Minecraft.getInstance().execute(() -> {
-                turnOnQuiet(keep(s)); // the packs it misses are named just below
-                // packs the author never sent: nothing to download, say which ones instead of a silent skip
+                turnOnQuiet(keep(s));
                 List<String> missing = new ArrayList<>();
                 for (String[] p : s.packs) if (p[0].startsWith("file/") && !present(p[0]) && !present(movedName(p[0]))) missing.add(title(p[0]));
                 for (String[] p : s.itemPacks) if (!here(p[0]) && !missing.contains(title("file/" + p[0]))) missing.add(title("file/" + p[0]));
@@ -694,7 +682,7 @@ public final class PackProfiles {
             if (!safeFile(file)) continue;
             Path dest = ItemPacks.packDir().resolve(file);
             if (Files.exists(dest)) {
-                PackFix.fix(dest); // downloaded broken by an older version
+                PackFix.fix(dest);
                 continue;
             }
             HttpResponse<byte[]> r = HTTP.send(request("/v2/packs/" + cid + "/file").GET().build(), HttpResponse.BodyHandlers.ofByteArray());
@@ -721,7 +709,6 @@ public final class PackProfiles {
         if (profiles == null) load();
         List<String> ids = new ArrayList<>();
         for (String[] p : s.packs) ids.add(p[0]);
-        // its packs' community ids stay known: turning the copy on later downloads the ones still missing
         for (String[] p : s.packs) if (p[1] != null && p[0].startsWith("file/") && safeFile(p[0].substring(5))) known.put(p[0].substring(5), p[1]);
         for (String[] p : s.itemPacks) if (p[1] != null && safeFile(p[0])) known.put(p[0], p[1]);
         profiles.removeIf(p -> p.name().equalsIgnoreCase(s.name));

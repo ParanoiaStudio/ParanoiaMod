@@ -41,8 +41,6 @@ public final class HudWidgets {
         g.fill(x + 3, y + 3, x + s - 3, y + s - 3, 0xD0303018);
     }
 
-    // =========================================================================== Armure
-
     /**
      * Armor HUD : pièces d'armure (durabilité) et objets en main (compteur sur tout l'inventaire),
      * dans un seul widget. Durabilité et compteur se règlent séparément.
@@ -110,7 +108,6 @@ public final class HudWidgets {
             if (flag("armor", true)) {
                 for (int i = 0; i < ARMOR.length; i++) {
                     ItemStack st = p.getItemBySlot(ARMOR[i]);
-                    // the four slots and the off hand always stay on screen, full or empty
                     out.add(st.isEmpty() ? new Entry(ItemStack.EMPTY, i, null) : new Entry(st, -1, null));
                 }
             }
@@ -192,7 +189,6 @@ public final class HudWidgets {
                     continue;
                 }
                 g.renderItem(e.stack(), x + 3, y + 3);
-                // barre vanilla si « Barre » ; compteur en bas à droite comme une pile
                 ItemStack deco = dura == 0 || dura == 3 ? e.stack() : e.stack().copyWithCount(1);
                 if (dura != 0 && dura != 3 && deco.isDamageableItem()) deco.setDamageValue(0);
                 g.renderItemDecorations(font, deco, x + 3, y + 3, e.count());
@@ -258,8 +254,6 @@ public final class HudWidgets {
             return duraText(e.stack(), dura == 0 ? 1 : dura);
         }
     }
-
-    // =========================================================================== Potions
 
     /** Potion HUD : liste texte, ou icônes (niveau, barre de durée, minuteur) en colonne ou en ligne. */
     public static final class Potions extends HudModule {
@@ -343,7 +337,6 @@ public final class HudWidgets {
             if (list.isEmpty()) return;
             boolean horiz = opt("layout", 0) == 1;
             boolean bar = flag("bar", true), level = flag("level", true);
-            // tailles d'une entrée selon le style
             int box = 20, timerW = 34, gap = 3;
             boolean names = flag("names", true) && style != 3;
             int nameW = 0;

@@ -1,18 +1,15 @@
 #version 330
-#ifdef VULKAN // 26.3+ compiles to SPIR-V, which needs explicit locations (matching vanilla's)
+#ifdef VULKAN
 #extension GL_ARB_separate_shader_objects : require
 #define LOC(n) layout(location = n)
 #else
 #define LOC(n)
 #endif
-#ifdef RENDERPEARL_DEPTH_IS_ZERO_TO_ONE // 26.3 OpenGL: glClipControl, depth already 0..1
+#ifdef RENDERPEARL_DEPTH_IS_ZERO_TO_ONE
 #define NDC_Z(d) (d)
 #else
 #define NDC_Z(d) ((d) * 2.0 - 1.0)
 #endif
-
-// Motion blur de camera : chaque pixel est reprojete dans l image precedente grace a la profondeur,
-// puis floute le long de son deplacement a l ecran. Rendu avant la main (elle reste nette).
 
 uniform sampler2D InSampler;
 uniform sampler2D DepthSampler;
@@ -29,7 +26,6 @@ void main() {
     vec2 size = vec2(textureSize(InSampler, 0));
     vec2 uv = gl_FragCoord.xy / size;
     float d = texture(DepthSampler, uv).r;
-    // Params.w = 1 sous VulkanMod : textures rangees de haut en bas
     vec2 nuv = Params.w > 0.5 ? vec2(uv.x, 1.0 - uv.y) : uv;
     vec4 prev = Reproj * vec4(nuv * 2.0 - 1.0, Params.w > 0.5 ? d : NDC_Z(d), 1.0);
     vec3 base = texture(InSampler, uv).rgb;
@@ -47,7 +43,6 @@ void main() {
         fragColor = vec4(base, 1.0);
         return;
     }
-    // bruit entrelace : decale les echantillons d un pixel a l autre (pas de bandes visibles)
     float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     int n = int(Params.z);
     vec3 acc = vec3(0.0);
@@ -56,7 +51,6 @@ void main() {
         if (i >= n) break;
         float t = (float(i) + noise) / float(n) - 0.5;
         vec2 suv = clamp(uv + vel * t, vec2(0.0), vec2(1.0));
-        // poids en cloche : le centre compte plus, bords doux
         float w = 1.0 - abs(t) * 1.2;
         acc += texture(InSampler, suv).rgb * w;
         wsum += w;

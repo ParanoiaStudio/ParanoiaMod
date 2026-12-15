@@ -49,8 +49,7 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
         PoseStack ps = new PoseStack();
         ps.last().set(base);
         float cycle = (t * 0.18f) % 6.2832f;
-        // battements rapides puis planement
-        float beat = Mesh.sin(t * 0.42f); // t ralenti en sneak (temps d'animation)
+        float beat = Mesh.sin(t * 0.42f);
         float glide = 0.5f + 0.5f * Mesh.sin(t * 0.05f);
         float open = 18 + 52 * (0.5f + 0.5f * beat) * (0.55f + 0.45f * glide);
         for (int side = -1; side <= 1; side += 2) {
@@ -62,14 +61,12 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
             PoseStack.Pose pp = ps.last();
             float w = 0.95f, top = -0.55f, bot = 0.42f;
             int col = 0xFFFFFFFF;
-            // la texture est l'aile droite : le côté gauche la lit en miroir via l'échelle négative
             wingVertex(vc, pp, 0, top, 0, 0.02f, 0.0f, col, light);
             wingVertex(vc, pp, 0, bot, 0, 0.02f, 1.0f, col, light);
             wingVertex(vc, pp, w, bot, 0, 1.0f, 1.0f, col, light);
             wingVertex(vc, pp, w, top, 0, 1.0f, 0.0f, col, light);
             ps.popPose();
         }
-        // corps : thorax et abdomen fins
         ps.pushPose();
         ps.translate(0, 0.0f, 0.16f);
         PoseStack.Pose pp = ps.last();
@@ -111,7 +108,6 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
         return switch (p) {
             case SOLID -> RenderTypes.entityCutoutNoCull(WHITE);
             case MEMBRANE -> RenderTypes.entityTranslucent(WHITE);
-            // lumière additive : les effets s'ajoutent à la scène comme une vraie source lumineuse
             case GLOW -> gg.aurora.render.FxRender.additive(WHITE);
             case BLOOM -> gg.aurora.render.FxRender.additive(GLOW_TEX);
         };
@@ -148,12 +144,10 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
     }
 
     private void submit0(PoseStack pose, SubmitNodeCollector collector, int light, AvatarRenderState state, float yRot, float xRot) {
-        // passe de silhouette du Friend Glow : seuls le joueur et son équipement comptent, pas les cosmétiques
         if (state.isInvisible || gg.aurora.render.FriendGlow.active) return;
         Cosmetics.Item wings, aura, halo;
         Minecraft mc = Minecraft.getInstance();
         if (state.id == PREVIEW_ID || state.id == WARDROBE_ID) {
-            // avatar des menus (titre, garde-robe) : ta sélection locale
             float t = state.ageInTicks;
             float[] anim = anim(PREVIEW_ID, false, t);
             Cosmetics.Item wingsSel = state.id == WARDROBE_ID && !wardrobeWings ? null : sel(Cosmetics.Type.WINGS);
@@ -162,7 +156,6 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
                 Cosmetics.Item au = sel(Cosmetics.Type.AURA), pet = sel(Cosmetics.Type.PET);
                 if (au != null) aura(pose, collector, au, t, 0);
                 if (pet != null && !pet.id().equals("mini_skin")) {
-                    // back from the model frame (Y down, feet at 1.501) to the player's frame
                     pose.pushPose();
                     pose.translate(0, 1.501f, 0);
                     pose.scale(-1, -1, 1);
@@ -175,7 +168,6 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
             return;
         }
         if (mc.level == null) return;
-        // familier « Mini skin » : ses propres cosmétiques, aucun effet de module
         MiniSkinPet.Mini mini = MiniSkinPet.byId(state.id);
         Entity e = mini != null ? mini.owner() : mc.level.getEntity(state.id);
         if (!(e instanceof Player player)) return;
@@ -184,17 +176,13 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
         halo = mini != null ? mini.cosmetic(Cosmetics.Type.HALO) : Cosmetics.worn(player, Cosmetics.Type.HALO);
         double d2 = state.distanceToCameraSq;
         boolean self = mini == null && player == mc.player;
-        // qualité : Haute = tout ; Équilibrée = détails réduits pour les autres au-delà de 12 blocs ;
-        // Performance = détails réduits partout, effets coupés plus tôt
         int q = gg.aurora.Settings.cosmeticQuality;
         if (d2 > (q == 2 ? 40 * 40 : q == 1 ? 64 * 64 : CULL)) return;
         int level = q == 2 ? 1 : d2 > (q == 1 && !self ? 12 * 12 : LOD1) ? 1 : 0;
         float t = state.ageInTicks;
-        // sneak : transition douce entre les poses, et battements ralentis sans saut de phase
         float[] anim = anim(mini != null ? state.id : player.getId(), state.isCrouching, t);
         float crouch = anim[0], wt = anim[1];
 
-        // Sol miroir : copie du modèle retournée sous le plan du sol, translucide, dessinée avant le joueur
         var mirrorMod = gg.aurora.module.VisualModules.MIRROR;
         if (mini == null && mirrorMod.enabled && mirrorMod.flag("players", false) && state.skin != null && (self || mirrorMod.flag("others", true))
                 && d2 < mirrorMod.opt("dist", 32) * mirrorMod.opt("dist", 32)) {
@@ -207,7 +195,6 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
                 int a = Math.round(255 * (float) mirrorMod.opt("alpha", 0.38) * fade);
                 if (a > 4) {
                     pose.pushPose();
-                    // espace du modèle : Y vers le bas, pieds à 1,501, échelle du joueur 0,9375
                     pose.translate(0, 2 * (1.501f + lift / 0.9375f), 0);
                     pose.scale(1, -1, 1);
                     collector.order(-1).submitModel(getParentModel(), state, pose, gg.aurora.render.FxRender.mirror(state.skin.body().texturePath()),
@@ -216,13 +203,11 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
                 }
             }
         }
-        // Hologram Skin (ou aura Spectre) : copie émissive teintée du modèle par-dessus le skin
         boolean holo = mini == null && (gg.aurora.module.ExtraModules.HOLOGRAM.enabled && (self || gg.aurora.module.ExtraModules.HOLOGRAM.flag("others", false))
                 || aura != null && aura.id().equals("spectre"));
         if (holo && state.skin != null) {
             int hc = (int) gg.aurora.module.ExtraModules.HOLOGRAM.opt("color", 0x4FA8FF);
             float flick = 0.8f + 0.2f * Mesh.sin(t * 0.7f) * Mesh.sin(t * 0.23f);
-            // teinte claire et peu opaque : le skin reste lisible dessous, effet hologramme
             int col = (Math.round(185 * flick) << 24) | (hc & 0xFFFFFF);
             collector.submitModel(getParentModel(), state, pose, RenderTypes.entityTranslucentEmissive(state.skin.body().texturePath()),
                     FULL_BRIGHT, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, col, null, 0, null);
@@ -263,12 +248,10 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
             pose.popPose();
         }
 
-        // objet dans le dos (guitare, katana, AK-47, masse) : en diagonale, au-dessus de la cape
         if (back != null) {
             String backId = back.id();
             pose.pushPose();
             getParentModel().body.translateAndRotate(pose);
-            // repère du corps : Y vers le bas, Z vers l'arrière ; l'objet est modélisé Y vers le haut, Z vers l'extérieur
             pose.translate(0, 0.40f, 0.19f);
             pose.mulPose(Axis.ZP.rotationDegrees(180 + BackItems.tilt(backId)));
             float bs = BackItems.scale(backId);
@@ -300,8 +283,6 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
         }
     }
 
-    // ===================================================================== ailes
-
     /** Par joueur : {sneak lissé 0..1, temps d'animation des ailes, dernier âge vu}. */
     private static final java.util.Map<Integer, float[]> ANIM = new java.util.HashMap<>();
 
@@ -310,9 +291,7 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
         float[] a = ANIM.computeIfAbsent(key, k -> new float[]{crouching ? 1 : 0, age, age});
         float dt = Mth.clamp(age - a[2], 0, 5);
         a[2] = age;
-        // approche exponentielle (~0,3 s), indépendante des FPS
         a[0] += ((crouching ? 1 : 0) - a[0]) * (1 - (float) Math.exp(-dt * 0.35f));
-        // battements 40 % plus lents en sneak, sans saut de phase
         a[1] += dt * (1 - 0.4f * a[0]);
         float k = a[0];
         return new float[]{k * k * (3 - 2 * k), a[1]};
@@ -342,11 +321,9 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
                 sweep = 8 + 40 * (0.5f + 0.5f * ph);
                 lift = 4;
             } else if (st.kind() == Kind.BLADE) {
-                // lames en V : presque plates dans le dos, flottent doucement
                 sweep = 18 + ph * 6;
                 lift = 0;
             } else if (st.kind() == Kind.FEATHER) {
-                // ailes d'ange dressées vers le haut
                 sweep = 33 + 25 * crouch + ph * 12;
                 lift = 10 - 8 * crouch + ph * 7;
             } else {
@@ -355,7 +332,6 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
             }
             m.ps.mulPose(Axis.YP.rotationDegrees(-sweep));
             m.ps.mulPose(Axis.ZP.rotationDegrees(-lift));
-            // ailes plus hautes que larges : envergure réduite, hauteur allongée
             if (st.kind() == Kind.FEATHER) m.ps.scale(0.85f, st.base() == 0xD8D2C6 ? 1.5f : 1.1f, 1f);
             else m.ps.scale(0.8f, 1.12f, 1f);
             switch (st.kind()) {
@@ -378,7 +354,6 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
         for (int k = 0; k < 3; k++) {
             float a = (float) Math.toRadians(ang[k] + ph * 3 * (k + 1) * 0.5f);
             float dx = Mesh.sin(a), dy = -Mesh.cos(a);
-            // perpendiculaire dans le plan (vers l'extérieur et le bas)
             float nx = -dy, ny = dx;
             final int N = 10;
             for (int i = 0; i < N; i++) {
@@ -435,27 +410,23 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
         int base = argb(255, st.base()), tip = argb(255, st.tip()), covert = argb(255, st.covert());
         float flick = 0.75f + 0.25f * Mesh.sin(t * 0.25f);
 
-        // rémiges primaires (main) : en éventail jusqu'à la pointe
         for (int k = 0; k < 9; k++) {
             float s = k / 8f;
             Vector3f b = mixTo(MIXB, j2, j3, s);
             feather(m, pass, b, 100 - (100 - (a3 - 6)) * s, (0.50f + 0.26f * s) * L, 0.075f, 0.004f * k,
                     base, tip, st.glow(), flick);
         }
-        // secondaires (avant-bras)
         for (int k = 0; k < 9; k++) {
             float s = k / 8f;
             Vector3f b = mixTo(MIXB, j1, j2, s);
             feather(m, pass, b, 102 - 3 * s, (0.46f + 0.03f * (1 - s)) * L, 0.07f, 0.036f + 0.0015f * k,
                     lerp(base, tip, 0.15f), lerp(base, tip, 0.85f), st.glow(), flick * 0.6f);
         }
-        // tertiaires (humérus)
         for (int k = 0; k < 4; k++) {
             float s = k / 3f;
             Vector3f b = mixTo(MIXB, j0, j1, 0.2f + 0.8f * s);
             feather(m, pass, b, 108 - 6 * s, (0.34f + 0.08f * s) * L, 0.065f, 0.05f, lerp(base, covert, 0.5f), tip, 0, 0);
         }
-        // grandes puis petites couvertures, superposées
         Vector3f[] path = {j0, j1, j2, j3};
         for (int row = 0; row < (lod == 0 ? 2 : 1); row++) {
             int count = row == 0 ? 12 : 10;
@@ -554,7 +525,6 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
             m.bone(j0, j1, 0.07f, 0.05f, 0.06f, bone);
             m.bone(j1, j2, 0.05f, 0.04f, 0.05f, bone);
             for (int i = 0; i < 4; i++) m.bone(j2, f[i], 0.035f, 0.01f, 0.03f, bone);
-            // griffe au poignet
             m.ps.pushPose();
             m.ps.translate(j2.x, j2.y, 0);
             m.ps.mulPose(Axis.ZP.rotationDegrees(a2 - 75 + 90));
@@ -621,7 +591,6 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
                 m.tri(o, in[i], in[i + 1], shade(center, 1.05f), outer, outer);
                 m.quad(in[i], out[i], out[i + 1], in[i + 1], edge, shade(edge, 0.8f), shade(edge, 0.8f), edge);
             }
-            // nervures
             for (int i = 1; i < n; i += 3) {
                 Vector3f a = v(0, 0, 0.003f), b = v(in[i].x, in[i].y, in[i].z + 0.003f);
                 float dx = b.x, dy = b.y, len = (float) Math.sqrt(dx * dx + dy * dy);
@@ -631,7 +600,6 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
             }
         } else if (pass == Pass.GLOW) {
             float pulse = 0.65f + 0.35f * Mesh.sin(t * 0.2f + lobe);
-            // ocelle : disque lumineux dégradé
             float mid = (from + to) / 2 + (lobe == 0 ? 10 : -5);
             Vector3f c = dir(o, mid, R * (lobe == 0 ? 0.55f : 0.5f));
             c.z = 0.03f;
@@ -643,15 +611,12 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
                 Vector3f p1 = v(c.x + Mesh.cos(a1) * rad, c.y + Mesh.sin(a1) * rad, c.z);
                 m.tri(c, p0, p1, core, rim, rim);
             }
-            // reflet irisé qui glisse sur l'aile
             float sweep = (float) ((t * 0.01f + lobe * 0.5f) % 1.0);
             int idx = Math.min(n - 1, (int) (sweep * n));
             m.tri(v(0, 0, 0.004f), v(in[idx].x, in[idx].y, in[idx].z + 0.004f), v(in[idx + 1].x, in[idx + 1].y, in[idx + 1].z + 0.004f),
                     argb(0, 0xFFFFFF), argb(70, 0xFFFFFF), argb(70, 0xFFFFFF));
         }
     }
-
-    // ===================================================================== halos
 
     private static void halo(Mesh m, Pass pass, Cosmetics.Item item, float t) {
         int col = item.color();
@@ -701,8 +666,6 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
         }
     }
 
-    // ===================================================================== auras
-
     /**
      * Aura en anneaux tourbillonnants au sol (comme les clients PvP) : arcs lumineux qui tournent à
      * différentes vitesses et hauteurs, queue qui s'estompe, halo au sol, langues de feu / éclats.
@@ -733,7 +696,6 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
     private static void swirls(Mesh m, AuraStyle st, float t, int level) {
         int arcs = level > 0 ? 2 : st.arcs();
         for (int k = 0; k < arcs; k++) {
-            // anneaux qui flottent autour des jambes (au-dessus des herbes), inclinés pour se croiser
             float R = 0.7f + 0.17f * k, y = 1.32f - 0.16f * k;
             double head = t * 0.11f * st.speed() * (1 + 0.35f * k) + k * 2.1;
             float tilt = (k - 1) * 15f;
@@ -753,7 +715,6 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
                 float x0 = Mesh.cos(a0), z0 = Mesh.sin(a0), x1 = Mesh.cos(a1), z1 = Mesh.sin(a1);
                 m.quad(v(x0 * (r0 - w0), 0, z0 * (r0 - w0)), v(x0 * (r0 + w0), 0, z0 * (r0 + w0)),
                         v(x1 * (r1 + w1), 0, z1 * (r1 + w1)), v(x1 * (r1 - w1), 0, z1 * (r1 - w1)), c0, c0, c1, c1);
-                // langues de feu qui montent depuis l'avant de l'arc
                 if (st.flames() && level == 0 && i % 3 == 0 && u0 < 0.55f) {
                     float hgt = 0.22f * (1 - u0) * (0.7f + 0.3f * Mesh.sin(t * 0.9f + i));
                     int fc = argb(Math.round(200 * (1 - u0)), lerp(st.core(), st.edge(), 0.4f));
@@ -781,8 +742,6 @@ public class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> 
                     argb(Math.round(220 * alpha), st.core()));
         }
     }
-
-    // ===================================================================== hologramme et chauves-souris
 
     /** Chauves-souris qui volent autour de la tête (Halloween Bats). */
     private static void bats(Mesh m, Pass pass, float t) {

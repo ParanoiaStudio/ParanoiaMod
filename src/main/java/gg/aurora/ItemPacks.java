@@ -122,8 +122,6 @@ public final class ItemPacks {
         return new Category("cat:" + key, name, List.of(items));
     }
 
-    // ------------------------------------------------------------------ réglage : "clé=pack;clé=pack"
-
     public static Map<String, String> mapping() {
         Map<String, String> out = new LinkedHashMap<>();
         for (String part : Settings.itemPacks.split(";")) {
@@ -141,8 +139,6 @@ public final class ItemPacks {
         m.forEach((k, v) -> sb.append(sb.isEmpty() ? "" : ";").append(k).append('=').append(v));
         Settings.itemPacks = sb.toString();
     }
-
-    // ------------------------------------------------------------------ partage : code à coller à un ami
 
     private static final String SHARE_PREFIX = "PARANOIAPACKS1:";
 
@@ -189,7 +185,6 @@ public final class ItemPacks {
             JsonObject map = JsonParser.parseString(new String(z.readNBytes(1 << 20), StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("map");
             for (var e : map.entrySet()) {
                 String k = e.getKey(), v = e.getValue().getAsString();
-                // keys and pack names end up in the "k=v;k=v" setting and in paths: keep them clean
                 if (!k.matches("(cat|item):[a-z0-9_:./-]{1,80}") || v.isEmpty() || v.length() > 200 || v.contains(";") || v.contains("=")
                         || v.contains("/") || v.contains("\\") || v.contains("..")) continue;
                 if (k.startsWith("cat:") && tile(k.substring(4)) == null) continue;
@@ -238,8 +233,6 @@ public final class ItemPacks {
         return List.of();
     }
 
-    // ------------------------------------------------------------------ packs disponibles
-
     public static Path packDir() {
         return Minecraft.getInstance().getResourcePackDirectory();
     }
@@ -263,7 +256,7 @@ public final class ItemPacks {
         PackLocationInfo info = new PackLocationInfo("aurora_item/" + name, Component.literal(name), PackSource.DEFAULT, Optional.empty());
         try {
             //? if >=26.3 {
-            /*// 26.3+ : plus d'openPrimary ; dossier ouvert directement, archive via son fournisseur
+            /*
             if (Files.isDirectory(p)) return new PathPackResources(info, p);
             var meta = new net.minecraft.server.packs.repository.Pack.Metadata(Component.literal(name),
                     net.minecraft.server.packs.repository.PackCompatibility.COMPATIBLE, net.minecraft.world.flag.FeatureFlagSet.of(), List.of());
@@ -494,8 +487,6 @@ public final class ItemPacks {
         return out;
     }
 
-    // ------------------------------------------------------------------ couche de ressources
-
     /** Couche à ajouter en haut de la pile, ou null si aucun objet n'a de pack choisi. */
     public static PackResources layer() {
         Map<String, String> m = mapping();
@@ -531,7 +522,6 @@ public final class ItemPacks {
             IoSupplier<InputStream> sup = src.getResource(PackType.CLIENT_RESOURCES, f);
             if (sup != null) texture(src, f, sup, files);
         }
-        // bloc posé : le blockstate et tous ses modèles (ancre chargée 0-4, faces…), sinon seule la face du modèle d'item suivait le pack
         Identifier bs = item.withPath("blockstates/" + item.getPath() + ".json");
         IoSupplier<InputStream> b = src.getResource(PackType.CLIENT_RESOURCES, bs);
         if (b != null) {
@@ -539,7 +529,6 @@ public final class ItemPacks {
             JsonElement j = read(b);
             if (j != null) findModels(j, models);
         }
-        // textures et modèles nommés d'après l'objet (épée seule, arc_pulling_0…), même si le pack garde le modèle vanilla
         String base = item.getPath();
         for (String dir : new String[]{"textures/item", "models/item", "textures/block", "models/block"}) {
             src.listResources(PackType.CLIENT_RESOURCES, item.getNamespace(), dir, (id, sup) -> {

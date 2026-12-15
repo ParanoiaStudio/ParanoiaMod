@@ -47,7 +47,6 @@ public class PicturesScreen extends SubScreen {
     private final Map<Shot, Spring> hover = new HashMap<>();
     private long shownAt = System.nanoTime();
 
-    // visionneuse
     private Shot current;
     private final Spring viewIn = Motion.slide(0);
     private boolean sharing;
@@ -56,12 +55,11 @@ public class PicturesScreen extends SubScreen {
     private boolean flashError;
     private float flashAt = -10;
 
-    // éditeur
     private Editor editor;
     private int tool, color = 2, brush = 1;
     private final Segmented toolSeg = new Segmented(), sizeSeg = new Segmented();
-    private float ix, iy, iw, ih; // image affichée (visionneuse et éditeur)
-    private float cropX0, cropY0, cropX1, cropY1; // en pixels image, -1 = pas de sélection
+    private float ix, iy, iw, ih;
+    private float cropX0, cropY0, cropX1, cropY1;
     private boolean cropDrag, painting;
     private float lastPx, lastPy;
 
@@ -106,8 +104,6 @@ public class PicturesScreen extends SubScreen {
         return out;
     }
 
-    // ======================================================================= rendu
-
     @Override
     protected void renderPage(GuiGraphics g, int mx, int my, float a) {
         hits.clear();
@@ -148,8 +144,6 @@ public class PicturesScreen extends SubScreen {
         return w;
     }
 
-    // ----------------------------------------------------------------------- galerie
-
     private void gallery(GuiGraphics g, int mx, int my, float a) {
         List<Shot> list = visible();
         int favCount = Pictures.favoriteCount();
@@ -158,7 +152,6 @@ public class PicturesScreen extends SubScreen {
         bx -= action(g, bx - (Draw.width("Open folder", 0.8f) + 26), wy + 8, Icons.FOLDER, "Open folder", false, false, mx, my, a, Pictures::openFolder) + 4;
         Draw.rrect(g, wx + 10, wy + 29, ww - 20, 0.8f, 0.4f, Draw.withAlpha(0xFFFFFF, 0.08f * a));
 
-        // rail : taille des miniatures, favoris
         float rx = wx + ww - 10 - RAIL, ry = wy + 36;
         Draw.rrect(g, rx, ry, RAIL, wh - 46, 6, Draw.withAlpha(0x000000, 0.22f * a));
         String[] icons = {Icons.GRID_S, Icons.GRID_M, Icons.GRID_L};
@@ -191,7 +184,6 @@ public class PicturesScreen extends SubScreen {
             pointer |= hv;
         }
 
-        // grille groupée
         float gx = wx + 10, gy = wy + 36, gw = ww - 20 - RAIL - 8, gh = wh - 46;
         if (list.isEmpty()) {
             Draw.centered(g, onlyFavorites ? "No favorites yet" : "No pictures yet", gx + gw / 2, gy + gh / 2 - 8, 1f, Draw.withAlpha(Theme.TEXT_DIM, a));
@@ -269,8 +261,6 @@ public class PicturesScreen extends SubScreen {
         click(1.1f);
     }
 
-    // ----------------------------------------------------------------------- visionneuse
-
     private void back() {
         if (mode == Mode.EDITOR) {
             if (editor != null) editor.close();
@@ -329,11 +319,9 @@ public class PicturesScreen extends SubScreen {
         } else if (t != null) {
             Draw.centered(g, "This picture can't be read", ax + aw / 2, ay + ah / 2 - 4, 0.9f, Draw.withAlpha(Theme.TEXT_DIM, a));
         }
-        // précédent / suivant
         if (idx > 0) arrow(g, ax, ay + ah / 2 - 10, false, mx, my, a, () -> open(list.get(idx - 1)));
         if (idx >= 0 && idx < list.size() - 1) arrow(g, ax + aw - 14, ay + ah / 2 - 10, true, mx, my, a, () -> open(list.get(idx + 1)));
 
-        // barre d'actions
         boolean fav = Pictures.favorite(current);
         String[] labels = {"Copy", "Share", "Favorite", "Download", "Edit", confirmDeleteUntil > System.currentTimeMillis() ? "Sure?" : "Delete"};
         String[] icons = {Icons.COPY, Icons.SHARE, fav ? Icons.HEART_FILL : Icons.HEART, Icons.DOWNLOAD, Icons.PENCIL, Icons.TRASH};
@@ -393,7 +381,7 @@ public class PicturesScreen extends SubScreen {
         friends.sort((p, q) -> Boolean.compare(q.online(), p.online()));
         float pw = 200, rowH = 20, ph = Math.min(wh - 40, 44 + Math.max(1, friends.size()) * rowH);
         float px = wx + (ww - pw) / 2, py = wy + (wh - ph) / 2;
-        hit(wx, wy, ww, wh, () -> sharing = false); // clic à côté : ferme
+        hit(wx, wy, ww, wh, () -> sharing = false);
         Draw.rrect(g, wx, wy, ww, wh, 10, Draw.withAlpha(0x000000, 0.45f * a));
         Draw.glow(g, px, py + 4, pw, ph, 14, Draw.withAlpha(0x000000, 0.5f * a));
         Draw.rrect(g, px, py, pw, ph, 8, Draw.withAlpha(Theme.PANEL, 0.98f * a));
@@ -427,8 +415,6 @@ public class PicturesScreen extends SubScreen {
         }
     }
 
-    // ----------------------------------------------------------------------- éditeur
-
     private void edit() {
         try {
             editor = new Editor(current);
@@ -446,7 +432,6 @@ public class PicturesScreen extends SubScreen {
         Draw.text(g, "Edit  ·  " + current.name(), wx + 8 + bw + 8, wy + 9, 0.95f, Draw.withAlpha(Theme.TEXT, a));
         Draw.text(g, editor.w + " × " + editor.h + (editor.ops.isEmpty() ? "" : "  ·  " + editor.ops.size() + " changes"), wx + 8 + bw + 8, wy + 19, 0.7f,
                 Draw.withAlpha(Theme.TEXT_MUTED, a));
-        // droite : annuler / rétablir, enregistrer
         float rx = wx + ww - 8;
         float sw = Draw.width("Save copy", 0.8f) + 26;
         rx -= sw;
@@ -458,7 +443,6 @@ public class PicturesScreen extends SubScreen {
         action(g, rx, wy + 8, Icons.UNDO, null, false, false, mx, my, canUndo ? a : 0.4f * a, canUndo ? editor::undo : () -> {});
         Draw.rrect(g, wx + 10, wy + 29, ww - 20, 0.8f, 0.4f, Draw.withAlpha(0xFFFFFF, 0.08f * a));
 
-        // image
         float ax = wx + 10, ay = wy + 35, aw = ww - 20, ah = wh - 35 - 34;
         fit(ax, ay, aw, ah, editor.w, editor.h);
         editor.upload();
@@ -482,7 +466,6 @@ public class PicturesScreen extends SubScreen {
         }
         if (overImg) pointer = true;
 
-        // barre d'outils
         float y = wy + wh - 26, x = wx + 10;
         toolSeg.draw(g, x, y, 16, TOOLS, tool, mx, my, dt, a);
         x += toolSeg.width(TOOLS, 0.8f) + 10;
@@ -690,8 +673,6 @@ public class PicturesScreen extends SubScreen {
         }
     }
 
-    // ======================================================================= événements
-
     @Override
     protected boolean clickPage(double mx, double my) {
         for (int i = hits.size() - 1; i >= 0; i--) {
@@ -838,8 +819,6 @@ public class PicturesScreen extends SubScreen {
         if (editor != null) editor.close();
         super.removed();
     }
-
-    // ----------------------------------------------------------------------- outils de dev
 
     public void debugOpen(int index) {
         List<Shot> v = visible();

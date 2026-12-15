@@ -60,8 +60,6 @@ final class Mesh {
         return shared.reset(base, vc, light);
     }
 
-    // ================================================================ couleurs
-
     static int argb(int alpha, int rgb) {
         return (Math.max(0, Math.min(255, alpha)) << 24) | (rgb & 0xFFFFFF);
     }
@@ -86,14 +84,10 @@ final class Mesh {
         return argb(Math.round(((argb >>> 24) & 255) * k), argb);
     }
 
-    // ================================================================ primitives
-
     /** tn (normale transformée) est calculée une fois par quad dans normal(), pas à chaque sommet. */
     private void vertex(org.joml.Matrix4f m, Vector3f p, int color, float u, float v) {
         m.transformPosition(p.x, p.y, p.z, tp);
         if (gain < 1) color = Math.round((color >>> 24) * gain) << 24 | color & 0xFFFFFF;
-        // un seul appel : BufferBuilder écrit le sommet d'un bloc (format entité) au lieu de 6 appels vérifiés
-        // VulkanMod's fast path stores this int as is (vanilla converts ARGB to ABGR first): red and blue would swap
         if (VULKAN) color = color & 0xFF00FF00 | (color >>> 16 & 0xFF) | (color & 0xFF) << 16;
         vc.addVertex(tp.x, tp.y, tp.z, color, u, v, OverlayTexture.NO_OVERLAY, light, tn.x, tn.y, tn.z);
     }
@@ -103,7 +97,6 @@ final class Mesh {
     private void normal(Vector3f a, Vector3f b, Vector3f c, Vector3f d) {
         if (gg.aurora.Prof.on) gg.aurora.Prof.vertices += 4;
         if (additive) {
-            // lumière additive : le shader (EMISSIVE, sans éclairage) n'utilise pas la normale
             tn.set(0, 1, 0);
             return;
         }
@@ -120,7 +113,7 @@ final class Mesh {
     }
 
     void quad(Vector3f a, Vector3f b, Vector3f c, Vector3f d, int ca, int cb, int cc, int cd) {
-        if (additive && (ca | cb | cc | cd) >>> 24 == 0) return; // invisible : rien à ajouter
+        if (additive && (ca | cb | cc | cd) >>> 24 == 0) return;
         normal(a, b, c, d);
         org.joml.Matrix4f m = ps.last().pose();
         vertex(m, a, ca, 0.5f, 0.5f);
@@ -153,7 +146,7 @@ final class Mesh {
     /** Lumière additive aux sommets déjà transformés (ce shader n'utilise pas la normale). */
     void quadT(Vector3f ta, Vector3f tb, Vector3f tc, Vector3f td, int ca, int cb, int cc, int cd) {
         if ((ca | cb | cc | cd) >>> 24 == 0) return;
-        normal(ta, tb, tc, td); // additive : normale fixe, sans calcul
+        normal(ta, tb, tc, td);
         emit(ta, ca, 0.5f, 0.5f);
         emit(tb, cb, 0.5f, 0.5f);
         emit(tc, cc, 0.5f, 0.5f);
@@ -224,13 +217,11 @@ final class Mesh {
         float len = rD.length();
         if (len < 1e-6f) return;
         rD.div(len);
-        // deux axes perpendiculaires au segment
         if (Math.abs(rD.y) < 0.9f) rA.set(0, 1, 0).cross(rD).normalize();
         else rA.set(1, 0, 0).cross(rD).normalize();
         rD.cross(rA, rB);
         float ax = rA.x, ay = rA.y, az = rA.z, bx = rB.x, by = rB.y, bz = rB.z;
         for (int i = 0; i < 4; i++) {
-            // coins i et i+1 du carré (A, B) : (1,1) (-1,1) (-1,-1) (1,-1)
             float ua = SQ[i][0], va = SQ[i][1], ub = SQ[(i + 1) % 4][0], vb = SQ[(i + 1) % 4][1];
             quad(p(a.x + (ax * ua + bx * va) * r0, a.y + (ay * ua + by * va) * r0, a.z + (az * ua + bz * va) * r0),
                     p(a.x + (ax * ub + bx * vb) * r0, a.y + (ay * ub + by * vb) * r0, a.z + (az * ub + bz * vb) * r0),
@@ -290,7 +281,6 @@ final class Mesh {
                 p10.set(rr0 * ca1, r * sb0, rr0 * sa1);
                 p11.set(rr1 * ca1, r * sb1, rr1 * sa1);
                 p01.set(rr1 * ca0, r * sb1, rr1 * sa0);
-                // dessus plus clair, dessous plus sombre : relief métallique
                 int c0 = lerp(inner, color, 0.5f - 0.5f * sb0), c1 = lerp(inner, color, 0.5f - 0.5f * sb1);
                 quad(p00, p01, p11, p10, c0, c1, c1, c0);
             }

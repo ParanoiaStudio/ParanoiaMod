@@ -49,8 +49,7 @@ final class DevShots {
             case 170 -> shot(mc, "t_player_hover");
             case 172 -> title.debugClickPlayer();
             case 175 -> shot(mc, "t_player_hop");
-            // Wardrobe (opened by the click) at GUI scale 2, then 4
-            case 199 -> { // every slot worn, so the preview shows them all
+            case 199 -> {
                 Settings.aura = gg.aurora.cosmetic.Cosmetics.of(gg.aurora.cosmetic.Cosmetics.Type.AURA).get(0).id();
                 Settings.pet = "ovni";
                 Settings.shieldDesign = "paranoia";
@@ -93,7 +92,7 @@ final class DevShots {
             case 42 -> {
                 title.debugEnter();
                 //? if <26.2 {
-                org.lwjgl.glfw.GLFW.glfwSetWindowSize(mc.getWindow().handle(), 1920, 1080); // the size the menu is played at
+                org.lwjgl.glfw.GLFW.glfwSetWindowSize(mc.getWindow().handle(), 1920, 1080);
                 //?}
             }
             case 60 -> scale(mc, 2);

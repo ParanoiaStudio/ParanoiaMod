@@ -65,7 +65,7 @@ public final class FairPlay {
     private static String host(String ip) {
         String h = ip.trim().toLowerCase(Locale.ROOT);
         int c = h.lastIndexOf(':');
-        if (c > 0 && h.indexOf(':') == c) h = h.substring(0, c); // port (pas une adresse IPv6)
+        if (c > 0 && h.indexOf(':') == c) h = h.substring(0, c);
         while (h.endsWith(".")) h = h.substring(0, h.length() - 1);
         return h;
     }
@@ -117,7 +117,6 @@ public final class FairPlay {
                     next.put(e.getKey().toLowerCase(Locale.ROOT), ids);
                 }
                 rules = next;
-                // liste changée pendant la partie : réappliquée au prochain tick
                 Minecraft.getInstance().execute(() -> currentHost = null);
             } catch (Exception e) {
                 Aurora.LOGGER.debug("Fair-play list: {}", e.toString());

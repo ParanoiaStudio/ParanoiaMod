@@ -52,7 +52,6 @@ public final class Host {
     /** Le tunnel e4mc est-il là ? Sans lui, le monde ne serait joignable qu'en réseau local. */
     public static boolean available() {
         var loader = net.fabricmc.loader.api.FabricLoader.getInstance();
-        // client de dev : e4mc n'y tourne pas (jars imbriqués), le menu Host reste visible pour tester l'interface
         return loader.isModLoaded("e4mc") || loader.isDevelopmentEnvironment();
     }
 
@@ -103,15 +102,12 @@ public final class Host {
         domain = d;
     }
 
-    // ======================================================== hôte
-
     /** Ouvre le monde solo aux invités (LAN + tunnel e4mc, whitelist active). Null si c'est fait. Thread du jeu. */
     public static String open() {
         IntegratedServer server = Minecraft.getInstance().getSingleplayerServer();
         if (server == null) return "Open a solo world first";
         if (!server.isPublished()) {
             domain = null;
-            // mêmes réglages par défaut que « Ouvrir au LAN »
             //? if >=26.3 {
             /*if (!server.publishServer(net.minecraft.server.MinecraftServer.MultiplayerScope.LAN, server.getWorldData().isAllowCommands(), HttpUtil.getAvailablePort())) {
             *///?} else if >=26.2 {
@@ -123,7 +119,6 @@ public final class Host {
             }
         }
         hosting = true;
-        // l'adresse e4mc est publique : seuls les invités passent (le propriétaire est toujours accepté par e4mc)
         server.execute(() -> server.setUsingWhitelist(true));
         return null;
     }
@@ -144,7 +139,6 @@ public final class Host {
         EXEC.execute(() -> {
             String err = null;
             try {
-                // e4mc met quelques secondes à obtenir son adresse
                 for (int i = 0; serverIp == null && domain == null && i < 100; i++) Thread.sleep(150);
                 String d = serverIp != null ? serverIp : domain;
                 if (d == null) err = "e4mc tunnel did not start";
@@ -229,8 +223,6 @@ public final class Host {
             }
         });
     }
-
-    // ======================================================== invité
 
     /** Invitations reçues (thread du jeu) : prévient pour chaque nouvelle. */
     static void receive(Map<UUID, Invite> fresh) {

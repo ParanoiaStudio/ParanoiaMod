@@ -53,7 +53,6 @@ public class ProfileScreen extends SubScreen {
     private boolean flashError;
     private float flashAt = -10;
 
-    // ---- édition (brouillon affiché en direct)
     private boolean editing;
     private String bio = "", caption = "", status = "";
     private boolean showDiscord, privateMode;
@@ -115,7 +114,6 @@ public class ProfileScreen extends SubScreen {
     }
 
     private void hit(float x, float y, float w, float h, Runnable r) {
-        // en mode édition, un clic choisit ce qu'on modifie : seuls la barre et le tiroir gardent leurs boutons
         if (editing && !chromeDraw) return;
         hits.add(new Object[]{x, y, w, h, r});
     }
@@ -130,8 +128,6 @@ public class ProfileScreen extends SubScreen {
         return PlayerPages.mine(page) || "me".equals(key) && page != null && !page.failed();
     }
 
-    // ======================================================================= apparence (page ou brouillon)
-
     private Look look() {
         if (!editing || page == null) return page == null || page.look() == null ? PlayerPages.defaultLook() : page.look();
         String title = titleIdx <= 0 || titleIdx > page.badges().size() ? null : page.badges().get(titleIdx - 1).id();
@@ -139,8 +135,6 @@ public class ProfileScreen extends SubScreen {
                 PlayerPages.FRAMES[frame], title, status, new LinkedHashMap<>(links), privateMode, showcase, accent, cardStyle, cardAlpha, radius,
                 nameColor, layout);
     }
-
-    // ======================================================================= rendu
 
     /** Bas de l'en-tête (bannière, identité) : le corps et le tiroir d'édition commencent dessous. */
     private float headBottom;
@@ -193,14 +187,12 @@ public class ProfileScreen extends SubScreen {
         header(g, l, mx, my, a);
         backButton(g, mx, my, a);
 
-        // ---- corps : deux colonnes qui défilent ensemble (apparence à gauche comme NameMC, identité à droite)
         float drawerW = DRAWER_W * Draw.clamp01(drawer.value);
         float barH = editing ? 34 : 0;
         bodyY = headBottom + 14;
         bodyH = wy + wh - 14 - barH - bodyY;
         float x0 = wx + 16, full = ww - 32 - drawerW;
         float lw = Math.max(140, Math.min(210, full * 0.33f)), rw = full - lw - GAP;
-        // côté du skin choisi par le joueur : à gauche (NameMC) ou à droite
         boolean flip = l.layout() == 1;
         float lx = flip ? x0 + rw + GAP : x0, rx = flip ? x0 : x0 + lw + GAP;
         scroll.update(dt, scrollTarget);
@@ -222,7 +214,6 @@ public class ProfileScreen extends SubScreen {
         }
         if (drawer.value > 0.01f) editDrawer(g, mx, my, a);
 
-        // infobulle : après 400 ms immobile sur le même élément, puis fondu de 100 ms
         if (!java.util.Objects.equals(tip, shownTip)) {
             shownTip = tip;
             tipSince = time();
@@ -276,7 +267,6 @@ public class ProfileScreen extends SubScreen {
         float k = hv("back", on), p = pr("back", bx, by, bw, bh);
         squeeze(g, bx + bw / 2, by + bh / 2, 1 - 0.04f * p);
         Draw.rrect(g, bx, by, bw, bh, bh / 2, Draw.withAlpha(Draw.lerpColor(0x000000, 0x272727, k), (0.45f + 0.5f * k) * a));
-        // la flèche recule un peu au survol : elle dit où mène le bouton
         Draw.icon(g, Icons.ARROW_LEFT, bx + 10 - 1.5f * k, by + bh / 2, 9, Draw.withAlpha(Theme.TEXT, a));
         Draw.text(g, "Back", bx + 18, by + 5.5f, 0.95f, Draw.withAlpha(Theme.TEXT, a));
         g.pose().popMatrix();
@@ -342,7 +332,6 @@ public class ProfileScreen extends SubScreen {
             squeeze(g, x + lw / 2, y + h / 2, 1 - 0.04f * p);
             Draw.rrect(g, x, y, lw, h, h / 2, Draw.withAlpha(liked ? 0xFFFFFF : Draw.lerpColor(0x272727, 0x333333, k), 0.95f * a));
             if (!liked) Draw.ring(g, x, y, lw, h, h / 2, Draw.withAlpha(0xFFFFFF, (0.14f + 0.16f * k) * a));
-            // le cœur bondit quand on aime : la réponse se voit là où on a cliqué
             float hs = 9 * (1 + 0.35f * likePop.value);
             Draw.icon(g, liked ? Icons.HEART_FILL : Icons.HEART, x + 14, y + h / 2, hs, Draw.withAlpha(liked ? 0xE2466A : Theme.TEXT, a));
             Draw.text(g, l, x + 22, y + 5.5f, 0.9f, Draw.withAlpha(liked ? 0x000000 : Theme.TEXT, a));
@@ -377,7 +366,6 @@ public class ProfileScreen extends SubScreen {
                     Draw.withAlpha(0xFFFFFF, a));
         } else {
             Draw.rrect(g, wx, wy, ww, bh + 20, 10, Draw.withAlpha(acc(), a));
-            // le fantôme du studio, coupé par la bannière (comme la carte CLIENT. du menu principal)
             float gs = bh * 1.5f;
             Draw.image(g, GHOST, wx + ww - gs * 0.9f, wy + bh * 0.12f, gs, gs, 256, 256, 0, 0, 256, 256, Draw.withAlpha(0xFFFFFF, 0.16f * a));
             if (mine() && !editing) Draw.text(g, "Add a banner in Edit profile", wx + ww - 14 - Draw.width("Add a banner in Edit profile", 0.78f), wy + bh - 14, 0.78f,
@@ -386,9 +374,7 @@ public class ProfileScreen extends SubScreen {
         g.disableScissor();
         editable("banner", wx, wy, ww, bh, false);
 
-        // tête : découpée dans la surface, elle chevauche la bannière
         float as = 58, ax = wx + 18, ay = wy + bh - as * 0.45f;
-        // la tête arrive un peu après la bannière, en grandissant légèrement
         float he = Motion.enter(time() - 0.04f, 0);
         squeeze(g, ax + as / 2, ay + as / 2, 0.92f + 0.08f * he);
         Draw.rrect(g, ax - 4, ay - 4, as + 8, as + 8, 14, Draw.withAlpha(Theme.PANEL, a));
@@ -402,7 +388,6 @@ public class ProfileScreen extends SubScreen {
         g.pose().popMatrix();
         editable("avatar", ax - 2, ay - 2, as + 4, as + 4, false);
 
-        // identité
         float tx = ax + as + 14, ny = wy + bh + 7, nameScale = 0.56f;
         float right = wx + ww - 14 - DRAWER_W * Draw.clamp01(drawer.value);
         if (!editing) actions(g, right, wy + bh + 8, mx, my, a);
@@ -492,8 +477,6 @@ public class ProfileScreen extends SubScreen {
         }
     }
 
-    // ---- cartes
-
     /** Écart entre les cartes. */
     private static final float GAP = 12;
 
@@ -545,7 +528,6 @@ public class ProfileScreen extends SubScreen {
         boolean overSkin = inside(mx, my, x, y, w, py - y);
         pointer |= overSkin;
         if (overSkin && !draggingSkin) tip = "Drag to rotate";
-        // pose : ‹ nom ›
         float bs = 18, by = py + 2;
         String name = PlayerPages.POSE_NAMES[pose];
         float pe = Draw.easeOutCubic(Draw.clamp01((time() - poseChangedAt) / 0.18f));
@@ -561,7 +543,6 @@ public class ProfileScreen extends SubScreen {
             int d = dir;
             hit(bx, by, bs, bs, () -> {
                 pose = Math.floorMod(pose + d, PlayerPages.POSES.length);
-                // le modèle pivote dans le sens de la flèche : on voit que la pose a changé
                 yaw.velocity += 320 * d;
                 poseChangedAt = time();
                 click(1.05f);
@@ -569,8 +550,6 @@ public class ProfileScreen extends SubScreen {
             pointer |= hv;
         }
     }
-
-    // ---- mouvement
 
     private final Map<String, Spring> hovers = new java.util.HashMap<>(), presses = new java.util.HashMap<>();
     private final Spring likePop = Motion.pop(0);
@@ -617,8 +596,6 @@ public class ProfileScreen extends SubScreen {
         }
     }
 
-    // ---- Discord et groupe
-
     /** Bleu de Discord, quand le profil Discord n'a ni bannière ni couleur. */
     private static final int BLURPLE = 0x5865F2;
 
@@ -648,12 +625,10 @@ public class ProfileScreen extends SubScreen {
             Draw.rrect(g, x, y, w, bh + r * 2, r, Draw.withAlpha(col, a));
         }
         g.disableScissor();
-        // type de groupe sur la bannière
         String kind = q.kind() + "  ·  " + q.members().size() + "/" + PlayerPages.Squad.MAX;
         float kw = Draw.width(kind, 0.75f) + 14;
         Draw.rrect(g, x + w - 10 - kw, y + 8, kw, 14, 7, Draw.withAlpha(0x000000, 0.45f * a));
         Draw.text(g, kind, x + w - 3 - kw, y + 11.5f, 0.75f, Draw.withAlpha(0xFFFFFF, 0.9f * a));
-        // têtes des membres, en rang, à cheval sur la bannière
         float hx = x + 14, hy = y + bh - hs / 2;
         String hoverName = null;
         for (int i = 0; i < q.members().size(); i++) {
@@ -684,7 +659,6 @@ public class ProfileScreen extends SubScreen {
             }
         }
         if (hoverName != null) tip = hoverName;
-        // nom et tag
         float ty = hy + hs + 8;
         Draw.text(g, Draw.title(fitTitle(q.name(), 0.4f, w - 80)), x + 14, ty + CAP_ABOVE * 0.4f, 0.4f, Draw.withAlpha(Theme.TEXT, a));
         if (q.tag() != null && !q.tag().isBlank()) {
@@ -714,12 +688,10 @@ public class ProfileScreen extends SubScreen {
         float y = y0, a0 = a;
         int sec = 0;
         a = section(g, sec++, a0);
-        // le skin et sa pose tiennent dans la partie visible à l'ouverture
         float sh = Math.max(170, Math.min(Math.min(250, w * 1.3f), bodyH));
         skinColumn(g, x, y, w, sh, mx, my, a);
         editable("skin", x, y, w, sh, true);
         y += sh + GAP;
-        // historique des skins
         boolean showSk = l.shows(Look.SHOW_SKINS);
         if ((showSk || editing) && !page.skins().isEmpty()) {
             a = section(g, sec++, a0) * (showSk ? 1 : 0.4f);
@@ -749,7 +721,6 @@ public class ProfileScreen extends SubScreen {
             editable("skins", x, y, w, ch, true);
             y += ch + GAP;
         }
-        // cosmétiques portés
         boolean showCo = l.shows(Look.SHOW_COSMETICS);
         if ((showCo || editing) && !page.cosmetics().isEmpty()) {
             a = section(g, sec++, a0) * (showCo ? 1 : 0.4f);
@@ -778,7 +749,6 @@ public class ProfileScreen extends SubScreen {
             a = section(g, sec++, a0);
             y += squadCard(g, page.squad(), x, y, w, 0, mx, my, a) + GAP;
         }
-        // badges
         boolean showBa = l.shows(Look.SHOW_BADGES);
         if (showBa || editing) {
             a = section(g, sec++, a0) * (showBa ? 1 : 0.4f);
@@ -792,7 +762,6 @@ public class ProfileScreen extends SubScreen {
             editable("badges", x, y, w, ch, true);
             y += ch + GAP;
         }
-        // image mise en avant
         Anim visual = PlayerPages.pageImage(page, "visual");
         boolean hasPic = visual != null && !visual.failed() && !visual.frames().isEmpty();
         if (hasPic) {
@@ -816,14 +785,12 @@ public class ProfileScreen extends SubScreen {
             editable("picture", x, y, w, ch, true);
             y += ch + GAP;
         }
-        // statistiques : une ligne, pas des tuiles
         boolean showSt = l.shows(Look.SHOW_STATS);
         if (showSt || editing) {
             a = section(g, sec++, a0) * (showSt ? 1 : 0.4f);
             var s = page.stats();
             String[][] cells = {{playtime(s.playtime()), "played"}, {s.kd(), "K/D"}, {String.valueOf(s.kills()), "kills"},
                     {String.valueOf(s.deaths()), "deaths"}, {String.valueOf(s.bestStreak()), "best streak"}};
-            // mesure puis dessin, en passant à la ligne quand la paire ne tient plus
             float lineH = 14, cx = x + PAD, rows = 1;
             float[][] pos = new float[cells.length][];
             for (int i = 0; i < cells.length; i++) {
@@ -870,7 +837,6 @@ public class ProfileScreen extends SubScreen {
         float h = PAD + 11 + 7 + lines.size() * 13 + sinceH + connH + PAD - 2;
         cardBg(g, x, y, w, h, a);
         float cy = y + PAD;
-        // bio
         float bioTop = cy;
         label(g, "Bio", x + PAD, cy, a);
         cy += 18;
@@ -879,7 +845,6 @@ public class ProfileScreen extends SubScreen {
             cy += 13;
         }
         editable("about", x + PAD - 6, bioTop - 5, w - PAD * 2 + 12, cy - bioTop + 6, true);
-        // ancienneté
         if (page.created() > 0) {
             cy += 16;
             label(g, "Member since", x + PAD, cy, a);
@@ -887,7 +852,6 @@ public class ProfileScreen extends SubScreen {
             Draw.text(g, JOINED.format(Instant.ofEpochMilli(page.created()).atZone(ZoneId.systemDefault())), x + PAD, cy, 0.95f, Draw.withAlpha(Theme.TEXT, a));
             cy += 12;
         }
-        // connexions
         if (conn) {
             cy += 16;
             float connTop = cy;
@@ -908,7 +872,6 @@ public class ProfileScreen extends SubScreen {
                 Draw.text(g, name, rx + 10, cy + 7, 0.92f, Draw.withAlpha(Theme.TEXT, a));
                 Draw.text(g, fit(handle, 0.85f, rw - Draw.width(name, 0.92f) - 44), rx + 18 + Draw.width(name, 0.92f), cy + 7.6f, 0.85f,
                         Draw.withAlpha(Theme.TEXT_MUTED, a));
-                // la flèche dit que le lien sort du jeu
                 Draw.text(g, "↗", rx + rw - 16 + 1.5f * k, cy + 6.5f - 1.5f * k, 0.95f, Draw.withAlpha(k > 0.5f ? Theme.TEXT : Theme.TEXT_MUTED, a));
                 if (on) tip = url;
                 hit(rx, Math.max(bodyY, cy), rw, 22, () -> minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmLinkScreen(ok -> {
@@ -1040,8 +1003,6 @@ public class ProfileScreen extends SubScreen {
         return System.currentTimeMillis() - openedAt;
     }
 
-    // ======================================================================= édition
-
     private void startEdit() {
         if (page == null || page.failed()) return;
         editing = true;
@@ -1053,7 +1014,6 @@ public class ProfileScreen extends SubScreen {
         privateMode = l.privateMode();
         showcase = l.showcase();
         bgType = Math.max(0, java.util.Arrays.asList(PlayerPages.BG_TYPES).indexOf(l.bgType()));
-        // -1 : fond par défaut (surface de la DA) tant que le joueur ne choisit pas de couleur
         bg1 = l.bg1();
         bg2 = l.bg2();
         frame = Math.max(0, java.util.Arrays.asList(PlayerPages.FRAMES).indexOf(l.frame()));
@@ -1122,7 +1082,6 @@ public class ProfileScreen extends SubScreen {
         if (editKey == null) {
             Draw.text(g, Draw.title("Customize"), dx + 12, dy + 11 + CAP_ABOVE * 0.32f, 0.32f, Draw.withAlpha(Theme.TEXT, a * e));
         } else {
-            // retour à la liste : la flèche et le nom de la section forment un seul bouton
             String t = targetName(editKey);
             float bw = Draw.width(Draw.title(t), 0.32f) + 30, bx = dx + 6, by = dy + 6, bh = 20;
             boolean on = inside(mx, my, bx, by, bw, bh);
@@ -1144,8 +1103,6 @@ public class ProfileScreen extends SubScreen {
     String navHover, navShown, pendingSelect;
     /** Bas de la bannière : le panneau commence là, à côté de l'identité, pour avoir plus de hauteur. */
     private float bannerBottom;
-
-    // ---- mode édition : on clique ce qu'on veut changer, puis on enregistre
 
     /** Zones modifiables de cette image : x, y, w, h, clé, dans le corps (défilant) ou non. */
     private final List<Object[]> targets = new ArrayList<>();
@@ -1441,7 +1398,6 @@ public class ProfileScreen extends SubScreen {
             }
             case "skin" -> {
                 rows.add(new Tiles("Skin side", new String[]{"Left", "Right"}, 70, 46, () -> layout, i -> layout = i, (g, i, x, y, w, h, a) -> {
-                    // la colonne du skin, puis celle des cartes
                     float sw = w * 0.32f, sx = i == 0 ? x : x + w - sw, cx = i == 0 ? x + sw + 3 : x, cw = w - sw - 3;
                     Draw.rrect(g, sx, y, sw, h, 2, Draw.withAlpha(accent, 0.7f * a));
                     Draw.rrect(g, cx, y, cw, h * 0.45f, 2, Draw.withAlpha(0xFFFFFF, 0.14f * a));
@@ -1518,8 +1474,6 @@ public class ProfileScreen extends SubScreen {
     }
 
 
-    // ======================================================================= utilitaires
-
     private static String playtime(int minutes) {
         if (minutes < 60) return minutes + " min";
         int h = minutes / 60;
@@ -1548,8 +1502,6 @@ public class ProfileScreen extends SubScreen {
         return out;
     }
 
-    // ======================================================================= événements
-
     @Override
     public void tick() {
         super.tick();
@@ -1577,7 +1529,6 @@ public class ProfileScreen extends SubScreen {
                 editPanel.click(mx, my);
                 return true;
             }
-            // un clic sur un élément l'ouvre dans le tiroir ; ailleurs, referme le tiroir
             select(targetAt(mx, my));
             return true;
         }
@@ -1632,8 +1583,6 @@ public class ProfileScreen extends SubScreen {
         }
         return super.keyPressed(event);
     }
-
-    // ----------------------------------------------------------------------- outils de dev
 
     public String debugKey = "about";
 

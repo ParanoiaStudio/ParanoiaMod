@@ -56,7 +56,6 @@ public class SettingsScreen extends SubScreen {
         float sx = wx + 10, sy = wy + 38, sw = 104, rowH = 18;
         sideSlide.update(dt, current);
         float hy = sy + sideSlide.value * (rowH + 2);
-        // sélection : surface montée + barre d'accent, qui glissent ensemble
         Draw.rrect(g, sx, hy, sw, rowH, 5, Draw.withAlpha(Theme.ROW_HOVER, 0.95f * a));
         Draw.rrect(g, sx + 2, hy + 4, 2, rowH - 8, 1, Draw.withAlpha(Theme.accent(), a));
         for (int i = 0; i < sections.size(); i++) {

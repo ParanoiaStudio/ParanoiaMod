@@ -33,8 +33,6 @@ public final class PauseButton {
     /** hostButton : petit bouton terre à côté de « Ouvrir au LAN » (sauf en mode Both, où Host est une icône latérale). */
     public static void attach(Screen screen, boolean hostButton) {
         List<AbstractWidget> buttons = Screens.getButtons(screen);
-        // « Host » (façon Essential) : petit bouton carré avec une terre en pixel art, à droite de « Ouvrir au LAN »
-        // (à gauche si l'écran est trop étroit). Fenêtre membres, réglages et invitations. Sans tunnel (e4mc absent), rien.
         if (hostButton && gg.aurora.Host.available()) for (AbstractWidget b : List.copyOf(buttons)) if (b instanceof Button && "menu.shareToLan".equals(key(b))) {
             int s = 20, x = b.getX() + b.getWidth() + 4;
             if (x + s > screen.width - 2) x = b.getX() - s - 4;
@@ -49,8 +47,6 @@ public final class PauseButton {
             });
             break;
         }
-        // Mod Menu a déjà refait la ligne Feedback / Bugs en un bouton pleine largeur : on la partage
-        // « Paranoia Client | Mods » au lieu d'ajouter une ligne
         boolean modMenu = false;
         for (AbstractWidget b : buttons) modMenu |= modMenu(b);
         if (modMenu) {
@@ -59,8 +55,6 @@ public final class PauseButton {
             return;
         }
         AbstractWidget victim = null;
-        // un bouton caché (Mod Menu cache « Report Bugs ») ne compte pas, ni une petite icône (menu 26.x) :
-        // « Paranoia Client » n'y tiendrait pas
         for (AbstractWidget b : buttons) if (b instanceof Button && b.visible && b.getWidth() >= MIN_W && REPLACE.contains(key(b))) {
             victim = b;
             break;
@@ -68,8 +62,6 @@ public final class PauseButton {
         AbstractWidget bugs = null;
         for (AbstractWidget b : buttons) if (b instanceof Button && b.visible && b.getWidth() >= MIN_W && "menu.reportBugs".equals(key(b))) bugs = b;
         if (victim == null && bugs == null) {
-            // ni « Feedback » ni « Report Bugs » assez larges (serveur avec ses propres boutons, icônes du menu 26.x) :
-            // une ligne à nous, partagée « Paranoia Client | Mods »
             int[] row = insertRow(buttons);
             if (row == null) return;
             int half = (row[2] - 4) / 2;
@@ -94,14 +86,10 @@ public final class PauseButton {
                 buttons.remove(bugs);
                 buttons.add(mods(bugs.getX(), bugs.getY(), bugs.getWidth(), bugs.getHeight()));
             } else {
-                // serveur avec ses propres boutons (Server Links, Player Reporting) : plus de « Report Bugs »
-                // à remplacer, « Mods » prend sa propre ligne
                 int[] row = insertRow(buttons);
                 if (row != null) buttons.add(mods(row[0], row[1], row[2], row[3]));
             }
         }
-        // Mod Menu réorganise la ligne Feedback / Bugs après nous (et retire notre bouton au passage) :
-        // on repasse au premier tick de l'écran
         ScreenEvents.beforeTick(screen).register(s -> replaceModMenu(Screens.getButtons(s), true));
     }
 
@@ -146,7 +134,6 @@ public final class PauseButton {
         AbstractWidget first = theirs.get(0);
         buttons.removeAll(theirs);
         int x = first.getX(), y = first.getY(), w = first.getWidth(), h = first.getHeight();
-        // « Paranoia Client » posé dans la même ligne que le bouton pleine largeur de Mod Menu : on refait la ligne
         AbstractWidget sameRow = null, elsewhere = null;
         for (AbstractWidget b : buttons) {
             if (!PARANOIA.equals(b.getMessage().getString())) continue;
@@ -193,7 +180,7 @@ public final class PauseButton {
     private static Button modsButton(int x, int y, int w, int h) {
         return Button.builder(Component.literal(w < 40 ? "M" : "Mods"), b -> {
                     Minecraft mc = Minecraft.getInstance();
-                    mc.setScreen(new ModsScreen(mc.screen)); // Back revient au menu Échap (ou à l'écran titre)
+                    mc.setScreen(new ModsScreen(mc.screen));
                 })
                 .bounds(x, y, w, h).build();
     }

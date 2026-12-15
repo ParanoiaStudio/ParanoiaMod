@@ -90,7 +90,6 @@ public final class Rows {
         protected void base(Host h, GuiGraphics g, float x, float y, float w, int mx, int my, float a) {
             boolean hv = inside(mx, my, x, y, w, height()) && h.inView(my);
             hover.update(h.dt(), hv ? 1 : 0);
-            // profondeur par surface : le survol monte d'un niveau, sans bordure
             bg(g, x, y, w, height(), hover.value, a);
             if (desc == null) {
                 Draw.text(g, label, x + 9, y + 7, 1f, Draw.withAlpha(Theme.TEXT, a));
@@ -229,7 +228,6 @@ public final class Rows {
             float labelRoom = w - 8 - Draw.width(label, 1f) - 24;
             compact = total > labelRoom;
             if (compact) {
-                // trop d'options pour la ligne : sélecteur « ‹ valeur › » (clic gauche / droite pour changer)
                 float vw = 0;
                 for (String o : options) vw = Math.max(vw, Draw.width(o, 0.82f));
                 cw = Math.min(labelRoom, vw + 36);
@@ -258,7 +256,6 @@ public final class Rows {
             int hi = Math.min(options.length - 1, lo + 1);
             float f = Draw.clamp01(slide.value - lo);
             float sx = Draw.lerp(xs[lo], xs[hi], f), sw = Draw.lerp(ws[lo], ws[hi], f);
-            // -1 : aucune option ne correspond (valeur réglée ailleurs), pas de pastille
             if (get.getAsInt() >= 0) Draw.rrect(g, sx, oy, sw, oh, 7, Draw.withAlpha(0xFFFFFF, a));
             for (int i = 0; i < options.length; i++) {
                 boolean hv = inside(mx, my, xs[i], oy, ws[i], oh);
@@ -306,7 +303,6 @@ public final class Rows {
             base(h, g, x, y, w, mx, my, a);
             if (hover.target > 0) h.pointer();
             if (flat) {
-                // en groupe, une action est une ligne entière : le chevron suffit, pas de bouton dans le bouton
                 Draw.text(g, "›", x + w - 14 + 2 * hover.value, y + height() / 2 - 4.5f, 1.1f, Draw.withAlpha(Draw.lerpColor(Theme.TEXT_DIM, Theme.TEXT, hover.value), a));
                 return;
             }
@@ -388,7 +384,6 @@ public final class Rows {
             bg(g, x, y, w, height(), 0, a);
             Draw.text(g, label, x + 9, y + 7, 1f, Draw.withAlpha(Theme.TEXT, a));
             String v = value.get();
-            // valeur longue : coupée avec « … » plutôt que de passer sous le libellé
             float max = w - 18 - Draw.width(label, 1f) - 8;
             if (Draw.width(v, 0.9f) > max) {
                 while (v.length() > 1 && Draw.width(v + "…", 0.9f) > max) v = v.substring(0, v.length() - 1);
@@ -440,7 +435,6 @@ public final class Rows {
                     Draw.withAlpha(0xFFFFFF, (focused ? 0.7f : 0.12f) * a));
             if (!focused) draft = null;
             String v = current();
-            // affiche la fin du texte s'il est trop long
             String shown = v;
             while (!shown.isEmpty() && Draw.width(shown, 0.85f) > fw - 12) shown = shown.substring(1);
             if (v.isEmpty() && !focused) Draw.text(g, placeholder, fx + 6, fy + 4.2f, 0.85f, Draw.withAlpha(Theme.TEXT_MUTED, a));
@@ -511,7 +505,6 @@ public final class Rows {
             px = x + w - 8 - pw;
             float py = y + (height() - 15) / 2;
             float pulse = on ? 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 160.0) : 0;
-            // en écoute : pilule blanche qui respire ; sinon la touche sur une pilule grise
             Draw.rrect(g, px, py, pw, 15, 7.5f, Draw.withAlpha(on ? 0xFFFFFF : 0x272727, (on ? 0.75f + 0.25f * pulse : 0.95f) * a));
             if (!on) Draw.ring(g, px, py, pw, 15, 7.5f, Draw.withAlpha(0xFFFFFF, 0.14f * a));
             Draw.centered(g, t, px + pw / 2, py + 3.8f, 0.85f, Draw.withAlpha(on ? 0x000000 : get.getAsInt() < 0 ? Theme.TEXT_MUTED : Theme.TEXT, a));
@@ -616,7 +609,6 @@ public final class Rows {
         @Override
         public boolean click(Host h, double mx, double my, float x, float y, float w) {
             if (my < y + 22 && inside(mx, my, hexX, y + 3, hexW, 16)) {
-                // clic sur le code : on le tape (Entrée ou Échap pour finir, Ctrl+V pour coller)
                 hexField.draft = "";
                 h.focus(hexField);
                 h.sound(1.1f);
@@ -669,7 +661,6 @@ public final class Rows {
             Draw.text(g, label, x + 9, y + 6, 1f, Draw.withAlpha(Theme.TEXT, a));
             Draw.text(g, "How the accent looks on the menu", x + w - 9 - Draw.width("How the accent looks on the menu", 0.78f), y + 7.5f, 0.78f,
                     Draw.withAlpha(Theme.TEXT_DIM, a));
-            // interrupteur qui bascule toutes les 2,2 s : montre la piste ON, le bouton et l'anneau
             long now = System.nanoTime();
             if (now - flip > 2_200_000_000L) {
                 flip = now;
@@ -679,15 +670,12 @@ public final class Rows {
             float ry = y + 26;
             Draw.toggle(g, x + 10, ry + 3, demo.value, demo.velocity, a);
             Draw.toggle(g, x + 36, ry + 3, 1, 0, a);
-            // bouton principal
             Draw.rrect(g, x + 66, ry, 52, 16, 4, Draw.withAlpha(Theme.accent(), a));
             Draw.centered(g, "Equip", x + 92, ry + 4.4f, 0.8f, Draw.withAlpha(Theme.onAccent(), a));
-            // élément sélectionné dans une liste
             Draw.rrect(g, x + 126, ry, 84, 16, 5, Draw.withAlpha(Theme.ROW_HOVER, a));
             Draw.rrect(g, x + 128, ry + 4, 2, 8, 1, Draw.withAlpha(Theme.accent(), a));
             Draw.icon(g, Icons.SPARKLES, x + 139, ry + 8, 8, Draw.withAlpha(Theme.accent(), a));
             Draw.text(g, "Selected", x + 148, ry + 4.4f, 0.8f, Draw.withAlpha(Theme.TEXT, a));
-            // puce de rareté / état, et chiffre de HUD
             Draw.rrect(g, x + 218, ry + 2, 44, 12, 6, Draw.withAlpha(Theme.accent(), 0.18f * a));
             Draw.centered(g, "Equipped", x + 240, ry + 4.6f, 0.68f, Draw.withAlpha(Theme.accent(), a));
             if (w > 330) {

@@ -27,7 +27,7 @@ public final class CameraMixins {
     @Mixin(Camera.class)
     public static class Rotation {
         //? if >=26.2 {
-        /*// 26.2+ : le champ de vision du monde est calculé par la caméra (la main a son propre calcul)
+        /*
         @Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true)
         private void aurora$zoom(float partialTick, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Float> cir) {
             float fov = gg.aurora.module.VisualModules.fov(cir.getReturnValueF()) * Modules.zoomFactor();

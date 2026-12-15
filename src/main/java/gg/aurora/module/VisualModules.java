@@ -59,8 +59,6 @@ public final class VisualModules {
                 new Rows.ColorRow("Color", () -> (int) m.opt("color", def), v -> m.set("color", v & 0xFFFFFF)));
     }
 
-    // ===================================================================== Draw Crosshair
-
     public static final String[] CROSS_STYLES = {"Cross", "Dot", "Cross + dot", "Circle", "Circle + dot", "T", "Chevron", "Custom drawing"};
     public static final int CUSTOM = CROSS_STYLES.length - 1;
 
@@ -81,7 +79,6 @@ public final class VisualModules {
     /** Drawing shown right now, or null when a built-in shape is drawn. */
     public static CrosshairArt artFor(boolean aiming) {
         if (aiming && CROSSHAIR.flag("tShape", false) && CrosshairArt.TARGET.ready() && !CrosshairArt.TARGET.blank) return CrosshairArt.TARGET;
-        // no drawing yet: never leave the screen without a crosshair (the built-in cross takes over)
         return CROSSHAIR.opt("style", 2) == CUSTOM && CrosshairArt.MAIN.ready() && !CrosshairArt.MAIN.blank ? CrosshairArt.MAIN : null;
     }
 
@@ -131,7 +128,6 @@ public final class VisualModules {
         Module m = CROSSHAIR;
         boolean aim = aiming(mc), recolor = aim && m.flag("onTarget", true);
         int col = crossColor(recolor);
-        // « Size » de l'éditeur : échelle commune aux dessins et aux formes intégrées (16 px = 1.0x)
         float sc = (float) m.opt("drawSize", 16) / 16f;
         float size = (float) m.opt("size", 4) * sc, gap = (float) m.opt("gap", 2) * sc, th = (float) m.opt("thick", 1) * sc;
         if (m.flag("dynamic", false)) {
@@ -143,12 +139,9 @@ public final class VisualModules {
         } else {
             crossSpread = 0;
         }
-        // centre exact de l'écran en vrais pixels (le rayon de visée), aligné sur la grille de pixels pour
-        // une épaisseur nette : guiWidth()/2 se décale dès que la fenêtre n'est pas un multiple de l'échelle
         var win = mc.getWindow();
         float scale = (float) win.getGuiScale();
         float rot = (float) m.opt("rot", 0);
-        // décalage en pixels réels entiers : le viseur reste net
         float ox = Math.round((float) m.opt("ox", 0) * scale) / scale, oy = Math.round((float) m.opt("oy", 0) * scale) / scale;
         int thPx = Math.max(1, Math.round(th * scale));
         float cx = (float) (Math.round(win.getWidth() / 2.0 - thPx / 2.0) + thPx / 2.0) / scale + ox;
@@ -158,7 +151,6 @@ public final class VisualModules {
         size = Math.max(1, Math.round(size * scale)) / scale;
         CrosshairArt art = artFor(aim);
         if (art != null) {
-            // dessin perso : l'image telle que dessinée, centrée
             float ds = (float) m.opt("drawSize", 16) + (m.flag("dynamic", false) ? crossSpread * 2 : 0);
             int p = artPx(art, ds, scale, win.getWidth());
             ds = p / scale;
@@ -194,7 +186,6 @@ public final class VisualModules {
         if (art != null) {
             var win = Minecraft.getInstance().getWindow();
             int p = artPx(art, (float) m.opt("drawSize", 16), 1 / px, win.getWidth());
-            // coin sur un pixel réel entier, comme en jeu
             float x0 = Math.round(cx / px - p / 2f) * px, y0 = Math.round(cy / px - p / 2f) * px;
             drawArt(g, art, x0, y0, p * px, recolor ? col : 0xFFFFFFFF, rot);
             return;
@@ -246,8 +237,6 @@ public final class VisualModules {
         if (!skip) Draw.rect(g, x, y, w, h, c);
     }
 
-    // ===================================================================== Hand Pose
-
     public static final Module HAND_POSE = Modules.register(new Module("hand_pose", "Hand Pose", Category.VISUALS, Icons.PERSON, false))
             .withSettings(VisualModules::handPoseRows);
 
@@ -290,7 +279,6 @@ public final class VisualModules {
         boolean right = (hand == InteractionHand.MAIN_HAND) == (Minecraft.getInstance().options.mainHand().get() == net.minecraft.world.entity.HumanoidArm.RIGHT);
         float side = right ? 0.56f : -0.56f;
         pose.pushPose();
-        // la main gauche est le miroir de la droite : X, rotation et roulis inversés
         float mx = right ? 1 : -1;
         pose.translate(side + x * mx, -0.52f + y, -0.72f + z);
         pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(pitch));
@@ -300,8 +288,6 @@ public final class VisualModules {
         pose.translate(-side, 0.52f, 0.72f);
         return true;
     }
-
-    // ===================================================================== Hand Aura
 
     public static final Module HAND_AURA = Modules.register(new Module("hand_aura", "Hand Aura", Category.VISUALS, Icons.SPARKLES, false))
             .withSettings(() -> {
@@ -318,8 +304,6 @@ public final class VisualModules {
                         v -> VisualModules.HAND_AURA.set("arm", v)));
                 return r;
             });
-
-    // ===================================================================== Jump Circles / Target ESP
 
     public static final Module JUMP_CIRCLES = Modules.register(new Module("jump_circles", "Jump Circles", Category.VISUALS, Icons.SPARKLES, false))
             .withSettings(() -> {
@@ -405,7 +389,6 @@ public final class VisualModules {
                     float a = (1 - t) * (k == 0 ? 0.9f : 0.6f);
                     ring(vc, m, (float) (c.x() - cam.x), (float) (c.y() - cam.y), (float) (c.z() - cam.z), r, 0.09f + 0.05f * (1 - t), 0,
                             col, a, 48);
-                    // halo doux au sol, plus large et plus faible
                     ring(vc, m, (float) (c.x() - cam.x), (float) (c.y() - cam.y), (float) (c.z() - cam.z), r * 0.92f, r * 0.5f, 0,
                             col, a * 0.18f, 48);
                     drew = true;
@@ -424,7 +407,6 @@ public final class VisualModules {
                 float fade = Math.min(1f, (targetUntil - now) / 400f);
                 float s = 0.5f + 0.5f * (float) Math.sin(time);
                 float ly = (float) y + 0.05f + s * (h - 0.1f);
-                // anneau + rideau dégradé qui traîne derrière le mouvement
                 float dir = (float) Math.cos(time) >= 0 ? -1 : 1;
                 ring(vc, m, (float) x, ly, (float) z, w, 0.035f, 0, col, 0.95f * fade, 40);
                 curtain(vc, m, (float) x, ly, (float) z, w, 0.35f * dir, col, 0.45f * fade, 40);
@@ -470,8 +452,6 @@ public final class VisualModules {
             vtx(vc, m, x + c0, y + h, z + s0, rgb, 0);
         }
     }
-
-    // ===================================================================== Custom Glint
 
     public static final Module CUSTOM_GLINT = Modules.register(new Module("custom_glint", "Custom Glint", Category.VISUALS, Icons.GEM, false))
             .withSettings(() -> {
@@ -530,8 +510,6 @@ public final class VisualModules {
         }
     }
 
-    // ===================================================================== Swing / FOV
-
     public static final Module SWING = Modules.register(new Module("swing_animation", "Swing Animation", Category.VISUALS, Icons.SWORD, false))
             .withSettings(() -> List.of(
                     new Rows.Slider("Hit duration", "Higher = slower animation", 0.4, 3, 0.1,
@@ -556,8 +534,6 @@ public final class VisualModules {
         if (CUSTOM_FOV.flag("static", true)) return want;
         return vanilla * want / Math.max(1f, Minecraft.getInstance().options.fov().get());
     }
-
-    // ===================================================================== Sol miroir
 
     public static final Module MIRROR = Modules.register(new Module("ground_mirror", "Mirror floor", Category.VISUALS, Icons.LAYERS, false))
             .withSettings(() -> List.of(

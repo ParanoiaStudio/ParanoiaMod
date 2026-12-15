@@ -37,7 +37,6 @@ public final class PetFx {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !gg.aurora.render.IrisCompat.shaderPackInUse()) return FULL;
         int l = gg.aurora.Compat.light(mc.level, net.minecraft.core.BlockPos.containing(x, y, z));
-        // a floor keeps them readable in the dark without the full-bright burn
         return (l >> 4 & 15) < 9 ? l & ~0xF0 | 9 << 4 : l;
     }
 
@@ -56,13 +55,12 @@ public final class PetFx {
         float dt = Math.min(0.1f, (now - last) / 1e9f);
         last = now;
         if (consumers == null || mc.level == null || mc.player == null) return;
-        if (!Cosmetics.anyWorn(Cosmetics.Type.PET)) { // personne n'a de familier : rien à faire
+        if (!Cosmetics.anyWorn(Cosmetics.Type.PET)) {
             if (!STATE.isEmpty()) STATE.clear();
             return;
         }
         float time = freezeTime > 0 ? freezeTime : (float) ((System.currentTimeMillis() % 3_600_000L) / 1000.0);
         boolean any = false;
-        // lumière et halo : même type additif (texture glow, centre blanc pur) -> un seul appel de dessin
         RenderType body = RenderTypes.entityTranslucent(WHITE), glow = FxRender.additive(GLOW), bloom = glow;
         gg.aurora.render.FxCull.begin();
         for (Player p : mc.level.players()) {
@@ -78,17 +76,16 @@ public final class PetFx {
             float fx = -Mesh.sin(yaw), fz = Mesh.cos(yaw);
             float rx = -Mesh.cos(yaw), rz = -Mesh.sin(yaw);
             double px = Mth.lerp(pt, p.xo, p.getX()), py = Mth.lerp(pt, p.yo, p.getY()), pz = Mth.lerp(pt, p.zo, p.getZ());
-            if (pet.id().equals("mini_skin")) continue; // dessiné par le jeu comme un joueur (voir MiniSkinPet.extract)
-            if (pet.id().equals("dragon")) { // dragon serpent en orbite autour du joueur
+            if (pet.id().equals("mini_skin")) continue;
+            if (pet.id().equals("dragon")) {
                 int dl = gg.aurora.Compat.light(mc.level, net.minecraft.core.BlockPos.containing(px, py + 2.3, pz));
                 DragonPet.render(pose, consumers, RenderTypes.entityCutoutNoCull(WHITE), glow, p.getId(), cam, px, py, pz, dt, time, dl);
                 continue;
             }
-            if (Cosmetics.isVerity(pet.id())) { // rolls on the ground next to the player
+            if (Cosmetics.isVerity(pet.id())) {
                 PetModels.verity(pose, consumers, p, cam, px, py, pz, yaw, dt, time, pet.id());
                 continue;
             }
-            // derrière l'épaule droite, un peu au-dessus de la tête, avec une dérive lente
             float drift = Mesh.sin(time * 0.37f) * 0.12f;
             float tx = (float) px + rx * (0.85f + drift) - fx * 0.35f;
             float ty = (float) py + 1.95f + 0.09f * Mesh.sin(time * 1.1f);
@@ -113,8 +110,6 @@ public final class PetFx {
             float seed = p.getId() * 1.37f;
             int col = pet.color();
             float ox = (float) (s[0] - cam.x), oy = (float) (s[1] - cam.y), oz = (float) (s[2] - cam.z);
-            // VulkanMod clamps depth instead of clipping at the near plane: a pet beside the first-person camera
-            // turns into streaks across the screen. Own pet, first person: drawn only once clearly in front.
             if (VULKAN && p == mc.player && !mc.gameRenderer.getMainCamera().isDetached()) {
                 var f = mc.gameRenderer.getMainCamera().forwardVector();
                 if (ox * f.x() + oy * f.y() + oz * f.z() < 1.4f) continue;
@@ -151,14 +146,13 @@ public final class PetFx {
         RenderType body = RenderTypes.entityTranslucent(WHITE), glow = FxRender.additive(GLOW);
         String id = pet.id();
         if (id.equals("dragon")) {
-            // smaller orbit so it stays in the frame
             pose.pushPose();
             pose.scale(0.42f, 0.42f, 0.42f);
             DragonPet.render(pose, consumers, RenderTypes.entityCutoutNoCull(WHITE), glow, PREVIEW_PID, Vec3.ZERO, 0, 1.2, 0, dt, time, FULL);
             pose.popPose();
             return;
         }
-        if (Cosmetics.isVerity(id)) { // on the floor, beside the feet
+        if (Cosmetics.isVerity(id)) {
             pose.pushPose();
             pose.translate(-0.8f, PetModels.BALL, 0.25f);
             pose.mulPose(com.mojang.math.Axis.YP.rotation(time * 0.6f));
@@ -166,7 +160,6 @@ public final class PetFx {
             pose.popPose();
             return;
         }
-        // behind the right shoulder, a little above the head, drifting slowly
         float x = -0.78f + Mesh.sin(time * 0.37f) * 0.06f, y = 1.95f + 0.09f * Mesh.sin(time * 1.1f), z = -0.3f;
         if (Cosmetics.isUfo(id)) {
             PetModels.ufo(pose, consumers, RenderTypes.entityCutoutNoCull(WHITE), body, glow, x, y + 0.15f, z, 0, 0, time, pet.color());
@@ -177,11 +170,9 @@ public final class PetFx {
 
     private static void draw(PoseStack pose, MultiBufferSource consumers, RenderType bodyT, RenderType glowT, RenderType bloomT,
                              float x, float y, float z, float vx, float vy, float vz, float t, int col) {
-        // contraction de la cloche : rapide, puis relâchement lent
         float ph = (t * 0.9f) % 1f;
         float pulse = ph < 0.3f ? Mesh.sin(ph / 0.3f * Math.PI / 2) : 1 - smooth((ph - 0.3f) / 0.7f);
         float R = 0.34f * (1 - 0.14f * pulse), H = 0.27f * (1 + 0.12f * pulse);
-        // inclinaison dans le sens du déplacement
         float tilt = Math.max(-0.5f, Math.min(0.5f, (float) Math.sqrt(vx * vx + vz * vz) * 0.25f));
         float dirA = (float) Math.atan2(vz, vx);
 
@@ -191,14 +182,12 @@ public final class PetFx {
         pose.mulPose(com.mojang.math.Axis.ZP.rotation(-tilt));
         pose.mulPose(com.mojang.math.Axis.YP.rotation(dirA));
         PoseStack.Pose base = pose.last();
-        // caméra dans le repère du familier : les rubans lumineux lui font face
         INV.set(base.pose()).invert().transformPosition(0, 0, 0, CAM_L);
 
         int light = lerp(col, 0xFFFFFF, 0.55f) & 0xFFFFFF, deep = Mesh.shade(argb(255, col), 0.55f) & 0xFFFFFF;
         boolean low = gg.aurora.Settings.cosmeticQuality == 2;
         final int S = low ? 16 : 24, L = low ? 6 : 9;
         long bellT = gg.aurora.Prof.start();
-        // grille de la cloche calculée une seule fois (au lieu de 4 points recalculés par quad)
         if (GRID.length < (L + 1) * (S + 1)) {
             GRID = new Vector3f[(L + 1) * (S + 1)];
             for (int i = 0; i < GRID.length; i++) GRID[i] = new Vector3f();
@@ -219,10 +208,8 @@ public final class PetFx {
                 GT = new Vector3f[GRID.length];
                 for (int i = 0; i < GT.length; i++) GT[i] = new Vector3f();
             }
-            // chaque point de la grille est partagé par quatre quads : transformé une seule fois
             for (int k = 0; k < (L + 1) * (S + 1); k++) M.transformPosition(GRID[k], GT[k]);
         }
-        // ---- cloche translucide (double face)
         Mesh mb = Mesh.shared(base, consumers.getBuffer(bodyT), petLight);
         for (int j = 0; j < L; j++) {
             float a0 = j / (float) L, a1 = (j + 1) / (float) L;
@@ -236,7 +223,6 @@ public final class PetFx {
         }
         gg.aurora.Prof.stop(gg.aurora.Prof.PET_BELL, bellT);
         long glowPT = gg.aurora.Prof.start();
-        // ---- lumière : nervures, bord, tentacules, bras oraux
         Mesh mg = Mesh.shared(base, consumers.getBuffer(glowT), FULL).additive().gain(gain());
         for (int r = 0; r < 8; r++) {
             double lon = Math.PI * 2 * r / 8 + 0.2;
@@ -250,7 +236,6 @@ public final class PetFx {
             double l0 = Math.PI * 2 * i / S, l1 = Math.PI * 2 * (i + 1) / S;
             ribbon(mg, M, bellTo(TA, 1, l0, R * 1.02f, H), bellTo(TB, 1, l1, R * 1.02f, H), 0.022f, 0.022f, argb(200, light), argb(200, light));
         }
-        // tentacules fins depuis le bord : ondulent et traînent derrière le mouvement
         final int T = low ? 8 : 12, N = low ? 9 : 14;
         for (int i = 0; i < T; i++) {
             double lon = Math.PI * 2 * i / T + 0.13;
@@ -260,7 +245,7 @@ public final class PetFx {
             for (int j = 1; j <= N; j++) {
                 float u = j / (float) N;
                 Vector3f p = tentacle(next, prev, u, len / N, t, i, vx, vy, vz, 0.06f);
-                Vector3f tp = M.transformPosition(p, tNext); // extrémité partagée avec le segment suivant
+                Vector3f tp = M.transformPosition(p, tNext);
                 ribbonT(mg, M, prev, p, tPrev, tp, 0.009f * (1 - u * 0.7f), 0.009f * (1 - u * 0.6f),
                         argb(Math.round(170 * (1 - u * 0.85f)), light), argb(Math.round(170 * (1 - u)), light));
                 next = prev;
@@ -269,7 +254,6 @@ public final class PetFx {
                 tPrev = tp;
             }
         }
-        // bras oraux : rubans plus larges et frisés au centre
         for (int i = 0; i < 4; i++) {
             double lon = Math.PI / 2 * i + t * 0.2;
             Vector3f prev = TA.set(Mesh.cos(lon) * 0.04f, H * 0.05f, Mesh.sin(lon) * 0.04f), next = TB;
@@ -289,7 +273,6 @@ public final class PetFx {
             }
         }
         gg.aurora.Prof.stop(gg.aurora.Prof.PET_GLOW, glowPT);
-        // ---- halo et cœur lumineux
         Mesh ml = Mesh.shared(base, consumers.getBuffer(bloomT), FULL).additive().gain(gain());
         ml.bloom(0, H * 0.45f, 0, 0.55f + 0.08f * pulse, argb(Math.round(70 + 50 * pulse), col));
         ml.bloom(0, H * 0.4f, 0, 0.22f, argb(160, 0xFFFFFF));
@@ -391,10 +374,8 @@ public final class PetFx {
         float l = SIDE.length();
         if (l < 1e-9f) SIDE.set(1, 0, 0);
         else SIDE.div(l);
-        // même rendu que les deux quads croisés (décalés en x et en z) : largeur apparente = leur plus grande
-        // projection sur la direction vue, luminosité = somme des deux couches
         float px = Math.abs(SIDE.x), pz = Math.abs(SIDE.z), big = Math.max(px, pz);
-        if (big < 1e-4f) return; // vus par la tranche, les deux quads croisés étaient invisibles aussi
+        if (big < 1e-4f) return;
         float k = Math.min(2f, (px + pz) / big);
         if (k > 1.001f) {
             ca = Mesh.withAlpha(ca, k);

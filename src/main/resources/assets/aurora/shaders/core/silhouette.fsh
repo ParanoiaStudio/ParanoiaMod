@@ -1,5 +1,5 @@
 #version 330
-#ifdef VULKAN // 26.3+ compiles to SPIR-V, which needs explicit locations (matching vanilla's)
+#ifdef VULKAN
 #extension GL_ARB_separate_shader_objects : require
 #define LOC(n) layout(location = n)
 #else
@@ -7,8 +7,6 @@
 #endif
 
 #moj_import <minecraft:dynamictransforms.glsl>
-
-// Hand Aura : silhouette de l objet (alpha de sa texture) en couleur unie, pour le contour lumineux.
 
 uniform sampler2D Sampler0;
 

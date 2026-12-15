@@ -65,12 +65,6 @@ public final class HandGlow {
         return pipeline;
     }
 
-    // ------------------------------------------------------------------ version instanciée
-    // Les 36 copies décalées (3 anneaux x 12 directions) ne sont plus construites sur le CPU : une seule
-    // silhouette est envoyée et le GPU la dessine 36 fois (instances), le vertex shader ajoutant le décalage
-    // et l'alpha de chaque copie. Même calcul qu'avant (translation de la pose = position + décalage).
-    // Seulement en OpenGL vanilla : VulkanMod (tableaux d'uniforms) et les packs Iris gardent l'ancien chemin.
-
     /** Dev (A/B) : forcer l'ancien chemin (36 copies sur le CPU). */
     public static boolean legacy;
     private static final boolean VULKAN = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("vulkanmod");
@@ -84,7 +78,7 @@ public final class HandGlow {
 
     private static boolean instanced() {
         //? if >=26.2 {
-        /*if (true) return false; // 26.2+ : pas d'injection dans RenderType.draw (AuraInstanceMixin coupé), chemin simple
+        /*if (true) return false;
         *///?}
         return !legacy && !instFailed && !VULKAN && !IrisCompat.shaderPackInUse();
     }
@@ -166,16 +160,15 @@ public final class HandGlow {
             Object binding = ((RenderSetupAccessor) (Object) setup).aurora$textures().get("Sampler0");
             if (binding != null) tex = ((TextureBindingAccessor) binding).aurora$location();
         } catch (RuntimeException ignored) {
-            // texture inconnue : silhouette pleine
         }
         return TYPES.computeIfAbsent(tex, t -> RenderTypeInvoker.aurora$create("aurora_silhouette",
-                RenderSetup.builder(pipeline()).withTexture("Sampler0", t).createRenderSetup())); // couleur unique : mélange commutatif, pas de tri
+                RenderSetup.builder(pipeline()).withTexture("Sampler0", t).createRenderSetup()));
     }
 
     /** Silhouette translucide d'une texture (contour lumineux du Friend Glow). */
     public static RenderType silhouetteOf(Identifier texture) {
         return TYPES.computeIfAbsent(texture, t -> RenderTypeInvoker.aurora$create("aurora_silhouette",
-                RenderSetup.builder(pipeline()).withTexture("Sampler0", t).createRenderSetup())); // couleur unique : mélange commutatif, pas de tri
+                RenderSetup.builder(pipeline()).withTexture("Sampler0", t).createRenderSetup()));
     }
 
     /** Prépare la passe de lueur ; null si le module est coupé. */
@@ -186,10 +179,9 @@ public final class HandGlow {
         float reach = (float) m.opt("reach", 10) / 20f * 0.02f + 0.002f;
         float breathe = m.flag("breathe", true) ? 0.78f + 0.22f * (float) Math.sin(time * 0.12f) : 1f;
         color = VisualModules.color(m, 0x9D7CFF);
-        // trois anneaux de 16 directions (décalés d'un demi-pas) : contour continu, sans marches
         final int dirs = 12;
         float[] radius = {0.28f, 0.62f, 1f};
-        float[] alpha = {(0.05f + 0.16f * rim) * 1.33f, (0.045f + 0.07f * aura) * 1.33f, 0.06f * aura * 1.33f}; // 12 passes instead of 16 per ring
+        float[] alpha = {(0.05f + 0.16f * rim) * 1.33f, (0.045f + 0.07f * aura) * 1.33f, 0.06f * aura * 1.33f};
         float[] o = offsets.length == 3 * dirs * 3 ? offsets : new float[3 * dirs * 3];
         int n = 0;
         for (int ring = 0; ring < 3; ring++) {
@@ -218,20 +210,15 @@ public final class HandGlow {
         @Override
         public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
             if (method.getDeclaringClass() == Object.class) return method.invoke(target, args);
-            // Les noms des méthodes de Minecraft changent en jeu (noms « intermediary ») : on reconnaît
-            // donc chaque méthode par ses paramètres, jamais par son nom.
             Class<?>[] pt = method.getParameterTypes();
             if (pt.length == 1 && pt[0] == int.class && OrderedSubmitNodeCollector.class.isAssignableFrom(method.getReturnType())) {
                 return wrap(((SubmitNodeCollector) target).order((Integer) args[0]), OrderedSubmitNodeCollector.class);
             }
-            // les variantes par défaut rappellent la méthode principale sur ce même collecteur
             if (method.isDefault()) return InvocationHandler.invokeDefault(proxy, method, args);
-            // méthode inconnue qui renvoie quelque chose (ajoutée par un autre mod) : on la laisse passer
             if (method.getReturnType() != void.class) return method.invoke(target, args);
             try {
                 glow(pt, args);
             } catch (RuntimeException e) {
-                // un rendu de lueur raté ne doit jamais faire planter le jeu
                 if (!warned) {
                     warned = true;
                     Aurora.LOGGER.warn("Hand Aura : {}", e.toString());
@@ -244,8 +231,7 @@ public final class HandGlow {
             boolean item = pt.length == 9 && pt[0] == PoseStack.class && pt[6] == List.class && pt[7] == RenderType.class;
             boolean part = pt.length == 11 && pt[0] == net.minecraft.client.model.geom.ModelPart.class && pt[1] == PoseStack.class
                     && pt[2] == RenderType.class && pt[8] == int.class;
-            if (!item && !part) return; // ombres, textes, effets : pas de lueur
-            // ordre de rendu antérieur : la lueur est dessinée avant la main, qui la recouvre ensuite
+            if (!item && !part) return;
             OrderedSubmitNodeCollector c = root.order(-1);
             switch (item ? "submitItem" : "submitModelPart") {
                 case "submitItem" -> {
@@ -261,10 +247,7 @@ public final class HandGlow {
                     }
                     RenderType type = silhouette((RenderType) args[7]);
                     float r = ((color >> 16) & 255) / 255f, g = ((color >> 8) & 255) / 255f, b = (color & 255) / 255f;
-                    // every offset goes in one draw: a draw per offset is what costs, above all under Vulkan
                     c.submitCustomGeometry(pose, type, (p, vc) -> {
-                        // la liste vient souvent d'une map (pas d'accès indexé) : un tableau une fois, pas un itérateur
-                        // par décalage (36 par objet et par image = ~280 Mo/s alloués avant)
                         BakedQuad[] qa = quads instanceof java.util.RandomAccess ? null : quads.toArray(new BakedQuad[0]);
                         int nq = qa == null ? quads.size() : qa.length;
                         for (int i = 0; i < offsets.length; i += 3) {

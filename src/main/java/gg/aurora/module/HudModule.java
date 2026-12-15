@@ -20,7 +20,6 @@ public class HudModule extends Module {
     /** Taille du dernier rendu (avant échelle), utilisée par l'éditeur de HUD. */
     public int lastW = 40, lastH = 14;
 
-    // personnalisation par widget
     public float scale = 1f;
     public boolean showIcon = true, showLabel = true, showBg = true;
     /** 0 = blanc, 1 = accent, 2 = dégradé animé (celui du nametag). */
@@ -125,7 +124,6 @@ public class HudModule extends Module {
 
     /** Dessine le module à sa position. preview = rendu dans l'éditeur (contenu factice si besoin). */
     public void render(GuiGraphics g, boolean preview) {
-        // texte recalculé 10 fois par seconde au lieu de chaque image (moins d'allocations à haut FPS)
         long now = System.nanoTime();
         if (cached == null || preview || live || now - cachedAt > 100_000_000L) {
             cached = lines.get();
@@ -148,7 +146,6 @@ public class HudModule extends Module {
     private void pill(GuiGraphics g, String line) {
         String[] p = split(line);
         if (HudKit.clean()) {
-            // « 144 FPS » : valeur en avant, libellé discret derrière
             String label = showLabel && p[0] != null ? p[0].toUpperCase(java.util.Locale.ROOT) : null;
             float vw = Draw.width(p[1], 1f), lw = label == null ? 0 : Draw.width(label, 0.68f) + 3.5f;
             float bar = showBg ? 7.5f : 1;

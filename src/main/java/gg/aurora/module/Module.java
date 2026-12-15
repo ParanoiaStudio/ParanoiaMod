@@ -24,7 +24,6 @@ public class Module {
     private java.util.function.Supplier<java.util.List<gg.aurora.ui.Rows.Row>> settingsFactory;
 
     public double opt(String key, double def) {
-        // appelé par entité et par image : pas de lambda ni de recherche en double
         Double v = opts.get(key);
         if (v != null) return v;
         opts.put(key, def);

@@ -39,7 +39,6 @@ public final class PackFix {
             }
             String prefix = "";
             if (!files.containsKey("pack.mcmeta")) {
-                // folders (one or more inside each other) holding pack.mcmeta, and every file inside them
                 String found = null;
                 for (String n : files.keySet()) {
                     if (!n.endsWith("/pack.mcmeta")) continue;
@@ -64,14 +63,14 @@ public final class PackFix {
             }
             return bytes.toByteArray();
         } catch (IOException | IllegalArgumentException e) {
-            return zip; // unreadable: left as it is, Minecraft reports it
+            return zip;
         }
     }
 
     /** Control characters inside strings (Minecraft reads strictly) and format lines it refuses. Unchanged: same array. */
     static byte[] cleanMeta(byte[] meta) {
         String s = new String(meta, StandardCharsets.UTF_8);
-        String body = s.startsWith("\uFEFF") ? s.substring(1) : s; // Minecraft reads past it: not a reason to rewrite
+        String body = s.startsWith("\uFEFF") ? s.substring(1) : s;
         String c = formats(controls(body));
         return c.equals(body) ? meta : c.getBytes(StandardCharsets.UTF_8);
     }
@@ -111,7 +110,7 @@ public final class PackFix {
         try {
             root = JsonParser.parseString(json).getAsJsonObject();
         } catch (RuntimeException e) {
-            return json; // Minecraft says what is wrong with it
+            return json;
         }
         boolean changed = false;
         if (root.get("pack") instanceof JsonObject pack) changed = range(pack, "supported_formats", true);
@@ -139,7 +138,6 @@ public final class PackFix {
             o.addProperty("max_format", hi);
             return true;
         }
-        // old pack: a list that is not [min, max], a range without its pack_format, or a pack_format below 15 over several versions
         boolean bad = r != null && (old.isJsonArray() && old.getAsJsonArray().size() != 2
                 || pf != null && (pf < r[0] || pf > r[1] || pf < 15 && r[0] != r[1]));
         if (!main || !bad) return false;
@@ -228,7 +226,7 @@ public final class PackFix {
             }
             return cleanMeta(m) == m;
         } catch (IOException e) {
-            return true; // not a zip we can read: left as it is
+            return true;
         }
     }
 }

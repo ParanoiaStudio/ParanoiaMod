@@ -46,11 +46,10 @@ public final class Modules {
 
     private static <T extends Module> T add(T m) {
         ALL.add(m);
-        gg.aurora.Config.applyModule(m); // classes loaded after Config.load() would otherwise start at defaults
+        gg.aurora.Config.applyModule(m);
         return m;
     }
 
-    // ---------- état partagé ----------
     private static final Deque<Long> leftClicks = new ArrayDeque<>();
     private static final Deque<Long> rightClicks = new ArrayDeque<>();
     private static boolean lastLeft, lastRight;
@@ -62,7 +61,6 @@ public final class Modules {
     private static float zoomAnim = 1f;
     private static double savedGamma = -1;
 
-    // ================= PvP =================
     public static final HudModule REACH = add(new HudModule("reach", "Reach Display", Category.PVP, Icons.RULER, false, 0.01f, 0.40f,
             () -> List.of("Reach|" + (lastReach < 0 ? "--" : String.format(Locale.ROOT, "%.2f", lastReach)))));
 
@@ -78,7 +76,6 @@ public final class Modules {
                             v -> Modules.LOW_HP.set("alpha", v), v -> Math.round(v * 100) + " %"),
                     new gg.aurora.ui.Rows.Toggle("Pulse", "Beats like a heart", () -> Modules.LOW_HP.flag("pulse", true), v -> Modules.LOW_HP.set("pulse", v))));
 
-    // ================= HUD =================
     public static final HudModule KEYSTROKES = add(new HudModule("keystrokes", "Keystrokes", Icons.KEYBOARD, false, 0.01f, 0.70f, () -> null) {
         private final Map<String, Spring> press = new HashMap<>();
         private long last = System.nanoTime();
@@ -226,7 +223,6 @@ public final class Modules {
                 return s == null ? null : List.of(ClientModules.hideIp() ? "Server hidden" : s.ip);
             }));
 
-    // ================= Visuals =================
     public static final Module FULLBRIGHT = add(new Module("fullbright", "Fullbright", Category.VISUALS, Icons.SUN, false) {
         @Override
         protected void onToggle() {
@@ -263,7 +259,6 @@ public final class Modules {
 
     public static final Module HIDE_BOSSBAR = add(new Module("hide_bossbar", "Hide Boss Bar", Category.VISUALS, Icons.SKULL, false));
 
-    // ================= Player =================
     public static final Module TOGGLE_SPRINT = add(new Module("toggle_sprint", "Toggle Sprint", Category.PLAYER, Icons.CHEVRONS, false) {
         @Override
         protected void onToggle() {
@@ -278,7 +273,6 @@ public final class Modules {
         }
     });
 
-    // ================= Misc =================
     public static final HudModule SPEED = add(new HudModule("speed", "Speed", Category.MISC, Icons.CHEVRONS, false, 0.01f, 0.52f,
             () -> {
                 LocalPlayer p = player();
@@ -303,8 +297,6 @@ public final class Modules {
                 return List.of("RAM|" + (used * 100 / Math.max(1, max)) + "% · " + used + " Mo");
             }));
 
-    // ---------- logique ----------
-
     /**
      * Raccourcis des modules (KeyboardHandler, appui uniquement) : chaque module lié à cette touche bascule
      * on/off, seulement en jeu. Plusieurs modules peuvent partager une touche.
@@ -316,7 +308,7 @@ public final class Modules {
         for (Module m : ALL) {
             if (m.key != key) continue;
             boolean was = m.enabled;
-            m.toggle(); // FairPlay / VulkanMod refusals show their own notice
+            m.toggle();
             if (m.enabled == was) continue;
             changed = true;
             gg.aurora.ui.Toasts.push(m.icon, m.name, m.enabled ? "On" : "Off", false);
@@ -328,7 +320,7 @@ public final class Modules {
     public static String keyConflict(int key, Module self) {
         if (key < 0) return null;
         for (Module m : ALL) if (m != self && m.key == key) return m.name;
-        var event = new net.minecraft.client.input.KeyEvent(key, 0, 0); // vanilla keys are bound by key code, the scancode is not read
+        var event = new net.minecraft.client.input.KeyEvent(key, 0, 0);
         for (KeyMapping km : mc().options.keyMappings) {
             if (!km.isUnbound() && km.matches(event)) return net.minecraft.network.chat.Component.translatable(km.getName()).getString();
         }
@@ -458,8 +450,6 @@ public final class Modules {
         g.fillGradient(0, h - d, w, h, rgb, edge);
     }
 
-    // ---------- utilitaires ----------
-
     private static int cps(Deque<Long> clicks) {
         long limit = System.currentTimeMillis() - 1000;
         while (!clicks.isEmpty() && clicks.peekFirst() < limit) clicks.removeFirst();
@@ -498,7 +488,6 @@ public final class Modules {
         ModuleGroups.apply();
         List<Module> out = new ArrayList<>();
         for (Module m : ALL) if (m.category == c) out.add(m);
-        // rangés par groupe (ordre défini), puis dans l'ordre du groupe
         out.sort(java.util.Comparator.<Module>comparingInt(m -> m.groupOrder).thenComparing(m -> m.name.toLowerCase(Locale.ROOT)));
         return out;
     }

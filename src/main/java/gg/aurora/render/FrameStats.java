@@ -45,7 +45,6 @@ public final class FrameStats {
         }
         if (last != 0) {
             long dt = now - last;
-            // une pause (menu, chargement, fenêtre réduite) n'est pas une image lente
             if (dt < 250_000_000L) {
                 RING[pos] = dt;
                 pos = (pos + 1) & 1023;

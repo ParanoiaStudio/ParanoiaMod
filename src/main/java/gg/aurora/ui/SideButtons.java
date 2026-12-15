@@ -50,7 +50,6 @@ public final class SideButtons {
             this.spec = spec;
         }
 
-        // drawn by render() after the screen, over every other widget
         //? if >=26.2 {
         /*@Override
         protected void extractContents(GuiGraphics g, int mx, int my, float delta) {}
@@ -63,7 +62,7 @@ public final class SideButtons {
     /** both: the vanilla rows already hold « Paranoia Client » and « Mods », so only the other icons are added. */
     public static void pause(Screen screen, boolean both) {
         AbstractWidget ref = find(screen, "menu.returnToGame");
-        if (ref == null) return; // F3+Esc: no menu
+        if (ref == null) return;
         List<Spec> specs = new ArrayList<>();
         if (!both) specs.add(new Spec(Icons.GHOST, "Paranoia Client", true, () -> new ClickGuiScreen(screen)));
         specs.add(new Spec(Icons.ARMOR, "Wardrobe", true, () -> new WardrobeScreen(screen)));
@@ -94,13 +93,12 @@ public final class SideButtons {
     }
 
     private static void attach(Screen screen, List<Spec> specs) {
-        lookup = null; // the profile may have its textures by now (title screen right after launch)
+        lookup = null;
         List<Side> mine = new ArrayList<>();
         for (Spec s : specs) mine.add(new Side(s));
         List<AbstractWidget> buttons = Screens.getButtons(screen);
         buttons.addAll(mine);
         layout(screen, mine);
-        // mods that add their widgets after us (or move vanilla ones) get one more pass on the first tick
         boolean[] done = {false};
         ScreenEvents.beforeTick(screen).register(s -> {
             if (done[0]) return;
@@ -169,7 +167,6 @@ public final class SideButtons {
             boolean on = b.isHovered() || b.isFocused();
             b.hover = Draw.smooth(b.hover, on ? 1 : 0, 18, dt);
             float e = b.hover, x = b.getX(), y = b.getY();
-            // the ghost emblem keeps its white body: on hover it gets a lighter tile instead of the white pill
             int bgOn = Icons.GHOST.equals(b.spec.icon) ? 0x3A3A3A : 0xFFFFFF;
             Draw.rrect(g, x, y, SIZE, SIZE, 6, Draw.withAlpha(Draw.lerpColor(Theme.TILE, bgOn, e), 0.92f + 0.08f * e));
             Draw.ring(g, x, y, SIZE, SIZE, 6, Draw.withAlpha(0xFFFFFF, 0.10f * (1 - e)));

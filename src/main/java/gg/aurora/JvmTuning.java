@@ -54,7 +54,6 @@ public final class JvmTuning {
                 return (int) Math.min(Integer.MAX_VALUE, os.getTotalMemorySize() / (1024 * 1024));
             }
         } catch (Throwable ignored) {
-            // JVM sans l'extension com.sun.management
         }
         return 0;
     }
@@ -162,8 +161,6 @@ public final class JvmTuning {
         return out;
     }
 
-    // ======================================================================= GPU Windows
-
     private static final String GPU_KEY = "HKCU\\Software\\Microsoft\\DirectX\\UserGpuPreferences";
     private static final String GPU_DEDICATED = "GpuPreference=2;";
 
@@ -211,7 +208,6 @@ public final class JvmTuning {
                         run(List.of(reg(), "add", GPU_KEY, "/v", name, "/t", "REG_SZ", "/d", GPU_DEDICATED, "/f"));
                         Aurora.LOGGER.info("Dedicated GPU preference set for {}", name);
                     } else if (GPU_DEDICATED.equals(current)) {
-                        // seulement « GPU dédié » : un autre choix fait dans Windows (économie d'énergie) reste
                         run(List.of(reg(), "delete", GPU_KEY, "/v", name, "/f"));
                         Aurora.LOGGER.info("Dedicated GPU preference removed for {}", name);
                     }

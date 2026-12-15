@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 //? if >=26.3 {
-/*// Drop Protection : empêche de lâcher un objet précieux par erreur (sauf accroupi).
+/*
 @Mixin(net.minecraft.client.multiplayer.MultiPlayerGameMode.class)
 public class LocalPlayerDropMixin {
     @Inject(method = "dropItem", at = @At("HEAD"), cancellable = true)

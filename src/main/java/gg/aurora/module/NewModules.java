@@ -48,8 +48,6 @@ public final class NewModules {
         return Math.round(v * 100) + " %";
     }
 
-    // =========================================================================== Item Cooldowns
-
     private static final Item[] COOLDOWN_ITEMS = {Items.ENDER_PEARL, Items.GOLDEN_APPLE, Items.ENCHANTED_GOLDEN_APPLE, Items.CHORUS_FRUIT, Items.SHIELD,
             Items.WIND_CHARGE, Items.GOAT_HORN};
 
@@ -88,8 +86,6 @@ public final class NewModules {
             }
         }
     });
-
-    // =========================================================================== Item Counter
 
     private record Counted(String key, String label, Item item) {}
 
@@ -133,8 +129,6 @@ public final class NewModules {
         return rows;
     });
 
-    // =========================================================================== Hitmarker
-
     public static final Module HITMARKER = Modules.register(new Module("hitmarker", "Hitmarker", Category.PVP, Icons.TARGET, false))
             .withSettings(() -> List.of(
                     new Rows.ColorRow("Color", () -> (int) NewModules.HITMARKER.opt("color", 0xFFFFFF), v -> NewModules.HITMARKER.set("color", v & 0xFFFFFF)),
@@ -163,8 +157,6 @@ public final class NewModules {
             for (float k = 2; k < s; k += 0.5f) Draw.rrect(g, cx + dx * k - 0.5f, cy + dy * k - 0.5f, 1, 1, 0.5f, col);
         }
     }
-
-    // =========================================================================== Damage Indicator
 
     public static final Module DAMAGE = Modules.register(new Module("damage_indicator", "Damage Indicator", Category.PVP, Icons.HEART, false))
             .withSettings(() -> List.of(
@@ -235,8 +227,6 @@ public final class NewModules {
         }
     }
 
-    // =========================================================================== Graphs
-
     private static void graph(GuiGraphics g, HudModule m, float[] values, int count, float max, String label, int color) {
         lastSize(m, 104, 34);
         int x0 = m.px(g), y0 = m.py(g);
@@ -278,7 +268,7 @@ public final class NewModules {
         pingAt = now;
         PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
         if (info == null) return;
-        System.arraycopy(PING, 0, PING, 1, PING.length - 1); // newest first, shifted once a second
+        System.arraycopy(PING, 0, PING, 1, PING.length - 1);
         PING[0] = info.getLatency();
         pingCount = Math.min(PING.length, pingCount + 1);
     }
@@ -296,8 +286,6 @@ public final class NewModules {
             graph(g, this, PING_VIEW, pingCount, max, Math.round(PING[0]) + " ms", 0x5FA8F3);
         }
     });
-
-    // =========================================================================== Saturation
 
     private static final Identifier FOOD_FULL = Identifier.withDefaultNamespace("hud/food_full"), FOOD_HALF = Identifier.withDefaultNamespace("hud/food_half");
 
@@ -351,7 +339,6 @@ public final class NewModules {
             }
         }
         if (mask == null || java.util.Arrays.stream(mask).allMatch(r -> r == 0)) {
-            // fallback: border of the cell
             mask = new int[9];
             for (int i = 0; i < 9; i++) mask[i] = i == 0 || i == 8 ? 0x1FF : 0x101;
         }
@@ -367,7 +354,6 @@ public final class NewModules {
         int right = g.guiWidth() / 2 + 91, y = g.guiHeight() - 39;
         var food = p.getFoodData();
         float sat = food.getSaturationLevel();
-        // inventaire ou autre écran ouvert : le HUD vanilla est assombri, le contour doré suit (sinon il ressort trop)
         boolean dimmed = mc.screen != null;
         int gold = dimmed ? 0x55FFC93C : 0xFFFFC93C;
         float dim = dimmed ? 0.33f : 1f;
@@ -377,7 +363,6 @@ public final class NewModules {
                 float v = Math.max(0, Math.min(2, sat - i * 2)) / 2f;
                 if (v <= 0) break;
                 int x = right - i * 8 - 9;
-                // gold outline drawn from the right, like the vanilla half shank
                 outline(g, mask, x, y, 9 - Math.round(9 * v), 9, gold);
             }
         }
@@ -388,7 +373,6 @@ public final class NewModules {
                 hand = p.getOffhandItem();
                 props = hand.get(DataComponents.FOOD);
             }
-            // nothing to preview when the food cannot be eaten now (full bar), except always-edible food like chorus fruit
             if (props != null && !p.canEat(props.canAlwaysEat())) props = null;
             if (props != null) {
                 float pulse = (0.35f + 0.45f * (float) Math.abs(Math.sin(System.currentTimeMillis() / 260.0))) * dim;
@@ -405,7 +389,6 @@ public final class NewModules {
                     float a = Math.max(0, Math.min(2, satAfter - i * 2)) / 2f, b = Math.max(0, Math.min(2, sat - i * 2)) / 2f;
                     if (a <= b) continue;
                     int x = right - i * 8 - 9;
-                    // the part this food would add: the same gold outline, blinking
                     outline(g, outlineMask(), x, y, 9 - Math.round(9 * a), 9 - Math.round(9 * b), (Math.round(255 * pulse) << 24) | 0xFFC93C);
                 }
             }
@@ -414,8 +397,6 @@ public final class NewModules {
             Draw.text(g, String.format(Locale.ROOT, "%.1f", sat), right + 3, y + 1, 0.75f, gold);
         }
     }
-
-    // =========================================================================== Stopwatch
 
     private static long watchStart, watchSaved;
     private static boolean watchRunning, watchKeyDown;
@@ -441,8 +422,6 @@ public final class NewModules {
             }),
             new Rows.KeyBind("Start / stop key", null, () -> (int) NewModules.STOPWATCH.opt("key", -1), v -> NewModules.STOPWATCH.set("key", v))));
 
-    // =========================================================================== Held Item Info
-
     public static final HudModule HELD_INFO = Modules.register(new HudModule("held_item_info", "Held Item Info", Icons.SWORD, false, 0.5f, 0.75f, () -> {
         LocalPlayer p = mc().player;
         if (p == null) return null;
@@ -452,8 +431,6 @@ public final class NewModules {
         out.add(s.getHoverName().getString() + (s.isDamageableItem() ? "|" + (s.getMaxDamage() - s.getDamageValue()) + " / " + s.getMaxDamage() : "|x" + HudWidgets.Armor.total(p, s)));
         return out;
     }));
-
-    // =========================================================================== Overlay Editor
 
     public static final Module OVERLAYS = Modules.register(new Module("overlay_editor", "Overlay Editor", Category.VISUALS, Icons.EYE, false))
             .withSettings(() -> List.of(
@@ -477,14 +454,10 @@ public final class NewModules {
         return OVERLAYS.enabled && OVERLAYS.flag("vignette", false);
     }
 
-    // =========================================================================== Time Changer
-
     public static final Module TIME = Modules.register(new Module("time_changer", "Time Changer", Category.VISUALS, Icons.CLOCK, false))
             .withSettings(() -> List.of(
                     new Rows.Slider("Time of day", "Only changes what you see", 0, 24000, 250, () -> NewModules.TIME.opt("time", 6000), v -> NewModules.TIME.set("time", v),
                             v -> String.format(Locale.ROOT, "%02d:%02d", ((int) (v / 1000) + 6) % 24, (int) (v % 1000 * 60 / 1000)))));
-
-    // =========================================================================== Sound Mixer
 
     private static final SoundSource[] MIXER = {SoundSource.PLAYERS, SoundSource.HOSTILE, SoundSource.NEUTRAL, SoundSource.BLOCKS, SoundSource.AMBIENT,
             SoundSource.WEATHER, SoundSource.MUSIC, SoundSource.RECORDS, SoundSource.VOICE};
@@ -503,11 +476,7 @@ public final class NewModules {
                 return rows;
             });
 
-    // =========================================================================== View Bobbing
-
     public static final Module NO_BOB = Modules.register(new Module("no_view_bobbing", "No View Bobbing", Category.VISUALS, Icons.ARROW_DOWN, false));
-
-    // =========================================================================== Tooltips
 
     public static final Module TOOLTIPS = Modules.register(new Module("item_tooltips", "Item Tooltips+", Category.MISC, Icons.INFO, false))
             .withSettings(() -> List.of(
@@ -527,8 +496,6 @@ public final class NewModules {
         }
     }
 
-    // =========================================================================== wiring
-
     public static void init() {
         net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback.EVENT.register((stack, ctx, type, lines) -> tooltip(stack, lines));
     }
@@ -538,7 +505,6 @@ public final class NewModules {
     public static void tick(Minecraft mc) {
         tickDamage(mc);
         tickPing(mc);
-        // view bobbing follows the module, the player's option comes back when it is turned off
         var bob = mc.options.bobView();
         if (NO_BOB.enabled) {
             if (savedBob == null) savedBob = bob.get();

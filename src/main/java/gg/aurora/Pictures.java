@@ -57,8 +57,6 @@ public final class Pictures {
 
     public record Group(String title, List<Shot> shots) {}
 
-    // ------------------------------------------------------------------ dossier
-
     private static List<Shot> cache = List.of();
     private static long scannedAt;
 
@@ -116,8 +114,6 @@ public final class Pictures {
         return out;
     }
 
-    // ------------------------------------------------------------------ favoris
-
     private static Set<String> favorites() {
         Set<String> s = new LinkedHashSet<>();
         for (String n : Settings.shotFavorites.split("\\|")) if (!n.isBlank()) s.add(n);
@@ -142,8 +138,6 @@ public final class Pictures {
         for (Shot s : cache) if (f.contains(s.name())) n++;
         return n;
     }
-
-    // ------------------------------------------------------------------ textures
 
     private static final ExecutorService EXEC = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "Paranoia pictures");
@@ -172,7 +166,7 @@ public final class Pictures {
                     THUMBS.put(s.path, new Tex(id, THUMB_W, h));
                 });
             } catch (Exception e) {
-                THUMBS.put(s.path, new Tex(null, 0, 0)); // illisible
+                THUMBS.put(s.path, new Tex(null, 0, 0));
             }
         });
         return null;
@@ -249,8 +243,6 @@ public final class Pictures {
             if (f != null && f.id != null) Minecraft.getInstance().getTextureManager().release(f.id);
         }
     }
-
-    // ------------------------------------------------------------------ actions
 
     public static void copy(Shot s) {
         ClientTools.copyImage(s.path.toFile());

@@ -102,7 +102,6 @@ public final class AutoGG {
             }
         }
         long now = System.currentTimeMillis();
-        // une victoire = un message (plusieurs lignes ou titre + chat arrivent ensemble)
         if (!hit || now - lastSent < 15_000 || sendAt >= 0) return;
         List<String> msgs = new ArrayList<>();
         for (String m : new String[]{Settings.autoGg1, Settings.autoGg2, Settings.autoGg3}) if (m != null && !m.isBlank()) msgs.add(m.trim());

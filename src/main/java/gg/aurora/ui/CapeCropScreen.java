@@ -37,7 +37,6 @@ public final class CapeCropScreen extends Screen {
     private double grabX, grabY;
     private boolean pointer;
 
-    // layout of the last frame, GUI units
     private float ix, iy, iw, ih;
     private float okX, okY, cancelX, cancelY;
     private static final float BW = 64, BH = 15;
@@ -55,7 +54,6 @@ public final class CapeCropScreen extends Screen {
         this.parent = parent;
         this.frames = frames;
         this.done = done;
-        // preview texture, at most 512 px on its long side; a GIF plays in it (see showFrame)
         float s = Math.min(1f, 512f / Math.max(frames.w(), frames.h()));
         texW = Math.max(1, Math.round(frames.w() * s));
         texH = Math.max(1, Math.round(frames.h() * s));
@@ -66,7 +64,6 @@ public final class CapeCropScreen extends Screen {
         int t = 0;
         for (int i = 0; i < ends.length; i++) ends[i] = t += Math.max(20, i < d.length ? d[i] : 100);
         showFrame(0);
-        // start with the largest centred frame
         double fit = Math.min(frames.w(), frames.h() * RATIO);
         cw = fit;
         ch = fit / RATIO;
@@ -110,7 +107,6 @@ public final class CapeCropScreen extends Screen {
         String info = frames.w() + "x" + frames.h() + (frames.animated() ? " · " + frames.argb().size() + " frames" : "") + " · drag to move, scroll to zoom";
         Draw.text(g, info, px + 12, py + 22, 0.72f, Draw.withAlpha(Theme.TEXT_DIM, 1f));
 
-        // image area on the left, preview of the front on the right
         float prevW = Math.min(90, pw * 0.25f), prevH = prevW / RATIO;
         float areaX = px + 12, areaY = py + 36, areaW = pw - 36 - prevW, areaH = ph - 36 - 30;
         float s = Math.min(areaW / frames.w(), areaH / frames.h());
@@ -120,7 +116,6 @@ public final class CapeCropScreen extends Screen {
         iy = areaY + (areaH - ih) / 2;
         Draw.rect(g, areaX, areaY, areaW, areaH, Draw.withAlpha(0x000000, 0.35f));
         Draw.image(g, PREVIEW, ix, iy, iw, ih, texW, texH, 0, 0, texW, texH, 0x70FFFFFF);
-        // crop: full brightness inside, dimmed outside
         float rx = (float) (ix + cx * s), ry = (float) (iy + cy * s), rw = (float) (cw * s), rh = (float) (ch * s);
         float u = (float) (cx * texW / frames.w()), v = (float) (cy * texH / frames.h());
         float uw = (float) (cw * texW / frames.w()), vh = (float) (ch * texH / frames.h());
@@ -174,7 +169,6 @@ public final class CapeCropScreen extends Screen {
         if (mx >= ix && mx <= ix + iw && my >= iy && my <= iy + ih) {
             dragging = true;
             double sx = (mx - ix) / s, sy = (my - iy) / s;
-            // a click outside the frame moves it there first
             if (sx < cx || sx > cx + cw || sy < cy || sy > cy + ch) {
                 cx = sx - cw / 2;
                 cy = sy - ch / 2;
@@ -206,10 +200,8 @@ public final class CapeCropScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
         if (sy == 0) return false;
-        // down to a tenth of the widest frame: a small picture (e.g. the 10x16 front of an old cape) can still be zoomed
         double max = Math.min(frames.w(), frames.h() * RATIO), min = Math.min(max, Math.max(1, max / 10));
         double w = Math.max(min, Math.min(max, cw * (sy > 0 ? 1 / 1.1 : 1.1)));
-        // zoom around the frame centre
         cx += (cw - w) / 2;
         cy += (ch - w / RATIO) / 2;
         cw = w;

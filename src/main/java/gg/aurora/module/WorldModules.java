@@ -30,7 +30,6 @@ public final class WorldModules {
         return new Rows.Slider(label, null, 0.5, 3, 0.05, () -> m.opt(key, 1), v -> m.set(key, v), WorldModules::pct);
     }
 
-    // ===================================================== Taille des objets au sol
     public static final Module ITEM_SIZE = Modules.register(new Module("item_size", "Item Size", Category.VISUALS, Icons.TOTEM, false))
             .withSettings(WorldModules::itemSizeRows);
 
@@ -119,10 +118,8 @@ public final class WorldModules {
         return m.enabled && (m.opt("spin", 1) != 1 || m.opt("yaw", 0) != 0 || m.opt("tilt", 0) != 0 || !m.flag("bob", true));
     }
 
-    // ===================================================== Item Physic
     public static final Module ITEM_PHYSIC = Modules.register(new Module("item_physic", "Item Physic", Category.VISUALS, Icons.ARROW_DOWN, false));
 
-    // ===================================================== Contour de bloc
     public static final Module BLOCK_OUTLINE = Modules.register(new Module("block_outline", "Block Outline", Category.VISUALS, Icons.HUD, false))
             .withSettings(() -> List.of(
                     new Rows.ColorRow("Color", () -> (int) WorldModules.BLOCK_OUTLINE.opt("color", 0x9D7CFF), v -> WorldModules.BLOCK_OUTLINE.set("color", v)),
@@ -144,7 +141,6 @@ public final class WorldModules {
         return WorldModules.BLOCK_OUTLINE.enabled ? (float) WorldModules.BLOCK_OUTLINE.opt("width", 3) : vanilla;
     }
 
-    // ===================================================== Ciel
     public static final Module CUSTOM_SKY = Modules.register(new Module("custom_sky", "Custom Sky", Category.VISUALS, Icons.SUN, false))
             .withSettings(WorldModules::skyRows);
 
@@ -290,7 +286,6 @@ public final class WorldModules {
                 ? ColorPicker.hsv((System.currentTimeMillis() % 20000) / 20000f, 0.55f, 0.85f)
                 : (int) WorldModules.CUSTOM_SKY.opt("color", 0x6A4FD8);
         if (WorldModules.CUSTOM_SKY.flag("cycle", true)) {
-            // luminosité du ciel vanilla (jour ~0.7, nuit ~0) appliquée à la couleur choisie
             float lum = ((vanilla >> 16 & 255) * 0.3f + (vanilla >> 8 & 255) * 0.59f + (vanilla & 255) * 0.11f) / 255f;
             float k = Math.min(1f, Math.max(0.06f, lum / 0.62f));
             rgb = (Math.round((rgb >> 16 & 255) * k) << 16) | (Math.round((rgb >> 8 & 255) * k) << 8) | Math.round((rgb & 255) * k);
@@ -320,7 +315,6 @@ public final class WorldModules {
         return (long) (((hour - 6 + 24) % 24) * 1000);
     }
 
-    // ===================================================== Météo
     public static final Module WEATHER = Modules.register(new Module("weather", "Weather Control", Category.VISUALS, Icons.WIFI, false))
             .withSettings(() -> List.of(
                     new Rows.Choice("Weather", new String[]{"Light", "Rain", "Thunderstorm"},
@@ -337,7 +331,6 @@ public final class WorldModules {
         return WorldModules.WEATHER.opt("mode", 0) == 2 ? 1f : 0f;
     }
 
-    // ===================================================== Eau claire
     public static final Module CLEAR_WATER = Modules.register(new Module("clear_water", "Clear Water", Category.VISUALS, Icons.EYE, false))
             .withSettings(() -> List.of(
                     new Rows.Slider("Clarity", null, 0.2, 1, 0.05, () -> WorldModules.CLEAR_WATER.opt("clarity", 1), v -> WorldModules.CLEAR_WATER.set("clarity", v), WorldModules::pct),
@@ -352,7 +345,6 @@ public final class WorldModules {
         return CLEAR_WATER.enabled && CLEAR_WATER.flag("overlay", true);
     }
 
-    // ===================================================== Vitesse de vol
     public static final Module FLY_SPEED = Modules.register(new Module("fly_speed", "Fly Speed", Category.PLAYER, Icons.WAND, false) {
         @Override
         protected void onToggle() {
@@ -363,7 +355,6 @@ public final class WorldModules {
             new Rows.Slider("Speed (creative)", null, 1, 10, 0.25, () -> WorldModules.FLY_SPEED.opt("mult", 2.5),
                     v -> WorldModules.FLY_SPEED.set("mult", v), v -> String.format(Locale.ROOT, "x%.2f", v))));
 
-    // ===================================================== Optimizer +++
     public static final Module OPTIMIZER = Modules.register(new Module("optimizer", "Optimizer +++", Category.MISC, Icons.GAUGE, false))
             .withSettings(() -> List.of(
                     new Rows.Info("Principle", "Cuts what's expensive without touching textures"),
@@ -408,14 +399,13 @@ public final class WorldModules {
         if (!CULLING.enabled || !CULLING.flag("entities", true) || e == Minecraft.getInstance().player || e.isCurrentlyGlowing()) return false;
         if (e instanceof net.minecraft.world.entity.player.Player && !CULLING.flag("players", false)) return false;
         var b = e.getBoundingBox();
-        if (b.getXsize() > 4 || b.getYsize() > 4 || b.getZsize() > 4) return false; // gros mobs (dragon…) : jamais
+        if (b.getXsize() > 4 || b.getYsize() > 4 || b.getZsize() > 4) return false;
         return !gg.aurora.render.Occlusion.visible(((long) e.getId() << 1) | 1, b, 0.25);
     }
 
     /** Bloc-entité caché derrière des blocs (culling intelligent). */
     public static boolean occluded(net.minecraft.world.level.block.entity.BlockEntity be) {
         if (!CULLING.enabled || !CULLING.flag("blockEntities", true)) return false;
-        // faisceaux de balise et portails de l'End : visibles de loin, jamais cachés
         if (be instanceof net.minecraft.world.level.block.entity.BeaconBlockEntity
                 || be instanceof net.minecraft.world.level.block.entity.TheEndGatewayBlockEntity) return false;
         var p = be.getBlockPos();
@@ -467,7 +457,6 @@ public final class WorldModules {
         if (now - lastDyn < 1000) return;
         lastDyn = now;
         int fps = mc.getFps(), target = (int) OPTIMIZER.opt("target", 90);
-        // descend vite quand ça rame, remonte doucement quand il y a de la marge
         if (fps < target * 0.9f) dynFactor = Math.max(0.4f, dynFactor - 0.1f);
         else if (fps > target * 1.25f) dynFactor = Math.min(1f, dynFactor + 0.05f);
     }
@@ -496,19 +485,16 @@ public final class WorldModules {
         int mode = gg.aurora.Boost.extreme() && !OPTIMIZER.enabled ? 1 : (int) WorldModules.OPTIMIZER.opt("particles", 1);
         if (mode == 0) return false;
         if (particle instanceof net.minecraft.client.particle.SpellParticle && OPTIMIZER.flag("potionParticles", true)) return false;
-        // plafond par tick : pas de pic quand une explosion ou un combat en crée des centaines d'un coup
         if (++particlesThisTick > OPTIMIZER.opt("particleCap", 80)) return false;
         return mode == 2 || (particleCounter++ & 1) == 0;
     }
 
     /** false = l'entité n'est pas dessinée. */
     public static boolean allowEntity(Entity e, double camX, double camY, double camZ) {
-        // Adaptive Detail : entités lointaines masquées (sauf joueurs), distance allongée au zoom
         if (CombatModules.DETAIL.enabled && !(e instanceof net.minecraft.world.entity.player.Player)
                 && !CombatModules.allowDetail(e.distanceToSqr(camX, camY, camZ))) return false;
         if (!optimizing() || e == Minecraft.getInstance().player) return true;
         if (e instanceof ArmorStand && WorldModules.OPTIMIZER.flag("hideStands", false) && !e.hasCustomName()) return false;
-        // les joueurs restent visibles plus loin que le reste (PvP)
         double max = e instanceof ItemEntity ? WorldModules.OPTIMIZER.opt("itemDist", 24)
                 : WorldModules.OPTIMIZER.opt("entityDist", 64) * (e instanceof net.minecraft.world.entity.player.Player ? 1.5 : 1);
         max *= distScale();
@@ -525,7 +511,6 @@ public final class WorldModules {
         optimizerTick(mc);
         if (mc.level != lastLevel) {
             lastLevel = mc.level;
-            // (plus de System.gc() : un GC complet forcé fige le jeu ; G1 libère la mémoire tout seul)
         }
     }
 

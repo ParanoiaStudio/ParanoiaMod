@@ -37,7 +37,7 @@ public final class Toasts {
 
     public static void push(String icon, String title, String body, boolean important) {
         Minecraft client = Minecraft.getInstance();
-        if (client != null && !client.isSameThread()) { // social thread: the list is render-thread only
+        if (client != null && !client.isSameThread()) {
             client.execute(() -> push(icon, title, body, important));
             return;
         }
@@ -55,7 +55,6 @@ public final class Toasts {
         long ms = System.currentTimeMillis();
         LIST.removeIf(t -> ms - t.born > (LIFE + 1) * 1000);
         float gw = g.guiWidth(), x0 = gw - W - M;
-        // écran étroit en jeu : la carte toucherait la barre d'action (+ main secondaire), on la remonte au-dessus
         boolean overHotbar = Minecraft.getInstance().level != null && x0 < gw / 2 + 91 + 30;
         float bottom = g.guiHeight() - (overHotbar ? 64 : M);
         int acc = Theme.accent();
@@ -76,7 +75,6 @@ public final class Toasts {
             Draw.glow(g, x, y + 2, W, h, 8, Draw.withAlpha(0x000000, 0.5f * a));
             Draw.rrect(g, x, y, W, h, 7, Draw.withAlpha(Theme.PANEL, 0.96f * a));
             Draw.ring(g, x, y, W, h, 7, Draw.withAlpha(0xFFFFFF, 0.08f * a));
-            // l'accent ne sert qu'à l'important : filet à gauche, icône et barre de temps
             if (t.important) Draw.rrect(g, x + 3, y + 7, 2, h - 14, 1, Draw.withAlpha(acc, a));
             Draw.icon(g, t.icon, x + 17, y + h / 2, 10,
                     Draw.withAlpha(t.important ? Theme.aurora() : Theme.TEXT_DIM, a));
@@ -89,7 +87,6 @@ public final class Toasts {
                 Draw.text(g, Draw.fit(t.title, 0.9f, maxW), tx, y + h / 2 - 3.5f, 0.9f, Draw.withAlpha(Theme.TEXT, a));
             }
 
-            // temps restant : filet fin au ras du bas, neutre sauf pour l'important
             float left = Draw.clamp01(1 - age / LIFE), bw = (W - 20) * left;
             if (bw > 1) Draw.rect(g, x + 10, y + h - 2.5f, bw, 1,
                     t.important ? Draw.withAlpha(acc, 0.9f * a) : Draw.withAlpha(0xFFFFFF, 0.16f * a));

@@ -41,7 +41,6 @@ final class NametagEditor {
         picker.setColor(colors()[0]);
     }
 
-    // éditeur de nametag
     final ColorPicker picker = new ColorPicker();
     int stop;
     final RowPanel nameRows;
@@ -86,7 +85,6 @@ final class NametagEditor {
             }
         }
 
-        // ---- droite : aperçu + sélecteur de couleur
         String name = Minecraft.getInstance().getUser().getName();
         var comp = net.minecraft.network.chat.Component.empty();
         if (Settings.nametagLogo) comp.append(NameStyler.logo());
@@ -106,7 +104,6 @@ final class NametagEditor {
         Draw.rect(g, screen.px + 10, ib, 14, 14, Draw.withAlpha(cols[stop], a));
         String lead = "Color " + (stop + 1) + "  ";
         Draw.text(g, lead, screen.px + 30, ib + 3.5f, 0.85f, Draw.withAlpha(Theme.TEXT, a));
-        // the code can be typed: click it, type #RRGGBB, Enter
         String hx = hexDraft != null ? hexDraft : picker.hex();
         float hxX = screen.px + 30 + Draw.width(lead, 0.85f) - 3, hxW = Math.max(Draw.width("#DDDDDD", 0.85f), Draw.width(hx, 0.85f)) + 6;
         hexRect[0] = hxX; hexRect[1] = ib; hexRect[2] = hxW; hexRect[3] = 14;
@@ -123,7 +120,6 @@ final class NametagEditor {
         }
         if (SubScreen.inside(mx, my, screen.px + 8, pkY - 2, screen.pw - 16, pkH + 4)) screen.pointer = true;
 
-        // ---- centre : préréglages, couleurs, réglages
         Draw.text(g, "Presets", rx + 8, top + 2, 0.8f, Draw.withAlpha(Theme.TEXT_DIM, a));
         presetRects.clear();
         float pwid = (rw - 15) / 2, phei = 15;
@@ -136,7 +132,6 @@ final class NametagEditor {
             int[] pc = NametagStyle.parseColors(pr.colors());
             NametagStyle ps = new NametagStyle(pc, "static", 1, false);
             Draw.rect(g, x, y, pwid, phei, Draw.withAlpha(cur || hv ? Theme.ROW_HOVER : Theme.ROW, 0.95f * a));
-            // barre de dégradé
             int seg = 14;
             float bx = x + 4, bw = 22, by = y + 4.5f;
             for (int k = 0; k < seg; k++) {

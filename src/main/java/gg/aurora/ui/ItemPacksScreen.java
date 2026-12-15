@@ -49,7 +49,7 @@ public class ItemPacksScreen extends SubScreen {
     String openFolder;
     /** Folder being edited in By item / By pack (its name), null = none. */
     String editing;
-    private int mode;          // index dans ItemPacks.MODES, MODES.size() = objets seuls
+    private int mode;
     private int packIndex;
     String search = "";
     boolean searchFocus;
@@ -173,15 +173,12 @@ public class ItemPacksScreen extends SubScreen {
         return n;
     }
 
-    // ===================================================================== rendu
-
     @Override
     protected void renderPage(GuiGraphics g, int mx, int my, float a) {
         hits.clear();
         Map<String, String> map = ItemPacks.mapping();
         float left = wx + 8, top = wy + 32, sideW = 132, bottom = wy + wh - 8;
 
-        // en-tête : titre + bascule de vue
         Draw.text(g, "Textures per item", wx + 8 + Draw.width("Back", 1f) + 36, wy + 11, 1.05f, Draw.withAlpha(Theme.TEXT, a));
         String[] views = {"By item", "By pack", "My folders", "Community"};
         float vx = wx + ww - 8;
@@ -215,7 +212,7 @@ public class ItemPacksScreen extends SubScreen {
             communityPage.profilesView(g, mx, my, a, left, top, wx + ww - 8 - left, bottom);
             return;
         }
-        if (community) { // discovery gets the whole width: the item list has nothing to do with it
+        if (community) {
             communityPage.communityView(g, mx, my, a, left, top, wx + ww - 8 - left, bottom);
             return;
         }
@@ -310,11 +307,10 @@ public class ItemPacksScreen extends SubScreen {
             }
         }
         g.disableScissor();
-        // footer: keep this setup (main action), share it as a code, go back to vanilla, vanilla pack screen
         float fy = bottom - 75;
         Draw.rrect(g, x + 6, fy - 3, w - 12, 0.6f, 0.3f, Draw.withAlpha(0xFFFFFF, 0.07f * a));
         float hw = (w - 15) / 2;
-        if (editing != null) { // while editing, the footer only ends the edit
+        if (editing != null) {
             communityPage.primary(g, mx, my, a, "Save changes", Icons.CHECK, x + 6, fy + 1, w - 12, () -> {
                 if (!applied.equals(Settings.itemPacks)) apply();
                 communityPage.endEdit(true);
@@ -322,7 +318,6 @@ public class ItemPacksScreen extends SubScreen {
             button(g, mx, my, a, x + 6, fy + 20, w - 12, "Cancel", () -> communityPage.endEdit(false));
             Draw.text(g, "Cancel puts the folder back as it was", x + 8, fy + 39, 0.62f, Draw.withAlpha(Theme.TEXT_MUTED, a));
         } else {
-            // keeps the enabled packs and these item choices
             communityPage.primary(g, mx, my, a, "Save as folder", Icons.FOLDER, x + 6, fy + 1, w - 12, () -> {
                 if (!applied.equals(Settings.itemPacks)) apply();
                 communityPage.newFolder();
@@ -366,8 +361,6 @@ public class ItemPacksScreen extends SubScreen {
         if (vanilla != null) button(g, mx, my, a, x + 9 + hw, fy + 47, hw, "Pack screen", () -> {
             WorldPanel.bypassPacks = true;
             try {
-                // built now: the one caught in Options holds the packs on back then, and its Done would turn off
-                // every pack or folder installed from Community since
                 var repo = minecraft.getResourcePackRepository();
                 minecraft.setScreen(new net.minecraft.client.gui.screens.packs.PackSelectionScreen(repo, r -> {
                     minecraft.options.updateResourcePacks(r);
@@ -437,7 +430,7 @@ public class ItemPacksScreen extends SubScreen {
             if (ty + TH < gy || ty > gy + gh) continue;
             boolean hv = inside(mx, my, tx, ty, realW, TH) && my < gy + gh && picking == null;
             pointer |= hv;
-            if (i == keys.size()) { // « + » : ajouter un objet
+            if (i == keys.size()) {
                 Draw.rrect(g, tx, ty, realW, TH, 4, Draw.withAlpha(hv ? Theme.ROW_HOVER : Theme.ROW, 0.6f * a));
                 Draw.centered(g, "+", tx + realW / 2, ty + TH / 2 - 10, 1.6f, Draw.withAlpha(Theme.TEXT_DIM, a));
                 Draw.centered(g, "Add", tx + realW / 2, ty + TH - 16, 0.75f, Draw.withAlpha(Theme.TEXT_DIM, a));
@@ -451,10 +444,8 @@ public class ItemPacksScreen extends SubScreen {
             int avail = scanned || key.startsWith("item:") ? packsFor(key).size() : -1;
             Draw.rrect(g, tx, ty, realW, TH, 4, Draw.withAlpha(hv ? Theme.ROW_HOVER : Theme.ROW, (hv ? 0.95f : 0.75f) * a));
             if (chosen != null) Draw.rrect(g, tx, ty + TH - 2, realW, 2, 1, Draw.withAlpha(Theme.accent(), a));
-            // chosen pack: its own texture right away (no need to wait for the reload)
             previews.icon(g, key, chosen, tx + realW / 2 - 16, ty + 8, 32, a);
             Draw.text(g, fit(nameOf(key), 0.75f, realW - 8), tx + 5, ty + TH - 22, 0.75f, Draw.withAlpha(Theme.TEXT, a));
-            // second line: the pack in use, or how many of your packs could change it
             String line = chosen != null ? shortName(chosen) : avail < 0 ? "Vanilla" : avail == 0 ? "Vanilla only" : "Vanilla · " + avail + (avail == 1 ? " style" : " styles");
             Draw.text(g, fit(line, 0.7f, realW - 8), tx + 5, ty + TH - 12, 0.7f, Draw.withAlpha(chosen != null ? Theme.TEXT : Theme.TEXT_MUTED, a));
             hits.add(new Hit(tx, Math.max(gy, ty), realW, Math.min(TH, gy + gh - ty), () -> {
@@ -524,7 +515,6 @@ public class ItemPacksScreen extends SubScreen {
             String key = picking;
             hits.add(new Hit(tx, Math.max(gy, ty), realW, ph, () -> {
                 if (linked) {
-                    // same pack for every armor the pack covers (vanilla resets them all)
                     for (var c : ItemPacks.CATEGORIES) {
                         if (!previews.isArmor(c.key())) continue;
                         if (p == null || c.key().equals(key) || packsFor(c.key()).contains(p)) ItemPacks.set(c.key(), p);
@@ -537,7 +527,6 @@ public class ItemPacksScreen extends SubScreen {
             }, null));
         }
         g.disableScissor();
-        // clic hors des styles : rien (le panneau couvre toute la zone)
         hits.add(0, new Hit(x - 2, y - 2, w + 4, bottom - y + 4, () -> {}, null));
     }
 
@@ -675,8 +664,6 @@ public class ItemPacksScreen extends SubScreen {
 
     String applied = Settings.itemPacks;
 
-    // ===================================================================== entrées
-
     @Override
     protected boolean clickPage(double mx, double my) {
         searchFocus = false;
@@ -762,7 +749,7 @@ public class ItemPacksScreen extends SubScreen {
                 searchFocus = false;
                 return true;
             }
-            return true; // typing owns the keyboard (Enter/Escape handled above)
+            return true;
         }
         return super.keyPressed(event);
     }
@@ -771,14 +758,12 @@ public class ItemPacksScreen extends SubScreen {
     public void onClose() {
         super.onClose();
         Config.save();
-        // pack changé : on recharge les ressources (comme l'écran vanilla)
         if (!applied.equals(Settings.itemPacks)) minecraft.reloadResourcePacks();
     }
 
     @Override
     public void removed() {
         super.removed();
-        // fermé pour de bon (pas pendant le sélecteur d'objet)
         if (!(minecraft.screen instanceof ItemPickerScreen)) {
             opened.values().forEach(PackResources::close);
             opened.clear();

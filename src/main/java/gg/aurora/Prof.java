@@ -16,7 +16,7 @@ public final class Prof {
             "Rendu monde (modules)", "Tick client Paranoia", "Motion blur", "Nametags", "  dont familier : envoi GPU", "  dont familier : cloche", "  dont familier : lumière", "  dont familier : avant dessin", "  dont SSR : préparation", "  dont SSR : passe", "  dont SSR : copie", "Lumière des effets (lot commun)"};
 
     /** Vrai pendant la mesure : les appels coûtent alors deux nanoTime. */
-    public static boolean on; // rendu et ticks : même thread, pas besoin de volatile
+    public static boolean on;
     private static final long[] NS = new long[NAMES.length];
     private static final long[] CALLS = new long[NAMES.length];
     /** Sommets émis par les cosmétiques procéduraux (Mesh). */

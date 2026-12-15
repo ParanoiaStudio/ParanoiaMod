@@ -53,7 +53,6 @@ final class HotStoreShots {
                 check("HotLoader's check of Fabric's internals passes on this Fabric (live loading stays available)", HotLoader.UNAVAILABLE == null,
                         String.valueOf(HotLoader.UNAVAILABLE));
                 if (!HotBridge.PRESENT) out.add("(runtime absent: the fallback path is checked)");
-                // as if the Store had just downloaded it
                 jar = mc.gameDirectory.toPath().resolve("mods/example-ticks-1.0.0.jar");
                 Files.copy(Path.of(System.getProperty("aurora.hotjar")), jar, StandardCopyOption.REPLACE_EXISTING);
                 ModManager.scan();
@@ -66,7 +65,6 @@ final class HotStoreShots {
             case 140 -> {
                 ModManager.Installed i = mod();
                 if (!HotBridge.PRESENT) {
-                    // without the runtime: HotLoader alone, as before; this mod's mixin targets the loaded title screen
                     check("without the runtime, the fallback (HotLoader) runs and says why a restart is needed, nothing half-loaded",
                             i != null && !i.live && ModManager.refused.containsKey(i.path) && ModManager.restartNeeded(),
                             i == null ? "gone" : String.valueOf(ModManager.refused.get(i.path)));

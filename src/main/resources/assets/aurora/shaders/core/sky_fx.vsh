@@ -1,5 +1,5 @@
 #version 330
-#ifdef VULKAN // 26.3+ compiles to SPIR-V, which needs explicit locations (matching vanilla's)
+#ifdef VULKAN
 #extension GL_ARB_separate_shader_objects : require
 #define LOC(n) layout(location = n)
 #else
@@ -9,7 +9,6 @@
 #moj_import <minecraft:dynamictransforms.glsl>
 #moj_import <minecraft:projection.glsl>
 
-// Ciel procedural : la position sur la sphere donne la direction de vue ; UV0 = (temps, ambiance).
 LOC(0) in vec3 Position;
 LOC(1) in vec2 UV0;
 LOC(2) in vec4 Color;

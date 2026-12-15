@@ -16,7 +16,6 @@ public final class SkyExtrasMixins {
 
     @Mixin(CloudRenderer.class)
     public static class Clouds {
-        // first int argument: the cloud color (ARGB)
         //? if >=26.3 {
         /*@ModifyVariable(method = "prepare(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V", at = @At("HEAD"), argsOnly = true, ordinal = 0)
         *///?} else {
