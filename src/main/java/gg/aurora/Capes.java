@@ -73,6 +73,8 @@ public final class Capes {
         }
 
         public ClientAsset.Texture asset() {
+            ClientAsset.Texture known = ASSETS.get(id);
+            if (known != null) return known;
             return ASSETS.computeIfAbsent(id, k -> official() || imported() ? new ClientAsset.ResourceTexture(texture(), texture())
                     : new ClientAsset.ResourceTexture(Identifier.fromNamespaceAndPath("aurora", "cape/" + id)));
         }
