@@ -1,7 +1,6 @@
 package gg.aurora.render;
 
 import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -16,9 +15,7 @@ import gg.aurora.Aurora;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
-import org.lwjgl.system.MemoryStack;
 
-import java.nio.ByteBuffer;
 import java.util.OptionalInt;
 
 /**
@@ -33,6 +30,7 @@ public final class Panel3D {
     private static float x, y, w, h, radius, progress;
     private static TextureTarget pre, tmp;
     private static RenderPipeline pipe;
+    private static UniformRing ring;
 
     /** Rectangle du panneau en pixels (origine en haut à gauche), progression 0 → 1. */
     public static void set(float px, float py, float pw, float ph, float r, float p, boolean isClosing) {
@@ -119,14 +117,11 @@ public final class Panel3D {
                     (float) m[1], (float) m[4], (float) m[7], 0,
                     (float) m[2], (float) m[5], 1f, 0,
                     0, 0, 0, 1);
-            GpuBuffer buf;
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                ByteBuffer bb = Std140Builder.onStack(stack, 96).putMat4f(hinv)
-                        .putVec4(x0, y0, x1, y1)
-                        .putVec4(e, 0.42f * e, radius, 0)
-                        .get();
-                buf = RenderSystem.getDevice().createBuffer(() -> "Paranoia menu 3D", GpuBuffer.USAGE_UNIFORM, bb);
-            }
+            if (ring == null) ring = new UniformRing("Paranoia menu 3D", 96);
+            ring.begin().putMat4f(hinv)
+                    .putVec4(x0, y0, x1, y1)
+                    .putVec4(e, 0.42f * e, radius, 0);
+            GpuBuffer buf = ring.commit();
             try (RenderPass rp = enc.createRenderPass(() -> "Paranoia menu 3D", main.getColorTextureView(), OptionalInt.empty())) {
                 rp.setPipeline(pipe);
                 rp.bindTexture("InSampler", tmp.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
@@ -134,7 +129,6 @@ public final class Panel3D {
                 rp.setUniform("Panel3dInfo", buf);
                 rp.draw(0, 3);
             }
-            buf.close();
         } catch (RuntimeException e) {
             fail(e);
         }

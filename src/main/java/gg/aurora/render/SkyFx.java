@@ -43,6 +43,7 @@ public final class SkyFx {
     private static RenderType texType;
     private static long lastEqui;
     private static boolean equiReady, equiFailed;
+    private static UniformRing equiRing;
 
     /** Sky computed 20 times per second instead of on every pixel of every frame: the biggest cost of Custom Sky. */
     private static boolean cached() {
@@ -77,19 +78,15 @@ public final class SkyFx {
                 equi = new com.mojang.blaze3d.pipeline.TextureTarget("Paranoia ciel", 2048, 1024, false);
                 mc.getTextureManager().register(EQUI_TEX, new TargetTexture(equi));
             }
-            com.mojang.blaze3d.buffers.GpuBuffer buf;
-            try (org.lwjgl.system.MemoryStack stack = org.lwjgl.system.MemoryStack.stackPush()) {
-                var bb = com.mojang.blaze3d.buffers.Std140Builder.onStack(stack, 16).putVec4(secs, mode, 0, 0).get();
-                buf = com.mojang.blaze3d.systems.RenderSystem.getDevice().createBuffer(() -> "Paranoia ciel",
-                        com.mojang.blaze3d.buffers.GpuBuffer.USAGE_UNIFORM, bb);
-            }
+            if (equiRing == null) equiRing = new UniformRing("Paranoia ciel", 16);
+            equiRing.begin().putVec4(secs, mode, 0, 0);
+            var buf = equiRing.commit();
             try (var rp = com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder()
                     .createRenderPass(() -> "Paranoia ciel", equi.getColorTextureView(), java.util.OptionalInt.empty())) {
                 rp.setPipeline(equiPipe);
                 rp.setUniform("SkyInfo", buf);
                 rp.draw(0, 3);
             }
-            buf.close();
             equiReady = true;
         } catch (RuntimeException e) {
             equiFailed = true;
