@@ -538,27 +538,30 @@ public final class Media {
         return lastSharedSkin; // envoi en cours
     }
 
-    /** Clé du skin affiché pour chaque joueur : un nouveau skin libère l'ancien. */
-    private static final Map<UUID, String> SKIN_OF = new ConcurrentHashMap<>();
+    /** Skin affiché pour chaque joueur, code validé et clé de cache : un nouveau skin libère l'ancien. */
+    private record Shown(String code, String key) {}
+
+    private static final Map<UUID, Shown> SKIN_OF = new ConcurrentHashMap<>();
     private static final java.util.regex.Pattern SKIN_CODE = java.util.regex.Pattern.compile("u_[0-9a-f]{16,64}");
 
     /**
      * Skin Paranoia d'un autre joueur (code « u_… » de son profil), ou null (réglage, téléchargement en cours,
-     * signalé). Appelé à chaque image pour chaque joueur : skin déjà connu = deux lectures de map, sans regex ni texte.
+     * signalé). Appelé à chaque image pour chaque joueur : un skin déjà vu ne coûte que deux lectures de map.
      */
     public static ClientAsset.Texture remoteSkin(UUID owner, String code) {
         if (!(Settings.otherSkins == 0 || Settings.otherSkins == 1 && Friends.isFriend(owner))) return null;
         if (code == null) return null;
-        String key = SKIN_OF.get(owner);
-        RemoteCape c = key != null && key.endsWith(code) && key.charAt(key.length() - code.length() - 1) == '|' ? REMOTE.get(key) : null;
-        if (c == null) {
+        Shown shown = SKIN_OF.get(owner);
+        String key;
+        if (shown != null && shown.code().equals(code)) key = shown.key();
+        else {
             if (!SKIN_CODE.matcher(code).matches()) return null;
             key = "skin|" + owner + "|" + code;
-            c = REMOTE.get(key);
         }
+        RemoteCape c = REMOTE.get(key);
         if (c == null) {
-            String old = SKIN_OF.put(owner, key);
-            if (old != null && !old.equals(key)) forget(old);
+            Shown old = SKIN_OF.put(owner, new Shown(code, key));
+            if (old != null && !old.key().equals(key)) forget(old.key());
             c = new RemoteCape();
             REMOTE.put(key, c);
             downloadSkin(owner, code.substring(2), key, c);
