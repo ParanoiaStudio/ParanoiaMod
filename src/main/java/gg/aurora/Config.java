@@ -88,7 +88,7 @@ public final class Config {
                 JsonObject op = o.getAsJsonObject("opts");
                 for (String k : op.keySet()) {
                     try {
-                        m.opts.put(k, op.get(k).getAsDouble());
+                        m.opts.put(k.intern(), op.get(k).getAsDouble());
                     } catch (Exception ignored) {
                     }
                 }
