@@ -54,13 +54,12 @@ public class SkyRendererMixin {
         try {
             if (mode == 8) {
                 RenderType user = gg.aurora.render.SkyFx.userType(mc);
-                if (user != null && !gg.aurora.render.SkyFx.drawSphere(mc, true, alpha)) {
+                if (user != null) {
                     var bb = aurora$begin(user);
                     gg.aurora.render.SkyFx.sphereTex(bb, 10f, Math.round(255 * alpha));
                     aurora$end(user, bb);
                 }
             } else if (gg.aurora.render.SkyFx.useTexture()) {
-                if (gg.aurora.render.SkyFx.drawSphere(mc, false, alpha)) return;
                 RenderType type = gg.aurora.render.SkyFx.texType();
                 var bb = aurora$begin(type);
                 gg.aurora.render.SkyFx.sphereTex(bb, 10f, Math.round(255 * alpha));

@@ -82,8 +82,12 @@ public final class Capes {
         /** Texture prête à l'emploi (les officielles doivent d'abord être téléchargées). */
         public boolean ready() {
             if (imported()) {
-                if (!loadImported(this)) return false;
-                Anim a = ANIMS.get(id);
+                if (this != readyImport) {
+                    if (!loadImported(this)) return false;
+                    readyAnim = ANIMS.get(id);
+                    readyImport = this;
+                }
+                Anim a = readyAnim;
                 if (a != null) a.update();
                 return true;
             }
@@ -241,6 +245,7 @@ public final class Capes {
         final int[] ends;
         final DynamicTexture tex;
         int shown;
+        long until;
 
         Anim(NativeImage[] frames, int[] delays, DynamicTexture tex) {
             this.frames = frames;
@@ -251,13 +256,14 @@ public final class Capes {
         }
 
         void update() {
-            if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return;
-            int t = (int) (System.currentTimeMillis() % ends[ends.length - 1]), f = 0;
+            long now = System.currentTimeMillis();
+            if (now < until || !com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) return;
+            int t = (int) (now % ends[ends.length - 1]), f = 0;
             while (ends[f] <= t) f++;
+            until = now - t + ends[f];
             if (f == shown) return;
             shown = f;
-            tex.getPixels().copyFrom(frames[f]);
-            tex.upload();
+            com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().writeToTexture(tex.getTexture(), frames[f]);
         }
 
         void close() {
@@ -266,6 +272,8 @@ public final class Capes {
     }
 
     private static final java.util.Map<String, Anim> ANIMS = new ConcurrentHashMap<>();
+    private static volatile Cape readyImport;
+    private static volatile Anim readyAnim;
 
     /** File picker and decoding off the render thread, then check, crop if needed and select on the game thread. */
     public static void importDialog() {
@@ -534,6 +542,7 @@ public final class Capes {
             gg.aurora.ui.Toasts.push(gg.aurora.ui.Icons.INFO, "Cape not deleted", "The file is in use or protected", false);
             return;
         }
+        readyImport = null;
         Anim old = ANIMS.remove(id);
         if (old != null) old.close();
         Minecraft.getInstance().getTextureManager().release(c.texture());
@@ -561,6 +570,7 @@ public final class Capes {
                 return;
             }
             String id = IMPORTED_PREFIX + slug(slug + ".png");
+            readyImport = null;
             LOADED_IMPORTS.remove(id);
             LOADED_IMPORTS.remove(id + "#tried");
             ASSETS.remove(id);
