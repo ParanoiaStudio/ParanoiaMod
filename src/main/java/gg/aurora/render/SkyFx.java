@@ -2,6 +2,7 @@ package gg.aurora.render;
 
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -199,6 +200,55 @@ public final class SkyFx {
             vc.addVertex(u[i] * r, u[i + 1] * r, u[i + 2] * r).setUv(uv[j], uv[j + 1]).setColor(255, 255, 255, alpha);
         }
     }
+
+    //? if <26.2 {
+    // Sphère texturée gardée sur le GPU, construite une fois : plus de sommets remplis et envoyés à chaque image.
+    private static com.mojang.blaze3d.buffers.GpuBuffer sphereVbo;
+    private static int sphereIndices;
+    private static final org.joml.Vector4f MODULATOR = new org.joml.Vector4f();
+    private static final org.joml.Vector3f NO_OFFSET = new org.joml.Vector3f();
+    private static final org.joml.Matrix4f NO_TEX_MAT = new org.joml.Matrix4f();
+
+    // Image perso si user, sinon ciel précalculé ; l'opacité passe par ColorModulator. false = chemin classique.
+    public static boolean drawSphere(net.minecraft.client.Minecraft mc, boolean user, float alpha) {
+        // un pack de shaders doit voir passer le ciel texturé habituel
+        if (IrisCompat.shaderPackInUse()) return false;
+        texType();
+        if (alpha <= 0) return true;
+        if (sphereVbo == null) {
+            try (var bytes = new com.mojang.blaze3d.vertex.ByteBufferBuilder(32 * 1024)) {
+                var bb = new com.mojang.blaze3d.vertex.BufferBuilder(bytes, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+                sphereTex(bb, 10f, 255);
+                try (var mesh = bb.buildOrThrow()) {
+                    sphereIndices = mesh.drawState().indexCount();
+                    sphereVbo = RenderSystem.getDevice().createBuffer(() -> "Paranoia ciel sphère",
+                            com.mojang.blaze3d.buffers.GpuBuffer.USAGE_VERTEX, mesh.vertexBuffer());
+                }
+            }
+        }
+        var tex = mc.getTextureManager().getTexture(user ? USER_TEX : EQUI_TEX);
+        var transform = RenderSystem.getDynamicUniforms().writeTransform(
+                RenderSystem.getModelViewMatrix(), MODULATOR.set(1, 1, 1, alpha), NO_OFFSET, NO_TEX_MAT);
+        var indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
+        var ib = indices.getBuffer(sphereIndices);
+        var target = net.minecraft.client.renderer.rendertype.OutputTarget.MAIN_TARGET.getRenderTarget();
+        var color = RenderSystem.outputColorTextureOverride != null
+                ? RenderSystem.outputColorTextureOverride : target.getColorTextureView();
+        var depth = !target.useDepth ? null : RenderSystem.outputDepthTextureOverride != null
+                ? RenderSystem.outputDepthTextureOverride : target.getDepthTextureView();
+        try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Paranoia ciel",
+                color, java.util.OptionalInt.empty(), depth, java.util.OptionalDouble.empty())) {
+            pass.setPipeline(texPipe);
+            RenderSystem.bindDefaultUniforms(pass);
+            pass.setUniform("DynamicTransforms", transform);
+            pass.bindTexture("Sampler0", tex.getTextureView(), tex.getSampler());
+            pass.setVertexBuffer(0, sphereVbo);
+            pass.setIndexBuffer(ib, indices.type());
+            pass.drawIndexed(0, 0, sphereIndices, 1);
+        }
+        return true;
+    }
+    //?}
 
     private static final class TargetTexture extends net.minecraft.client.renderer.texture.AbstractTexture {
         TargetTexture(com.mojang.blaze3d.pipeline.TextureTarget t) {

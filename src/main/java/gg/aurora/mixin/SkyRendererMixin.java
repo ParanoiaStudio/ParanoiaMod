@@ -56,13 +56,14 @@ public class SkyRendererMixin {
         try {
             if (mode == 8) {
                 RenderType user = gg.aurora.render.SkyFx.userType(mc);
-                if (user != null) {
+                if (user != null && !gg.aurora.render.SkyFx.drawSphere(mc, true, alpha)) {
                     var bb = aurora$begin(user);
                     gg.aurora.render.SkyFx.sphereTex(bb, 10f, Math.round(255 * alpha));
                     aurora$end(user, bb);
                 }
             } else if (gg.aurora.render.SkyFx.useTexture()) {
-                // pack de shaders : ciel précalculé en texture, dessiné comme un « ciel texturé »
+                // ciel précalculé en texture (cache, ou pack de shaders : dessiné comme un « ciel texturé »)
+                if (gg.aurora.render.SkyFx.drawSphere(mc, false, alpha)) return;
                 RenderType type = gg.aurora.render.SkyFx.texType();
                 var bb = aurora$begin(type);
                 gg.aurora.render.SkyFx.sphereTex(bb, 10f, Math.round(255 * alpha));
@@ -88,8 +89,7 @@ public class SkyRendererMixin {
     private static boolean aurora$skyFailed;
 
     //? if <26.2 {
-    // Tampon à nous : la source de tampons du jeu (enveloppée par ImmediatelyFast) recréait un ensemble
-    // interne à chaque getBuffer du ciel, des centaines de Mo/s sous VulkanMod.
+    // Tampon à nous : via la source du jeu (enveloppée par ImmediatelyFast), le ciel allouait des centaines de Mo/s sous VulkanMod.
     @Unique
     private static com.mojang.blaze3d.vertex.ByteBufferBuilder aurora$skyBytes;
     @Unique
