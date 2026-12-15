@@ -25,7 +25,6 @@ public class BlockEntityDetailMixin {
         var p = be.getBlockPos();
         double dx = p.getX() + 0.5 - cam.x, dy = p.getY() + 0.5 - cam.y, dz = p.getZ() + 0.5 - cam.z;
         double d2 = dx * dx + dy * dy + dz * dz;
-        // Optimizer +++ : coffres, panneaux… au-delà de la distance choisie
         if (opt >= 0 && d2 > opt * opt || CombatModules.DETAIL.enabled && !CombatModules.allowDetail(d2)) cir.setReturnValue(null);
     }
 }

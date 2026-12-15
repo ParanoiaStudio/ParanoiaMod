@@ -110,8 +110,6 @@ public class KeyboardScreen extends Screen {
         this.classic = classic;
     }
 
-    // ===================================================================== actions
-
     /** Une action attribuable : touche du jeu / du client, ou module. */
     private record Action(String name, String group, KeyMapping mapping, Module module) {
         int code() {
@@ -162,8 +160,6 @@ public class KeyboardScreen extends Screen {
         return byCode.getOrDefault(code, List.of());
     }
 
-    // ===================================================================== rendu
-
     private record Hit(float x, float y, float w, float h, Runnable action) {}
 
     private final List<Hit> hits = new ArrayList<>();
@@ -186,13 +182,11 @@ public class KeyboardScreen extends Screen {
         float a = open;
         actions();
 
-        // ---- une seule échelle : le clavier garde sa taille, le panneau prend le reste
         ku = Math.min((width - 48) / 18.4f, (height * 0.46f) / 6.4f);
         float kbW = ku * 18.4f;
         kx = (width - kbW) / 2;
         ky = 34;
 
-        // ---- en-tête : titre, sous-titre, vues, liste classique
         Draw.text(g, "Keyboard", kx, 10, 1.15f, Draw.withAlpha(Theme.TEXT, a));
         String sub = selected < 0 ? "Click a key or press it" : "Type to search an action for " + keyName(selected);
         Draw.text(g, sub, kx + Draw.width("Keyboard", 1.15f) + 10, 13, 0.78f, Draw.withAlpha(Theme.TEXT_MUTED, a));
@@ -219,7 +213,6 @@ public class KeyboardScreen extends Screen {
         viewSeg.draw(g, right - vw, 8, 16, VIEWS, view, mx, my, dt, a);
         pointer |= viewSeg.hovered(mx, my);
 
-        // ---- touches
         String tip = null;
         int tipCount = 0;
         for (K k : KEYS) {
@@ -231,13 +224,11 @@ public class KeyboardScreen extends Screen {
             boolean sel = k.code() == selected;
             boolean faded = view == 1 && n == 0 || view == 2 && n > 0;
             pointer |= hv;
-            // surfaces : libre = ROW, utilisée = un ton plus clair, choisie = accent ; conflit = point rouge
             int top = n == 0 ? Theme.ROW : Draw.lerpColor(Theme.ROW_HOVER, Theme.accent(), 0.12f);
             if (sel) top = Theme.accent();
             if (held) top = Draw.lerpColor(top, 0xFFFFFF, 0.25f);
             if (hv && !sel) top = Draw.lerpColor(top, 0xFFFFFF, 0.06f);
             float ka = (faded ? 0.35f : 1f) * a;
-            // keycap : face + bord bas plus sombre (relief sans lueur)
             Draw.rrect(g, x, y + 1.5f, w, h - 1.5f, 3, Draw.withAlpha(Draw.lerpColor(top, 0x000000, 0.45f), ka));
             Draw.rrect(g, x, y, w, h - 2, 3, Draw.withAlpha(top, ka));
             if (sel) Draw.ring(g, x, y, w, h - 2, 3, Draw.withAlpha(0xFFFFFF, 0.6f * a));
@@ -245,7 +236,6 @@ public class KeyboardScreen extends Screen {
             float sc = Math.min(0.82f, (w - 5) / Math.max(1, Draw.width(name, 1f)));
             int labelCol = sel ? 0xFFFFFF : n == 0 ? Theme.TEXT_DIM : Theme.TEXT;
             Draw.text(g, name, x + 3.5f, y + 3f, sc, Draw.withAlpha(labelCol, ka));
-            // nom de l'action sous le libellé seulement quand la touche est assez haute (sinon l'infobulle suffit)
             if (n > 0 && h >= 24) {
                 String first = bound.get(0).name();
                 float s2 = 0.6f;
@@ -266,7 +256,6 @@ public class KeyboardScreen extends Screen {
             hit(x, y, w, h, () -> selectKey(selected == code ? -1 : code));
         }
 
-        // ---- panneau
         float py = ky + 6.5f * ku + 6, ph = height - py - 8;
         Draw.rrect(g, kx, py, kbW, ph, 8, Draw.withAlpha(Theme.PANEL, 0.96f * a));
         Draw.ring(g, kx, py, kbW, ph, 8, Draw.withAlpha(0xFFFFFF, 0.07f * a));
@@ -340,7 +329,6 @@ public class KeyboardScreen extends Screen {
     private void panel(GuiGraphics g, int mx, int my, float a, float kbW, float py, float ph) {
         float x0 = kx + 12, right = kx + kbW - 12;
         List<Action> bound = on(selected);
-        // ligne 1 : grande touche, état, recherche, filtre
         float ty = py + 8;
         String kn = keyName(selected);
         float bw = Math.max(26, Draw.width(kn, 1.05f) + 14);
@@ -366,7 +354,6 @@ public class KeyboardScreen extends Screen {
         hit(sx, ty + 3, sw, 16, () -> searchFocus = true);
         pointer |= sh;
 
-        // ligne 2 : actions déjà sur la touche, chacune retirable
         float by = ty + 28;
         if (!bound.isEmpty()) {
             Draw.text(g, "On this key", x0, by + 3, 0.72f, Draw.withAlpha(Theme.TEXT_MUTED, a));
@@ -397,7 +384,6 @@ public class KeyboardScreen extends Screen {
             by += 20;
         }
 
-        // liste des actions (résultats)
         List<Action> list = filtered();
         lastList = list;
         cursor = Math.max(0, Math.min(list.size() - 1, cursor));
@@ -420,7 +406,6 @@ public class KeyboardScreen extends Screen {
             Draw.text(g, ac.name(), x0 + 4, y + 4.5f, 0.85f, Draw.withAlpha(Theme.TEXT, a));
             float gx = x0 + 4 + Math.min(190, Draw.width(ac.name(), 0.85f)) + 10;
             Draw.text(g, ac.group(), gx, y + 5.5f, 0.7f, Draw.withAlpha(Theme.TEXT_MUTED, a));
-            // à droite : touche actuelle, puis l'action du clic sur la ligne active
             int code = ac.code();
             String act = here ? "Remove" : active ? (code < 0 ? "Assign" : "Move here") : "";
             float aw = act.isEmpty() ? 0 : Draw.width(act, 0.75f) + 12;
@@ -445,8 +430,6 @@ public class KeyboardScreen extends Screen {
             Draw.text(g, count, right - Draw.width(count, 0.72f), py + ph - 13, 0.72f, Draw.withAlpha(Theme.TEXT_MUTED, a));
         }
     }
-
-    // ===================================================================== utilitaires
 
     private static List<String> wrap(String s, float scale, float w, int max) {
         List<String> out = new ArrayList<>();
@@ -502,7 +485,6 @@ public class KeyboardScreen extends Screen {
             else if (n.contains(q) || a.group().toLowerCase(Locale.ROOT).contains(q)) contains.add(a);
         }
         if (q.isEmpty()) {
-            // sans recherche : ce qui est déjà sur la touche d'abord, puis le reste
             List<Action> here = new ArrayList<>(), rest = new ArrayList<>();
             for (Action a : starts) (a.code() == selected ? here : rest).add(a);
             here.addAll(rest);
@@ -538,8 +520,6 @@ public class KeyboardScreen extends Screen {
             default -> InputConstants.Type.KEYSYM.getOrCreate(code).getDisplayName().getString();
         };
     }
-
-    // ===================================================================== entrées
 
     private void click(float pitch) {
         Sfx.click(pitch);

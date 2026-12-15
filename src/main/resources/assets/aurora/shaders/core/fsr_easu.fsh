@@ -1,13 +1,10 @@
 #version 330
-#ifdef VULKAN // 26.3+ compiles to SPIR-V, which needs explicit locations (matching vanilla's)
+#ifdef VULKAN
 #extension GL_ARB_separate_shader_objects : require
 #define LOC(n) layout(location = n)
 #else
 #define LOC(n)
 #endif
-
-// AMD FidelityFX Super Resolution 1.0 - EASU (Edge Adaptive Spatial Upsampling).
-// Portage GLSL de l algorithme publie par AMD sous licence MIT (Copyright (c) 2021 Advanced Micro Devices, Inc.).
 
 uniform sampler2D InSampler;
 
@@ -64,10 +61,6 @@ void main() {
     pp -= fp;
     ivec2 ip = ivec2(fp);
 
-    //    b c
-    //  e f g h
-    //  i j k l
-    //    n o
     vec3 b = fetchC(ip + ivec2(0, -1)), c = fetchC(ip + ivec2(1, -1));
     vec3 e = fetchC(ip + ivec2(-1, 0)), f = fetchC(ip), g = fetchC(ip + ivec2(1, 0)), h = fetchC(ip + ivec2(2, 0));
     vec3 i = fetchC(ip + ivec2(-1, 1)), j = fetchC(ip + ivec2(0, 1)), k = fetchC(ip + ivec2(1, 1)), l = fetchC(ip + ivec2(2, 1));

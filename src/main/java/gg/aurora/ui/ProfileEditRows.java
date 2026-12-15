@@ -201,7 +201,6 @@ final class ProfileEditRows {
                 grow[i].update(h.dt(), sel ? 1 : on ? 0.5f : 0);
                 float e = grow[i].value, ss = S + 2 * e, ox = gx + S / 2 - ss / 2, oy = gy + S / 2 - ss / 2;
                 if (colors[i] < 0) {
-                    // « par défaut » : pastille vide barrée
                     Draw.ring(g, ox, oy, ss, ss, ss / 2, Draw.withAlpha(0xFFFFFF, 0.5f * a));
                     Draw.centered(g, "/", gx + S / 2, gy + 4, 0.9f, Draw.withAlpha(Theme.TEXT_DIM, a));
                 } else {

@@ -23,8 +23,6 @@ public final class WaypointWorldRenderer {
 
     private static final int FULL_BRIGHT = 0xF000F0;
 
-    // ---- maillage : seules les faces extérieures et les vraies arêtes, pas la grille entre deux blocs voisins
-
     /** Coordinates relative to origin (a block of the zone): floats stay precise far from 0 0 0. */
     record Mesh(BlockPos origin, float[] faces, float[] edges) {}
 
@@ -59,7 +57,7 @@ public final class WaypointWorldRenderer {
                     if (e.getAxis() == d.getAxis()) continue;
                     BlockPos pe = p.relative(e);
                     boolean side = set.contains(pe.asLong()), diag = set.contains(pe.relative(d).asLong());
-                    if (side && !diag) continue; // la face continue à plat sur le voisin : pas d'arête
+                    if (side && !diag) continue;
                     int b = e.getAxis().ordinal(), w = 3 - a - b;
                     int se = e.getAxisDirection().getStep();
                     int[] min = o.clone();
@@ -67,7 +65,6 @@ public final class WaypointWorldRenderer {
                     if (se > 0) min[b] += 1;
                     long key = BlockPos.asLong(min[0] + origin.getX(), min[1] + origin.getY(), min[2] + origin.getZ()) * 3 + w;
                     if (!seenEdges.add(key)) continue;
-                    // décalée vers l'extérieur ; dans un creux (bloc en diagonale) on recule du côté e
                     float[] s0 = {min[0], min[1], min[2]};
                     s0[a] += sa * eps;
                     s0[b] += (diag ? -se : se) * eps;
@@ -94,7 +91,6 @@ public final class WaypointWorldRenderer {
     private static final float[] EA = new float[3], EB = new float[3];
 
     private static void drawMesh(VertexConsumer vc, Matrix4f mat, Vec3 cam, Mesh m, int fill, int line) {
-        // camera → origin in double, then small float offsets
         float cx = (float) (cam.x - m.origin().getX()), cy = (float) (cam.y - m.origin().getY()), cz = (float) (cam.z - m.origin().getZ());
         float[] f = m.faces();
         if ((fill >>> 24) > 0) for (int i = 0; i < f.length; i += 12)
@@ -111,8 +107,6 @@ public final class WaypointWorldRenderer {
             edge(vc, mat, EA, EB, line);
         }
     }
-
-    // ===================================================================== bloc en surbrillance (monde)
 
     private static RenderType fillType, wallType;
 
@@ -133,16 +127,13 @@ public final class WaypointWorldRenderer {
             BlockPos a = ZoneEditor.zoneStart != null ? ZoneEditor.zoneStart : aim, b = confirming ? ZoneEditor.zoneEnd : aim;
             float pulse = 0.5f + 0.5f * (float) Math.sin(System.currentTimeMillis() / 180.0);
             VertexConsumer pv = consumers.getBuffer(wallType);
-            // zone : bleue en cours de visée, verte (plus franche) en attente de confirmation
             int tint = confirming ? 0x34C759 : 0x4DA3FF;
             box(pv, mat, (float) (Math.min(a.getX(), b.getX()) - cam.x) - 0.01f, (float) (Math.min(a.getY(), b.getY()) - cam.y) - 0.01f,
                     (float) (Math.min(a.getZ(), b.getZ()) - cam.z) - 0.01f, (float) (Math.max(a.getX(), b.getX()) + 1 - cam.x) + 0.01f,
                     (float) (Math.max(a.getY(), b.getY()) + 1 - cam.y) + 0.01f, (float) (Math.max(a.getZ(), b.getZ()) + 1 - cam.z) + 0.01f,
                     argbA(tint, (confirming ? 0.12f : 0.08f) + 0.06f * pulse), argbA(confirming ? tint : 0xFFFFFF, 0.9f));
-            // coins posés : cube plein de couleur pour bien voir les deux blocs choisis
             if (ZoneEditor.zoneStart != null) cornerBox(pv, mat, cam, ZoneEditor.zoneStart, 0xFFD43A);
             if (confirming) cornerBox(pv, mat, cam, ZoneEditor.zoneEnd, 0xFFD43A);
-            // bloc visé : contour qui épouse sa forme (dalle, escalier…), tant qu'on choisit un coin
             else blockOutline(pv, mat, cam, mc, aim, argbA(0xFFFFFF, 0.10f + 0.08f * pulse), 0xFFFFFFFF);
         }
         if (ZoneEditor.blockPicking && mc.player != null) {
@@ -153,7 +144,6 @@ public final class WaypointWorldRenderer {
                 if (ZoneEditor.pickMesh == null) ZoneEditor.pickMesh = buildMesh(ZoneEditor.PICKED);
                 drawMesh(pv, mat, cam, ZoneEditor.pickMesh, argbA(0x4DA3FF, 0.16f + 0.06f * pulse), argbA(0xFFFFFF, 0.9f));
             }
-            // bloc visé : vert = sera ajouté, orange = sera retiré, rouge = ne touche pas la sélection
             long ap = aim.asLong();
             int tint = ZoneEditor.PICKED.contains(ap) ? 0xFF9A2E : ZoneEditor.PICKED.isEmpty() || ZoneEditor.touches(ZoneEditor.PICKED, ap) ? 0x34C759 : 0xE8473E;
             blockOutline(pv, mat, cam, mc, aim, argbA(tint, 0.14f + 0.08f * pulse), argbA(tint, 1f));
@@ -226,7 +216,7 @@ public final class WaypointWorldRenderer {
             face(vc, m, x1, y0, z0, x1, y0, z1, x1, y1, z1, x1, y1, z0, fill);
         }
         if ((line >>> 24) > 0) {
-            float[][] c = CORNERS; // render thread only
+            float[][] c = CORNERS;
             for (int i = 0; i < 8; i++) {
                 c[i][0] = i == 1 || i == 2 || i == 5 || i == 6 ? x1 : x0;
                 c[i][1] = i < 4 ? y0 : y1;
@@ -238,7 +228,6 @@ public final class WaypointWorldRenderer {
 
     private static void face(VertexConsumer vc, Matrix4f m, float ax, float ay, float az, float bx, float by, float bz,
                              float cx, float cy, float cz, float dx, float dy, float dz, int col) {
-        // normale · direction vers la caméra (à l'origine) : on retourne la face si elle s'éloigne
         TA.set(bx - ax, by - ay, bz - az);
         TB.set(dx - ax, dy - ay, dz - az);
         TA.cross(TB);
@@ -253,7 +242,6 @@ public final class WaypointWorldRenderer {
         float dist = Math.max(0.5f, TB.length());
         TC.set(TA).cross(TB);
         if (TC.lengthSquared() < 1e-8f) return;
-        // constant on screen up close, then fixed in the world: it thins out with distance, never thickens
         TC.normalize(Math.min(0.0012f * dist, 0.0045f));
         face(vc, m, a[0] - TC.x, a[1] - TC.y, a[2] - TC.z, a[0] + TC.x, a[1] + TC.y, a[2] + TC.z,
                 b[0] + TC.x, b[1] + TC.y, b[2] + TC.z, b[0] - TC.x, b[1] - TC.y, b[2] - TC.z, col);

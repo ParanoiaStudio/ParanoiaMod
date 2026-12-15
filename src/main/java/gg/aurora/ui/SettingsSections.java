@@ -88,7 +88,6 @@ public final class SettingsSections {
                 new Rows.Info("FSR 1.0", Upscaler::fsrStatus),
                 new Rows.Info("DLSS", Upscaler::dlssStatus),
                 new Rows.Info("FSR 2 / 3", "Impossible on Minecraft Java (motion vectors required)"),
-                // réglages JVM repris de OneLauncher (voir JvmTuning)
                 group("Java"),
                 new Rows.Info("Java", gg.aurora.JvmTuning::summary),
                 new Rows.Info("JVM options", gg.aurora.JvmTuning::status),

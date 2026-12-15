@@ -48,25 +48,22 @@ public final class Occlusion {
         Vec3 cam = mc.gameRenderer.getMainCamera().position();
         double cx = Math.max(x0, Math.min(cam.x, x1)), cy = Math.max(y0, Math.min(cam.y, y1)), cz = Math.max(z0, Math.min(cam.z, z1));
         double d2 = (cx - cam.x) * (cx - cam.x) + (cy - cam.y) * (cy - cam.y) + (cz - cam.z) * (cz - cam.z);
-        if (d2 < 6 * 6) return true; // tout près : toujours visible (pas de clignotement)
+        if (d2 < 6 * 6) return true;
         long c = CACHE.getOrDefault(key, Long.MIN_VALUE);
         if (c != Long.MIN_VALUE && now - (c >> 1) < RECHECK_TICKS) return (c & 1) != 0;
-        if (budget <= 0) return c == Long.MIN_VALUE || (c & 1) != 0; // pas le temps ce tour : dernier résultat
+        if (budget <= 0) return c == Long.MIN_VALUE || (c & 1) != 0;
         budget--;
         boolean vis = test(level, cam, x0, y0, z0, x1, y1, z1);
-        // caché -> visible immédiatement ; visible -> caché seulement si confirmé (évite le scintillement)
         if (!vis && c != Long.MIN_VALUE && (c & 1) != 0 && now - (c >> 1) < RECHECK_TICKS * 2) vis = true;
         CACHE.put(key, (now << 1) | (vis ? 1 : 0));
         return vis;
     }
 
     private static boolean test(Level level, Vec3 cam, double x0, double y0, double z0, double x1, double y1, double z1) {
-        // caméra dans un bloc opaque (spectateur…) : on ne sait pas, on affiche
         POS.set(Math.floor(cam.x), Math.floor(cam.y), Math.floor(cam.z));
         if (level.getBlockState(POS).isSolidRender()) return true;
         double mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
         if (ray(level, cam, mx, my, mz)) return true;
-        // coins légèrement rentrés (un coin pile sur un bloc serait toujours « caché »)
         double ex = (x1 - x0) * 0.45, ey = (y1 - y0) * 0.45, ez = (z1 - z0) * 0.45;
         for (int i = 0; i < 8; i++) {
             if (ray(level, cam, mx + ((i & 1) == 0 ? -ex : ex), my + ((i & 2) == 0 ? -ey : ey), mz + ((i & 4) == 0 ? -ez : ez))) return true;
@@ -102,7 +99,7 @@ public final class Occlusion {
                 z += sz;
                 tmz += tdz;
             }
-            if (x == ex && y == ey && z == ez) return true; // la case de la cible ne cache pas la cible
+            if (x == ex && y == ey && z == ez) return true;
             POS.set(x, y, z);
             if (level.getBlockState(POS).isSolidRender()) return false;
         }

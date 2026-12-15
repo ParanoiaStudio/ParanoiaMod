@@ -47,7 +47,6 @@ public class MiniSkinScreen extends SubScreen {
     private float yaw = 25, yawVel;
     private boolean turning;
     private double lastDragX;
-    // géométrie (calculée au rendu, réutilisée pour les clics)
     private float cardX, cardY, cardW, cardH, colX, colW, slotY, slotSize, slotGap, cycleY;
 
     public MiniSkinScreen(Screen parent) {
@@ -106,14 +105,12 @@ public class MiniSkinScreen extends SubScreen {
     protected void renderPage(GuiGraphics g, int mx, int my, float a) {
         Draw.centered(g, "Mini skin", wx + ww / 2, wy + 11, 1.1f, Draw.withAlpha(Theme.TEXT, a));
 
-        // ---- aperçu
         cardX = wx + 10;
         cardY = wy + 34;
         cardW = Math.min(150, ww * 0.33f);
         cardH = wh - 44;
         Draw.glass(g, cardX, cardY, cardW, cardH, 8, Draw.withAlpha(Theme.ROW, 0.9f * a), Draw.withAlpha(0xFFFFFF, 0.14f * a));
         if (!turning) {
-            // reprend doucement sa rotation lente quand on lâche
             yawVel += (14 - yawVel) * Math.min(1, dt * 2);
             yaw += yawVel * dt;
         }
@@ -131,13 +128,11 @@ public class MiniSkinScreen extends SubScreen {
                 Draw.withAlpha(missing ? 0xFF7A7A : Theme.TEXT_DIM, a));
         if (inside(mx, my, cardX, cardY, cardW, cardH - 30) && mini != null) pointer = true;
 
-        // ---- réglages
         colX = cardX + cardW + 8;
         colW = wx + ww - 10 - colX;
         float panelH = 100;
         panel.render(g, colX - 6, cardY - 6, colW + 12, panelH, mx, my, a);
 
-        // ---- inventaire
         float y = cardY + panelH - 2;
         Draw.text(g, "INVENTORY", colX + 2, y, 0.68f, Draw.withAlpha(Theme.TEXT_DIM, a));
         String note = "Gear and cosmetics: on your screen only";
@@ -164,7 +159,6 @@ public class MiniSkinScreen extends SubScreen {
                 g.pose().scale(k, k);
                 g.renderItem(st, 0, 0);
                 g.pose().popMatrix();
-                // croix : vider l'emplacement
                 boolean xh = inside(mx, my, sx + slotSize - 10, slotY, 10, 10);
                 if (hv) {
                     Draw.rrect(g, sx + slotSize - 10, slotY, 10, 10, 5, Draw.withAlpha(xh ? 0xD0384A : 0x0A0A0A, 0.92f * a));
@@ -174,7 +168,6 @@ public class MiniSkinScreen extends SubScreen {
             Draw.centered(g, s.label(), sx + slotSize / 2, slotY + slotSize + 3, 0.62f, Draw.withAlpha(Theme.TEXT_DIM, a));
         }
 
-        // ---- cosmétiques
         y = slotY + slotSize + 15;
         Draw.text(g, "COSMETICS", colX + 2, y, 0.68f, Draw.withAlpha(Theme.TEXT_DIM, a));
         cycleY = y + 10;
@@ -214,7 +207,6 @@ public class MiniSkinScreen extends SubScreen {
             as.scoreText = null;
             as.ageInTicks = time() * 20;
             as.walkAnimationSpeed = 0;
-            // le modèle garde sa taille de mini : on cadre sur sa vraie hauteur (la tête agrandie dépasse)
             tall = (1.8f + 0.5f * ((float) Settings.miniHead - 1)) * as.scale;
         }
         Quaternionf rot = new Quaternionf().rotateZ((float) Math.PI);
@@ -226,7 +218,7 @@ public class MiniSkinScreen extends SubScreen {
 
     private void changed() {
         Config.save();
-        gg.aurora.nametag.NametagSync.markDirty(); // les amis voient la taille, la tête et l'équipement du mini
+        gg.aurora.nametag.NametagSync.markDirty();
         NametagSync.markDirty();
     }
 
@@ -261,7 +253,6 @@ public class MiniSkinScreen extends SubScreen {
             Cycle c = cycles.get(i);
             float cx = colX + (i % 2) * (cw + 6), cy = cycleY + (i / 2) * 26;
             if (!inside(mx, my, cx, cy, cw, 22)) continue;
-            // ordre : aucun, puis chaque choix ; la moitié gauche recule, la droite avance
             int n = c.options().size() + 1, at = 0;
             for (int k = 0; k < c.options().size(); k++) if (c.options().get(k)[0].equals(c.get().get())) at = k + 1;
             at = Math.floorMod(at + (mx < cx + 44 + 14 ? -1 : 1), n);

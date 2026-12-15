@@ -36,7 +36,6 @@ final class PreviewBuffers implements MultiBufferSource {
         pending.clear();
     }
 
-    // vertex: pos(3) colour(1) uv(2) uv1(2) uv2(2) normal(3) + mask of the attributes set
     private static final class Recorder implements VertexConsumer {
         private static final int STRIDE = 14, MASK = 13, COLOR = 1, UV = 2, UV1 = 4, UV2 = 8, NORMAL = 16;
         private float[] d = new float[STRIDE * 64];

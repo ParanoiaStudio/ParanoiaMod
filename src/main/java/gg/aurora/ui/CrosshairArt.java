@@ -104,7 +104,6 @@ public final class CrosshairArt {
         try (InputStream in = Files.newInputStream(f); NativeImage img = NativeImage.read(in)) {
             int n = img.getWidth();
             if (n != img.getHeight() || n < 8 || n > 64) return null;
-            // ancien dessin pair : on retire la 1re ligne et la 1re colonne, l'ancien repère (case n/2) devient le centre
             int o = n % 2 == 0 ? 1 : 0, m = n - o;
             int[] p = new int[m * m];
             for (int y = 0; y < m; y++) for (int x = 0; x < m; x++) p[y * m + x] = img.getPixel(x + o, y + o);

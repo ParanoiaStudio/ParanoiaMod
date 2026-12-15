@@ -100,7 +100,6 @@ public final class Projector {
         float dx = s[0] - mx, dy = s[1] - my;
         if (!front && Math.abs(dx) < 1e-3f && Math.abs(dy) < 1e-3f) dy = 1;
         if (!front) {
-            // behind: on the left or right edge (never the bottom, where the hotbar is)
             float len = (float) Math.hypot(dx, dy);
             dy = Math.max(-0.5f, Math.min(0.5f, dy / len)) * hh(inset) / Math.max(1, mx - inset);
             dx = dx < 0 ? -1 : 1;

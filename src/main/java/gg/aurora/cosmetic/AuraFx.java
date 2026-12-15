@@ -76,7 +76,6 @@ public final class AuraFx {
     private static void draw(VertexConsumer vc, Matrix4f m, Vector3f right, Vector3f up, Style st, float px, float py, float pz,
                              float time, int seed, boolean far, boolean crouch) {
         float height = crouch ? 1.55f : 1.9f;
-        // halo diffus autour du corps, qui respire
         float breathe = 0.75f + 0.25f * Mesh.sin(time * 1.3f + seed);
         sprite(vc, m, right, up, px, py + height * 0.5f, pz, 1.35f, st.edge(), 0.07f * breathe);
 
@@ -93,7 +92,6 @@ public final class AuraFx {
                 float a = life * (float) Math.pow(tk, 1.6);
                 float size = core(st.kind()) * (0.45f + 0.55f * tk) * (0.8f + 0.4f * r5);
                 int col = lerp(st.edge(), st.core(), tk * tk);
-                // cœur lumineux + halo coloré
                 sprite(vc, m, right, up, px + pos.x, py + pos.y, pz + pos.z, size, col, 0.95f * a);
                 if (k == 0) sprite(vc, m, right, up, px + pos.x, py + pos.y, pz + pos.z, size * 3.2f, st.edge(), 0.22f * a);
             }
@@ -116,7 +114,6 @@ public final class AuraFx {
         float wob = (float) (Mesh.sin(t * (1.7 + r3) + r1 * 20) * 0.08 + Mesh.sin(t * (2.9 + r4) + r2 * 30) * 0.05);
         switch (kind) {
             case EMBER -> {
-                // monte vite en tremblant, s'éteint en haut
                 float life = frac(r4 + t * (0.35f + 0.3f * r2));
                 double a = r1 * Math.PI * 2 + t * 0.6 * dir + life * 2.5 * dir;
                 float rad = 0.35f + 0.45f * r3 + life * 0.35f;
@@ -125,7 +122,6 @@ public final class AuraFx {
                 return Mesh.sin(Math.PI * life) * flick;
             }
             case FROST -> {
-                // flocons en hélice lente, montent et redescendent
                 double a = r1 * Math.PI * 2 + t * (0.35 + 0.4 * r2) * dir;
                 float rad = 0.6f + 0.35f * r3 + 0.1f * Mesh.sin(t * 0.8 + r4 * 6);
                 float h = H * (0.5f + 0.48f * Mesh.sin(t * (0.25 + 0.3 * r4) + r5 * 6.28));
@@ -133,7 +129,6 @@ public final class AuraFx {
                 return 0.55f + 0.45f * (float) Math.max(0, Mesh.sin(t * 3 + r5 * 50));
             }
             case SPIRIT -> {
-                // esprits qui serpentent autour du corps à différentes hauteurs, longues traînées
                 double a = r1 * Math.PI * 2 + t * (0.9 + 0.7 * r2) * dir;
                 float rad = 0.55f + 0.3f * r3 + 0.15f * Mesh.sin(t * (1.1 + r4) + r5 * 9);
                 float h = H * (0.15f + 0.8f * (0.5f + 0.5f * Mesh.sin(t * (0.45 + 0.5 * r4) + r1 * 12)));
@@ -141,7 +136,6 @@ public final class AuraFx {
                 return 0.9f;
             }
             case VOID -> {
-                // aspiré en spirale vers le cœur du joueur, réapparaît au loin
                 float life = frac(r4 + t * (0.22f + 0.18f * r2));
                 double a = r1 * Math.PI * 2 + life * 5.5 * dir + t * 0.3;
                 float rad = 0.12f + (1 - life) * (1.0f + 0.4f * r3);
@@ -150,7 +144,6 @@ public final class AuraFx {
                 return Mesh.sin(Math.PI * Math.min(1, life * 1.2f)) * (life < 0.95f ? 1 : 0);
             }
             case STARS -> {
-                // étoiles posées sur une coquille autour du joueur, qui scintillent et dérivent
                 double a = r1 * Math.PI * 2 + t * 0.12 * dir;
                 float rad = 0.75f + 0.5f * r3;
                 float h = -0.1f + (H + 0.5f) * r4 + 0.1f * Mesh.sin(t * 0.7 + r5 * 6);
@@ -159,7 +152,6 @@ public final class AuraFx {
                 return Math.max(0, tw) * Math.max(0, tw);
             }
             default -> {
-                // cœurs qui flottent vers le haut en se balançant
                 float life = frac(r4 + t * (0.12f + 0.08f * r2));
                 double a = r1 * Math.PI * 2 + t * 0.2 * dir;
                 float rad = 0.5f + 0.4f * r3;

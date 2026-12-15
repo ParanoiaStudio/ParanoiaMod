@@ -70,7 +70,6 @@ public final class Live {
         nextPoll = now + 1500;
         List<UUID> ids = new ArrayList<>();
         for (Player p : mc.level.players()) {
-            // 160 blocks: pings are useful far away (typing bubbles only show up close anyway)
             if (p == mc.player || p.distanceToSqr(mc.player) > 160 * 160) continue;
             if (NametagSync.profile(p.getUUID()) != null) ids.add(p.getUUID());
         }
@@ -101,14 +100,11 @@ public final class Live {
                     }
                 }
             } catch (Exception ignored) {
-                // hors ligne : pas d'état
             } finally {
                 polling = false;
             }
         });
     }
-
-    // ---------------------------------------------------------------- bulle « en train d'écrire »
 
     private static final Identifier WHITE = Identifier.fromNamespaceAndPath("aurora", "textures/cosmetic/white.png");
     private static final Identifier GLOW = Identifier.fromNamespaceAndPath("aurora", "textures/ui/glow.png");

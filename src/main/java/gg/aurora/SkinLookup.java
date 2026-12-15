@@ -161,7 +161,6 @@ public final class SkinLookup {
         if (!validName(n)) return null;
         String key = n.toLowerCase(Locale.ROOT);
         Player p = PLAYERS.get(key);
-        // une erreur réseau se retente après 10 s
         if (p != null && !(p.state == State.ERROR && System.currentTimeMillis() - p.at > 10_000)) return p;
         if (PLAYERS.size() > 48) PLAYERS.clear();
         Player fresh = new Player();
@@ -225,7 +224,6 @@ public final class SkinLookup {
         History h = HISTORIES.get(key);
         long age = h == null ? 0 : System.currentTimeMillis() - h.at;
         if (h != null && h.state == State.FOUND && age >= 10 * 60_000) {
-            // périmé : on garde l'ancien à l'écran pendant que le nouveau arrive
             if (!h.refreshing) {
                 h.refreshing = true;
                 CompletableFuture.runAsync(() -> {
@@ -251,7 +249,6 @@ public final class SkinLookup {
             h.state = State.ERROR;
             return;
         }
-        // un même skin peut venir des deux sites : on le reconnaît à ses pixels, et on garde les dates les plus larges
         Map<String, Past> byPixels = new java.util.LinkedHashMap<>();
         List<Past> all = new ArrayList<>();
         if (laby != null) all.addAll(laby);

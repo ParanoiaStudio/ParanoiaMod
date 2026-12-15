@@ -16,8 +16,6 @@ import java.util.Locale;
 public final class ClientModules {
     private ClientModules() {}
 
-    // ===================================================================== Mode stream
-
     public static final Module STREAM = Modules.register(new Module("stream_mode", "Stream mode", Category.MISC, Icons.EYE, false))
             .withSettings(() -> List.of(
                     new Rows.Info("Mask", "Server IP, coordinates (HUD, F3, deaths), private messages"),
@@ -52,8 +50,6 @@ public final class ClientModules {
         Draw.text(g, t, x + 10, y + 2.6f, 0.62f, 0xCCFFFFFF);
     }
 
-    // ===================================================================== Chat amélioré
-
     public static final String[] TIME_FORMATS = {"HH:mm", "HH:mm:ss", "h:mm a"};
 
     public static final Module CHAT = Modules.register(new Module("chat_plus", "Better chat", Category.MISC, Icons.LIST, true))
@@ -70,8 +66,6 @@ public final class ClientModules {
                             v -> ClientModules.CHAT.set("tabs", v)),
                     new Rows.Toggle("Player heads", "Small head next to each message", () -> ClientModules.CHAT.flag("heads", true),
                             v -> ClientModules.CHAT.set("heads", v))));
-
-    // ===================================================================== Animations 1.7
 
     public static final Module OLD_ANIM = Modules.register(new Module("old_animations", "Animations 1.7", Category.VISUALS, Icons.SWORD, false))
             .withSettings(() -> List.of(
@@ -95,11 +89,9 @@ public final class ClientModules {
     /** Blocage 1.7 : épée en main et clic droit enfoncé. */
     public static boolean swordBlocking(net.minecraft.world.entity.LivingEntity p, net.minecraft.world.item.ItemStack stack) {
         if (!OLD_ANIM.enabled || !OLD_ANIM.flag("block", true) || p != Minecraft.getInstance().player) return false;
-        if (p.swinging && !OLD_ANIM.flag("blockhit", true)) return false; // blockhit off: the swing drops the guard
+        if (p.swinging && !OLD_ANIM.flag("blockhit", true)) return false;
         return stack.is(net.minecraft.tags.ItemTags.SWORDS) && Minecraft.getInstance().options.keyUse.isDown() && Minecraft.getInstance().screen == null;
     }
-
-    // ===================================================================== Traînée
 
     public static final String[] TRAIL_STYLES = {"Ribbon", "Double ribbon", "Comet", "Smoke"};
     public static final String[] TRAIL_IDS = {"ribbon", "double", "comet", "smoke"};
@@ -155,8 +147,6 @@ public final class ClientModules {
         }
         return null;
     }
-
-    // ===================================================================== Animation du totem
 
     public static final String[] TOTEM_MODES = {"Vanilla tuned", "Subtle", "Hidden"};
 

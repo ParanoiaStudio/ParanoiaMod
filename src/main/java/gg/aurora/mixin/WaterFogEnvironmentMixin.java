@@ -18,7 +18,6 @@ public class WaterFogEnvironmentMixin {
     private void aurora$clear(FogData data, Camera camera, ClientLevel level, float renderDistance, DeltaTracker delta, CallbackInfo ci) {
         float k = WorldModules.waterClarity();
         if (k <= 0) return;
-        // data.renderDistance* are only filled after this call: use the argument
         data.environmentalStart += (renderDistance * 0.9f - data.environmentalStart) * k;
         data.environmentalEnd += (renderDistance - data.environmentalEnd) * k;
         data.skyEnd += (renderDistance - data.skyEnd) * k;

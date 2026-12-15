@@ -83,8 +83,6 @@ public final class PerfModules {
     }
 
     public static void tick(Minecraft mc) {
-        // Boost Fort ou plus : cosmétiques légers. Les effets activés par le joueur (ciel, filtres…) restent :
-        // seul le mode adaptatif peut les mettre en pause, si le joueur l'a demandé
         int floor = mc.level != null && gg.aurora.Boost.active && gg.aurora.Boost.appliedLevel >= 1 ? 1 : 0;
         while (step < floor) stepUp();
         if (!ADAPTIVE.enabled || mc.level == null) {
@@ -96,7 +94,7 @@ public final class PerfModules {
         if (now - lastCheck < 500) return;
         lastCheck = now;
         int fps = mc.getFps(), target = (int) ADAPTIVE.opt("target", 144);
-        if (mc.screen != null) return; // les menus faussent la mesure
+        if (mc.screen != null) return;
         if (fps < target * 0.9f) {
             highSince = 0;
             if (lowSince == 0) lowSince = now;
@@ -137,7 +135,6 @@ public final class PerfModules {
                     names.add(m.name);
                 }
             }
-            // never silent: the player must know why an effect went away
             if (!names.isEmpty()) gg.aurora.ui.Toasts.push(Icons.GAUGE, "Adaptive mode", "Low FPS: " + String.join(", ", names) + " paused", false);
         }
     }

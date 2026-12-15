@@ -61,8 +61,6 @@ public final class Media {
         }
     }
 
-    // ===================================================================== capes importées : envoi
-
     /** Fichier de cape déjà envoyé : « nom|date de modification » -> code « u_empreinte ». */
     private static final Map<String, String> SHARED = new ConcurrentHashMap<>();
     private static final java.util.Set<String> UPLOADING = ConcurrentHashMap.newKeySet();
@@ -94,7 +92,6 @@ public final class Media {
                 } catch (Exception e) {
                     Aurora.LOGGER.warn("Cape share failed: {}", e.toString());
                 }
-                // an error is retried at the next profile publication, not in a loop
                 if (!SHARED.containsKey(key)) EXEC.execute(() -> {
                     try {
                         Thread.sleep(60_000);
@@ -127,7 +124,6 @@ public final class Media {
                 int[] out = new int[width * fh * keep];
                 int[] outDelays = new int[keep];
                 for (int f = 0; f < keep; f++) {
-                    // images réparties régulièrement ; chaque image gardée dure le temps de celles qu'elle remplace
                     int from = (int) ((long) f * n / keep), to = (int) ((long) (f + 1) * n / keep);
                     int[] frame = java.util.Arrays.copyOfRange(px, from * w * frameH, (from + 1) * w * frameH);
                     int[] small = width == w ? frame : CapeImport.sample(frame, w, frameH, 0, 0, w, frameH, width, fh);
@@ -149,8 +145,6 @@ public final class Media {
                 }
                 var o = new com.google.gson.Gson().fromJson(r.body(), com.google.gson.JsonObject.class);
                 String hash = o != null && o.has("hash") ? o.get("hash").getAsString() : null;
-                // animated: the front goes too, as a GIF with every frame; the players who see the cape rebuild it
-                // from that at full speed (the PNG above stays for older versions of the mod)
                 if (hash != null && n > 1) uploadFace(px, w, delays);
                 return hash;
             }
@@ -169,7 +163,6 @@ public final class Media {
                     .POST(HttpRequest.BodyPublishers.ofByteArray(gif)).build(), HttpResponse.BodyHandlers.ofString());
             if (r.statusCode() != 200) Aurora.LOGGER.warn("Cape GIF refused ({})", r.statusCode());
         } catch (Exception e) {
-            // the PNG is there: others still see the cape, only less smooth
             Aurora.LOGGER.warn("Cape GIF not sent: {}", e.toString());
         }
     }
@@ -184,13 +177,10 @@ public final class Media {
         if (r.statusCode() != 200 || b.length > FACE_MAX || b.length < 6 || b[0] != 'G' || b[1] != 'I' || b[2] != 'F') return null;
         CapeImport.Frames face = CapeImport.decodeGif(b);
         if (face.argb().size() < 2) return null;
-        // same scale as on the owner's screen (sharp), never beyond what the GIF holds; long animations a bit smaller
         int n = face.argb().size();
         int k = Math.max(2, Math.min(n > 100 ? 3 : CapeImport.scaleFor(n), face.w() / 10));
         return CapeImport.build(face, 0, 0, face.w(), face.h(), k);
     }
-
-    // ===================================================================== capes importées : affichage chez les autres
 
     private static final class RemoteCape {
         ClientAsset.Texture asset;
@@ -255,7 +245,6 @@ public final class Media {
         EXEC.execute(() -> {
             try {
                 String raw = owner.toString().replace("-", "");
-                // first the GIF front (every frame, at its own speed), built here; the PNG strip otherwise
                 CapeImport.Frames built = null;
                 try {
                     built = remoteFace(raw);
@@ -335,8 +324,6 @@ public final class Media {
         });
     }
 
-    // ===================================================================== boucliers importés
-
     /** Bouclier déjà envoyé : « fichier|date de modification » -> code « u_empreinte ». */
     private static final Map<String, String> SHARED_SHIELDS = new ConcurrentHashMap<>();
     private static final int SHIELD_MAX = 1024 * 1024, SHIELD_SIDE = 352;
@@ -399,7 +386,6 @@ public final class Media {
             body = GifEncoder.fit(faces, SHIELD_SIDE, SHIELD_MAX);
             type = "image/gif";
         } else {
-            // a still front: 192 x 352 at most, sharp (nearest) so the receiver gets the same pixels
             int fw = Math.min(faces.w(), 192), fh = Math.round(fw * 22 / 12f);
             int[] face = fw == faces.w() ? faces.argb().get(0) : CapeImport.sample(faces.argb().get(0), faces.w(), faces.h(), 0, 0, faces.w(), faces.h(), fw, fh);
             body = png(fw, fh, face);
@@ -483,8 +469,6 @@ public final class Media {
         });
     }
 
-    // ===================================================================== skins Paranoia
-
     /** Skin déjà envoyé : « nom|date de modification » -> code « u_empreinte ». */
     private static final Map<String, String> SHARED_SKINS = new ConcurrentHashMap<>();
     /** Dernier code publié : gardé pendant l'envoi d'un nouveau skin, pour ne pas montrer le skin Mojang entre-temps. */
@@ -535,30 +519,33 @@ public final class Media {
                 });
             });
         }
-        return lastSharedSkin; // envoi en cours
+        return lastSharedSkin;
     }
 
-    /** Clé du skin affiché pour chaque joueur : un nouveau skin libère l'ancien. */
-    private static final Map<UUID, String> SKIN_OF = new ConcurrentHashMap<>();
+    /** Skin affiché pour chaque joueur, code validé et clé de cache : un nouveau skin libère l'ancien. */
+    private record Shown(String code, String key) {}
+
+    private static final Map<UUID, Shown> SKIN_OF = new ConcurrentHashMap<>();
     private static final java.util.regex.Pattern SKIN_CODE = java.util.regex.Pattern.compile("u_[0-9a-f]{16,64}");
 
     /**
      * Skin Paranoia d'un autre joueur (code « u_… » de son profil), ou null (réglage, téléchargement en cours,
-     * signalé). Appelé à chaque image pour chaque joueur : skin déjà connu = deux lectures de map, sans regex ni texte.
+     * signalé). Appelé à chaque image pour chaque joueur : un skin déjà vu ne coûte que deux lectures de map.
      */
     public static ClientAsset.Texture remoteSkin(UUID owner, String code) {
         if (!(Settings.otherSkins == 0 || Settings.otherSkins == 1 && Friends.isFriend(owner))) return null;
         if (code == null) return null;
-        String key = SKIN_OF.get(owner);
-        RemoteCape c = key != null && key.endsWith(code) && key.charAt(key.length() - code.length() - 1) == '|' ? REMOTE.get(key) : null;
-        if (c == null) {
+        Shown shown = SKIN_OF.get(owner);
+        String key;
+        if (shown != null && shown.code().equals(code)) key = shown.key();
+        else {
             if (!SKIN_CODE.matcher(code).matches()) return null;
             key = "skin|" + owner + "|" + code;
-            c = REMOTE.get(key);
         }
+        RemoteCape c = REMOTE.get(key);
         if (c == null) {
-            String old = SKIN_OF.put(owner, key);
-            if (old != null && !old.equals(key)) forget(old);
+            Shown old = SKIN_OF.put(owner, new Shown(code, key));
+            if (old != null && !old.key().equals(key)) forget(old.key());
             c = new RemoteCape();
             REMOTE.put(key, c);
             downloadSkin(owner, code.substring(2), key, c);
@@ -603,7 +590,7 @@ public final class Media {
                 }
                 Skins.opaque(img);
                 if (REMOTE.get(key) != c) {
-                    img.close(); // le joueur a changé de skin entre-temps
+                    img.close();
                     return;
                 }
                 show(raw, key, c, img, null, null);
@@ -615,8 +602,6 @@ public final class Media {
             }
         });
     }
-
-    // ===================================================================== images en message privé
 
     /** Image de message : une texture par image (GIF animé) et leurs délais en ms. */
     public record Image(Identifier texture, int w, int h, boolean failed, List<Identifier> frames, int[] delays) {
@@ -698,7 +683,7 @@ public final class Media {
             int[] px = f.argb().get(i);
             for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) img.setPixel(x, y, px[y * w + x]);
             imgs.add(img);
-            delays[i] = f.delays()[i]; // déjà en ms (CapeImport)
+            delays[i] = f.delays()[i];
         }
         Minecraft.getInstance().execute(() -> {
             List<Identifier> ids = new java.util.ArrayList<>();
@@ -720,7 +705,6 @@ public final class Media {
         EXEC.execute(() -> {
             String err = null;
             try {
-                // trop lourd ou trop grand : ré-encodé plus petit, toujours animé (jamais aplati en image fixe)
                 byte[] gif = gifIn;
                 if (gif == null || gif.length > IMAGE_MAX || frames.w() > 1024 || frames.h() > 1024) gif = GifEncoder.fit(frames, 1024, IMAGE_MAX);
                 if (gif == null) {
@@ -804,7 +788,6 @@ public final class Media {
                 }
                 byte[] bytes = png(tw, th, px);
                 if (bytes.length > IMAGE_MAX) {
-                    // photo très détaillée : moitié de la taille
                     int hw = Math.max(1, tw / 2), hh = Math.max(1, th / 2);
                     px = CapeImport.sample(px, tw, th, 0, 0, tw, th, hw, hh);
                     tw = hw;
@@ -819,7 +802,6 @@ public final class Media {
                     err = o != null && o.has("message") ? o.get("message").getAsString() : "Picture not sent (" + r.statusCode() + ")";
                 } else {
                     String id = o.get("id").getAsString();
-                    // already on this PC: no need to download my own picture back
                     try (var in = new java.io.ByteArrayInputStream(bytes)) {
                         register(id, NativeImage.read(in));
                     }
@@ -918,7 +900,6 @@ public final class Media {
                             out[y * w + x] = a << 24 | r << 16 | g << 8 | b;
                         }
                     }
-                    // most programs leave the alpha byte at 0 for an opaque picture
                     if (!anyAlpha) for (int i = 0; i < out.length; i++) out[i] |= 0xFF000000;
                     return new CapeImport.Frames(w, h, List.of(out), new int[]{100});
                 } finally {

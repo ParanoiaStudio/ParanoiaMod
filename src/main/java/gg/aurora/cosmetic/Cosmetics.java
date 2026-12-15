@@ -54,7 +54,6 @@ public final class Cosmetics {
             new Item(Type.HALO, "or", "Halo", Capes.Rarity.EPIC, 0xFFD65E, null),
             new Item(Type.HALO, "paranoia", "Paranoia crown", Capes.Rarity.LEGENDARY, 0xB08CFF, null),
             new Item(Type.HALO, "givre", "Frost crown", Capes.Rarity.EPIC, 0x8CDCFF, null),
-            // chapeaux : portés à la place du halo (même emplacement « Tête », synchronisés pareil)
             new Item(Type.HALO, "hat_lunettes", "Neon glasses", Capes.Rarity.EPIC, 0xF4F2FF, null),
             new Item(Type.HALO, "hat_couronne", "Royal crown", Capes.Rarity.LEGENDARY, 0xF2C14E, null),
             new Item(Type.HALO, "hat_pharaon", "Pharaoh headdress", Capes.Rarity.LEGENDARY, 0x2E62C9, null),
@@ -206,7 +205,6 @@ public final class Cosmetics {
             return find(t, selected(t));
         }
         if (!Settings.showOthers) return null;
-        // budget : seuls les joueurs les plus proches gardent leurs cosmétiques 3D (la cape reste, elle est vanilla)
         if (!detailed(p.getId())) return null;
         NametagSync.Profile prof = NametagSync.profile(id);
         if (t == Type.PET && prof != null && prof.pet() != null && prof.pet().startsWith("skin_")) return find(Type.PET, "mini_skin");

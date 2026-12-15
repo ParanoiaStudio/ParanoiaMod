@@ -26,7 +26,7 @@ public class SkyFogMixin {
 
     @Inject(method = "computeFogColor", at = @At("RETURN"))
     //? if >=26.2 {
-    /*// 26.2+ : la couleur est écrite dans le vecteur passé en paramètre
+    /*
     private void aurora$skyFog(Camera camera, float pt, ClientLevel level, int renderDistance, float darken, Vector4f c,
                                org.spongepowered.asm.mixin.injection.callback.CallbackInfo cir) {
     *///?} else {

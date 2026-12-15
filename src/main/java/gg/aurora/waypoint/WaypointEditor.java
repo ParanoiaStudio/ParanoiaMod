@@ -40,10 +40,8 @@ final class WaypointEditor {
 
     /** Delete confirmation pending (2nd screen.click). */
     long confirmDeleteUntil, confirmMergeUntil;
-    // ---- editor: share bar open
     boolean sharing;
     String shareTo = "";
-    // ---- editor: fallback scroll when the card is taller than the panel (zone + highlight on a small GUI scale)
     float cardScroll, cardMax;
     /** 0 = compact, 1 = airy: grows while there is free space under the card, so it fills the panel. */
     float breath;
@@ -52,8 +50,6 @@ final class WaypointEditor {
         return compact + (airy - compact) * breath;
     }
     float clipTop = -1e9f, clipBottom = 1e9f;
-
-    // ===================================================================== editor card
 
     void renderEditor(GuiGraphics g, int mx, int my, float a) {
         screen.ex = screen.lx + screen.lw + 8;
@@ -97,7 +93,6 @@ final class WaypointEditor {
         clipTop = screen.ey;
         clipBottom = by - 6;
 
-        // ---- top: name + meta, live preview on the right
         float pvw = Math.min(118, W * 0.38f), pvh = L(28, 38), pvx = screen.ex + screen.ew - PAD - pvw;
         Draw.rrect(g, pvx, top, pvw, pvh, 6, Draw.withAlpha(0x2A2F38, a));
         for (int i = 0; i * 8 < pvw - 6; i++) for (int j = 0; j * 8 < pvh - 6; j++) if ((i + j) % 2 == 0)
@@ -121,7 +116,6 @@ final class WaypointEditor {
         }
         Draw.text(g, meta.toString(), mxo, top + 20.5f + L(0, 3), 0.72f, Draw.withAlpha(Theme.TEXT_MUTED, a));
 
-        // ---- position : libellé + liens sur une ligne, champs pleine largeur dessous
         float y = top + pvh + sg;
         hair(g, x0, y - sg / 2, W, a);
         boolean shaped = w.area && w.blocks != null;
@@ -136,7 +130,6 @@ final class WaypointEditor {
         if (w.area) {
             rx -= Draw.width("Reselect", 0.65f);
             link(g, "Reselect", rx, y + 0.5f, mx, my, a, () -> {
-                // la zone reste en place : ses coins ne changent qu'une fois la nouvelle sélection confirmée
                 WaypointStore.save();
                 Minecraft.getInstance().setScreen(null);
                 if (shaped) ZoneEditor.startBlocks(w);
@@ -157,13 +150,13 @@ final class WaypointEditor {
             link(g, gl, rx, y + 0.5f, mx, my, a, () -> screen.select(grp));
         }
         y += L(10, 13);
-        if (shaped) { // zone bloc par bloc : les coins ne se modifient pas à la main
+        if (shaped) {
             float fh = L(16, 20);
             Draw.rrect(g, x0, y, W, fh, 5, Draw.withAlpha(Theme.ROW, 0.6f * a));
             Draw.text(g, w.sizeText() + "  ·  " + w.minX() + " " + w.minY() + " " + w.minZ() + "  »  " + w.maxX() + " " + w.maxY() + " " + w.maxZ(),
                     x0 + 6, y + fh / 2 - 3, 0.75f, Draw.withAlpha(Theme.TEXT_DIM, a));
             y += fh;
-        } else if (w.area) { // both corners on one line
+        } else if (w.area) {
             float half = (W - 12) / 2;
             xyz(g, w, false, x0, y, half, mx, my, a);
             Draw.icon(g, Icons.CHEVRONS, x0 + half + 6, y + L(16, 20) / 2, 6, Draw.withAlpha(Theme.TEXT_MUTED, a));
@@ -172,13 +165,11 @@ final class WaypointEditor {
             y = xyz(g, w, false, x0, y, W, mx, my, a);
         }
 
-        // ---- dossier : libellé en ligne, puces à droite
         y += sg;
         float fl = Draw.width("Folder", 0.72f) + 10;
         caption(g, "Folder", x0, y + L(14, 17) / 2 - 3, a);
         y = folderChips(g, w, x0 + fl, y, W - fl, mx, my, a);
 
-        // ---- deux cartes : étiquette | surbrillance du bloc
         y += sg + 2;
         float cgap = L(6, 8), lw0 = Math.round((W - cgap) * 0.56f), rw0 = W - cgap - lw0;
         float p = L(7, 9), rg = L(6, 9), hh = 11, ddH = L(16, 19), iconH = L(20, 24);
@@ -189,7 +180,6 @@ final class WaypointEditor {
         section(g, lx0, y, lw0, cardH, a);
         section(g, hx0, y, rw0, cardH, a);
 
-        // Label
         float ix = lx0 + p, iw = lw0 - 2 * p, iy = y + p;
         sectionHead(g, "Label", false, ix, iy, iw, mx, my, a, null);
         iy += hh + rg;
@@ -199,7 +189,6 @@ final class WaypointEditor {
         iy += L(10, 13) + rg;
         icon(g, w, ix, iy, iw, mx, my, a);
 
-        // Highlight
         float hxi = hx0 + p, hw = rw0 - 2 * p, hy = y + p;
         sectionHead(g, w.area ? "Zone" : "Highlight", w.block, hxi, hy, hw, mx, my, a, () -> w.block = !w.block);
         boolean off = !w.block;
@@ -217,9 +206,7 @@ final class WaypointEditor {
         g.disableScissor();
         clipTop = -1e9f;
         clipBottom = 1e9f;
-        // only scrolls when it really does not fit
         cardMax = end + cardScroll - (by - 8) > 2 ? end + cardScroll - (by - 8) : 0;
-        // breathe into the free space (or tighten when it overflows); settles in a few frames
         float free = (by - 8) - (end + cardScroll);
         if (Math.abs(free) > 1.5f) breath = Draw.clamp01(breath + free / 240f);
         cardScroll = Math.max(0, Math.min(cardMax, cardScroll));
@@ -228,7 +215,6 @@ final class WaypointEditor {
             Draw.rrect(g, screen.ex + screen.ew - 4, screen.ey + (vh - barH) * (cardScroll / cardMax), 2, barH, 1, Draw.withAlpha(0xFFFFFF, 0.25f * a));
         }
 
-        // ---- actions
         Draw.rect(g, x0, by - 5, W, 1, Draw.withAlpha(0xFFFFFF, 0.06f * a));
         if (sharing) {
             shareBar(g, w, x0, by, W, bh, mx, my, a);
@@ -300,7 +286,7 @@ final class WaypointEditor {
         Field f = shareField();
         smallField(g, f, x0, by, fw, bh, "Player name", null, mx, my, a);
         String guess = shareGuess();
-        if (guess != null && focused(f)) { // complétion en gris après le texte tapé
+        if (guess != null && focused(f)) {
             float tx = x0 + 5 + Draw.width(screen.buf, 0.82f);
             if (tx + Draw.width(guess.substring(screen.buf.length()), 0.82f) < x0 + fw - 4 && guess.toLowerCase(Locale.ROOT).startsWith(screen.buf.toLowerCase(Locale.ROOT)))
                 Draw.text(g, guess.substring(screen.buf.length()), tx, by + bh / 2 - 3.2f, 0.82f, Draw.withAlpha(Theme.TEXT_MUTED, a));
@@ -315,7 +301,6 @@ final class WaypointEditor {
         Draw.rrect(g, cx, by, bh, bh, bh / 2, Draw.withAlpha(hv ? 0x333333 : 0x272727, a));
         Draw.centered(g, "×", cx + bh / 2, by + bh / 2 - 3.5f, 1f, Draw.withAlpha(Theme.TEXT, a));
         hit(cx, by, bh, bh, () -> sharing = false);
-        // joueurs en ligne : petites puces au-dessus de la barre, un clic remplit le champ
         List<String> online = WaypointShare.players(shareTo);
         online.removeIf(n -> n.equalsIgnoreCase(shareTo));
         if (online.isEmpty()) return;
@@ -350,7 +335,6 @@ final class WaypointEditor {
     void bulkCard(GuiGraphics g, int mx, int my, float a) {
         List<Waypoint> ws = new ArrayList<>(screen.multi);
         Waypoint first = ws.get(0);
-        // stand-in: common values, or "mixed" markers so that any pick applies to all
         screen.proxy = first.copy();
         screen.proxy.name = first.name;
         boolean allVisible = true, allBlock = true, allWalls = true, allLocked = true;
@@ -378,7 +362,6 @@ final class WaypointEditor {
         clipTop = screen.ey;
         clipBottom = by - 6;
 
-        // ---- top: count + how to select, select all / clear on the right
         int n = ws.size();
         Draw.text(g, n + (n == 1 ? " waypoint selected" : " waypoints selected"), x0, top + 2.5f, 1.15f, Draw.withAlpha(Theme.TEXT, a));
         Draw.text(g, "Right-click drag in the list  ·  Ctrl / Shift + click  ·  Esc to finish", x0, top + 20.5f + L(0, 3), 0.68f,
@@ -399,7 +382,7 @@ final class WaypointEditor {
         y += sg;
         caption(g, "STYLE  ·  " + styleName(w).toUpperCase(Locale.ROOT), x0, y, a);
         int savedColor = w.color;
-        if (w.color < 0) w.color = first.color; // thumbnails need a real color
+        if (w.color < 0) w.color = first.color;
         y = styles(g, w, x0, y + cg, W, mx, my, a);
         w.color = savedColor;
         screen.snap.color = savedColor;
@@ -434,9 +417,8 @@ final class WaypointEditor {
         float free = (by - 8) - (end + cardScroll);
         if (Math.abs(free) > 1.5f) breath = Draw.clamp01(breath + free / 240f);
 
-        // ---- actions on the whole group
         Draw.rect(g, x0, by - 5, W, 1, Draw.withAlpha(0xFFFFFF, 0.06f * a));
-        boolean zones = n >= 2; // merge: zones and plain waypoints alike
+        boolean zones = n >= 2;
         int nb = zones ? 4 : 3;
         float bg = L(4, 8), half = (W - (nb - 1) * bg) / nb;
         boolean confirm = System.currentTimeMillis() < confirmDeleteUntil;
@@ -456,17 +438,14 @@ final class WaypointEditor {
             screen.multi.clear();
             screen.multi.addAll(copies);
         });
-        if (zones) { // zones seulement : fusion dans la première sélectionnée, 2e clic pour confirmer
+        if (zones) {
             boolean sure = System.currentTimeMillis() < confirmMergeUntil;
             action(g, sure ? "Sure? Merge " + n : "Merge " + n, x0 + half + bg, by, half, bh, false, false, mx, my, a, () -> mergeSel(ws));
         }
-        // group: far away the selection shows as one label (a trap and its ladders)
         action(g, "Group " + n, x0 + (zones ? 2 : 1) * (half + bg), by, half, bh, false, false, mx, my, a, () -> groupSel(ws));
         String del = deletable == 0 ? "Locked" : confirm ? "Sure? Delete " + deletable : "Delete " + deletable + (locked > 0 ? " (" + locked + " locked)" : "");
         action(g, del, x0 + (zones ? 3 : 2) * (half + bg), by, half, bh, false, deletable > 0, mx, my, a, () -> deleteSel(ws));
     }
-
-    // ---- actions on a selection (group card buttons and the right-click bar)
 
     /** 2nd screen.click within 2.5 s merges into the first screen.selected waypoint. */
     void mergeSel(List<Waypoint> ws) {
@@ -520,8 +499,6 @@ final class WaypointEditor {
         gg.aurora.ui.Toasts.push(Icons.LAYERS, "Template saved", t.name + " · in « Templates », top of the menu", false);
     }
 
-    // ---- right-click box selection: drag over rows, release = action bar
-
     boolean boxing, bar;
     double boxX0, boxY0, boxX1, boxY1;
     float barX, barY;
@@ -561,7 +538,7 @@ final class WaypointEditor {
             labels.add(sureMerge ? "Click again to merge" : "Merge into one zone");
             runs.add(() -> {
                 mergeSel(ws);
-                bar = System.currentTimeMillis() < confirmMergeUntil; // stays open for the 2nd click
+                bar = System.currentTimeMillis() < confirmMergeUntil;
             });
         }
         labels.add("Save as template");
@@ -587,7 +564,7 @@ final class WaypointEditor {
         Draw.glow(g, x, y + 2, w, h, 8, Draw.withAlpha(0x000000, 0.55f * a));
         Draw.rrect(g, x, y, w, h, 4, Draw.withAlpha(0x161616, 0.98f * a));
         Draw.ring(g, x, y, w, h, 4, Draw.withAlpha(0xFFFFFF, 0.12f * a));
-        hit(x, y, w, h, () -> {}); // the menu's background swallows its clicks (registered before its rows)
+        hit(x, y, w, h, () -> {});
         for (int i = 0; i < labels.size(); i++) {
             float ry = y + pad + i * rh;
             boolean off = i == del && noDel, hv = !off && WaypointsScreen.inside(mx, my, x + 2, ry, w - 4, rh);
@@ -698,7 +675,7 @@ final class WaypointEditor {
         List<Templates.Template> ts = Templates.all();
         String[] steps = {"Right-click and drag over waypoints in the list", "Click « Template » in the bar that opens",
                 "Here: stand where it goes, face the same way, « Paste here »"};
-        if (ts.isEmpty()) { // first use: how to make one, in 3 steps
+        if (ts.isEmpty()) {
             for (int i = 0; i < steps.length; i++) {
                 Draw.rrect(g, x0, y, 13, 13, 6.5f, Draw.withAlpha(0x4DA3FF, 0.9f * a));
                 Draw.centered(g, String.valueOf(i + 1), x0 + 6.5f, y + 3, 0.72f, Draw.withAlpha(0x0B1A2A, a));
@@ -782,14 +759,11 @@ final class WaypointEditor {
         });
     }
 
-    // ===================================================================== editor widgets
-
     /** Section désactivée (interrupteur coupé) : dessinée en retrait, rien n'y est cliquable. */
     boolean inert;
 
     void hit(float x, float y, float w, float h, Runnable run) {
         if (inert) return;
-        // clipped by the card's scroll area: only the visible part is clickable
         float y0 = Math.max(y, clipTop), y1 = Math.min(y + h, clipBottom);
         if (y1 <= y0) return;
         y = y0;
@@ -803,7 +777,6 @@ final class WaypointEditor {
     }
 
     static void caption(GuiGraphics g, String s, float x, float y, float a) {
-        // libellés en casse normale (pas de capitales espacées)
         String c = s.isEmpty() ? s : s.charAt(0) + s.substring(1).toLowerCase(Locale.ROOT);
         Draw.text(g, c, x, y, 0.72f, Draw.withAlpha(Theme.TEXT_MUTED, a));
     }
@@ -963,8 +936,6 @@ final class WaypointEditor {
         return cy + h;
     }
 
-    // ---- styles: the built-in presets, then the player's own (LabelStyles), as one list of indexes
-
     static int styleCount() {
         return Waypoint.PRESETS.length + LabelStyles.all().size();
     }
@@ -1028,7 +999,6 @@ final class WaypointEditor {
     /** Color dots + hex field. Returns the next y. */
     float colors(GuiGraphics g, Supplier<Integer> get, Consumer<Integer> set, float x, float y, float colW, boolean hex, int mx, int my, float a) {
         int[] cols = WaypointRows.Palette.COLORS;
-        // the hex field only shows when there is room for it next to full-size dots
         if (hex && colW < cols.length * 15 + 56) hex = false;
         float hexW = hex ? 50 : 0;
         float gp = L(3, 5), s = Math.min(L(12, 16), (colW - hexW - (hex ? 6 : 0) - (cols.length - 1) * gp) / cols.length);
@@ -1054,7 +1024,6 @@ final class WaypointEditor {
                     try {
                         set.accept(Integer.parseInt(t, 16));
                     } catch (NumberFormatException ignored) {
-                        // keep the old color until the code is valid
                     }
                 }
             }, 7, false), hx, y - 1.5f, hexW, s + 3, null, "#", mx, my, a);
@@ -1072,7 +1041,6 @@ final class WaypointEditor {
         ItemStack st = w.iconType == 3 ? ItemStack.EMPTY : Waypoints.iconStack(w);
         boolean img = w.iconType == 3;
         if (img && LabelStyles.drawImage(g, w.icon, x + s / 2, y + s / 2, s - 6, a)) {
-            // image drawn
         } else if (w.iconType == 1 && !st.isEmpty()) g.renderItem(st, Math.round(x + s / 2 - 8), Math.round(y + s / 2 - 8));
         else if (w.iconType == 2) Draw.centered(g, w.name.isEmpty() ? "?" : w.name.substring(0, 1).toUpperCase(), x + s / 2, y + 6.5f, 0.9f, Draw.withAlpha(Theme.TEXT, a));
         else Draw.rrect(g, x + s / 2 - 1.5f, y + s / 2 - 1.5f, 3, 3, 1.5f, Draw.withAlpha(Theme.TEXT_MUTED, a));
@@ -1085,7 +1053,6 @@ final class WaypointEditor {
                 screen.changed();
             }));
         });
-        // kind: none / item / initial / image, as a small segmented switch
         String[] kinds = {"None", "Item", "Aa", "Img"};
         float kx = x + s + L(6, 8), kh = L(14, 17), ky = y + (s - kh) / 2;
         float kw = 0;
@@ -1109,7 +1076,6 @@ final class WaypointEditor {
             });
             cx += cw;
         }
-        // take the item in hand (image kind: open the icons folder instead)
         float hx = kx + kw + L(8, 10), hw = kh + 2;
         if (img && hx + hw <= x + colW) {
             boolean h3 = WaypointsScreen.inside(mx, my, hx, ky - 1, hw, kh + 2);
@@ -1199,7 +1165,6 @@ final class WaypointEditor {
         float s = L(10, 13), chipW = 18;
         if (hexEdit && (screen.focus == null || !screen.focus.key().equals("hex"))) hexEdit = false;
         if (hexEdit) {
-            // pastille de la couleur en cours + champ sur le reste de la ligne (Entrée ou clic ailleurs : retour aux pastilles)
             Draw.rrect(g, x, y - 1.5f, s + 3, s + 3, (s + 3) / 2, Draw.withAlpha(w.color, a));
             smallField(g, screen.focus, x + s + 8, y - 1.5f, colW - s - 8, s + 3, null, "#", mx, my, a);
             return;
@@ -1225,14 +1190,12 @@ final class WaypointEditor {
                     try {
                         w.color = Integer.parseInt(t, 16);
                     } catch (NumberFormatException ignored) {
-                        // garde l'ancienne couleur tant que le code n'est pas valide
                     }
                 }
             }, 7, false));
         });
     }
 
-    // ---- liste déroulante des styles : bouton dans la carte, menu dessiné par-dessus tout en fin de frame
     boolean styleOpen, styleWasOpen;
     Waypoint styleFor;
     float styleX, styleY, styleW, styleH;
@@ -1268,7 +1231,6 @@ final class WaypointEditor {
             return;
         }
         int n = styleCount();
-        // shortcut: no scroll in this menu, rows shrink when there are many styles; a scroll if people make dozens
         float rh = Math.max(14, Math.min(22, (screen.wh - 40) / (n + 1))), pw = Math.max(styleW, 150), ph = (n + 1) * rh + 6;
         float px = Math.min(styleX, screen.wx + screen.ww - 8 - pw), py = styleY + styleH + 3;
         if (py + ph > screen.wy + screen.wh - 6) py = styleY - 3 - ph;
@@ -1276,7 +1238,6 @@ final class WaypointEditor {
         Draw.glow(g, px, py + 3, pw, ph, 10, Draw.withAlpha(0x000000, 0.5f * a));
         Draw.rrect(g, px, py, pw, ph, 7, Draw.withAlpha(0x1A1A1A, 0.99f * a));
         Draw.ring(g, px, py, pw, ph, 7, Draw.withAlpha(0xFFFFFF, 0.12f * a));
-        // registered before the rows: clicks are matched last-first, so the rows win and the gaps hit nothing below
         hit(px, py, pw, ph, () -> {});
         int saved = w.preset;
         String savedStyle = w.style;
@@ -1372,7 +1333,6 @@ final class WaypointEditor {
                         int mx, int my, float a, Runnable run) {
         boolean hv = WaypointsScreen.inside(mx, my, x, y, w, h);
         screen.pointer |= hv;
-        // DA : principal = pilule blanche, texte noir ; secondaire = pilule grise au fin contour ; danger = rouge sombre
         int fill = primary ? (hv ? 0xDADADA : 0xFFFFFF) : danger ? (hv ? 0x8A2A2A : 0x4A2226) : hv ? 0x333333 : 0x272727;
         Draw.rrect(g, x, y, w, h, h / 2, Draw.withAlpha(fill, a));
         if (!primary) Draw.ring(g, x, y, w, h, h / 2, Draw.withAlpha(danger ? 0xE8473E : 0xFFFFFF, (danger ? 0.4f : 0.14f + 0.16f * (hv ? 1 : 0)) * a));

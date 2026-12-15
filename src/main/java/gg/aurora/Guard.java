@@ -29,7 +29,6 @@ public final class Guard implements PreLaunchEntrypoint {
     }
 
     private static String find() {
-        // 1. code chargé par Fabric (même si le jar est renommé ou déguisé)
         if (Guard.class.getClassLoader().getResource(CODE + "Velaris.class") != null) return "mod chargé (com.slither.velaris)";
         for (ModContainer m : FabricLoader.getInstance().getAllMods()) {
             var meta = m.getMetadata();
@@ -40,7 +39,6 @@ public final class Guard implements PreLaunchEntrypoint {
                     return meta.getName() + " (disguised)";
             }
         }
-        // 2. jars du dossier mods (contenu inspecté, pas seulement le nom)
         Path mods = FabricLoader.getInstance().getGameDir().resolve("mods");
         if (!Files.isDirectory(mods)) return null;
         try (Stream<Path> s = Files.walk(mods, 2)) {
@@ -51,7 +49,6 @@ public final class Guard implements PreLaunchEntrypoint {
                 try (ZipFile z = new ZipFile(p.toFile())) {
                     if (z.getEntry(CODE + "Velaris.class") != null || z.getEntry("velaris.client.mixins.json") != null) return n;
                 } catch (Exception ignored) {
-                    // jar illisible : ce n'est pas notre problème
                 }
             }
         } catch (Exception ignored) {

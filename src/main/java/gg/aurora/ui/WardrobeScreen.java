@@ -63,10 +63,9 @@ public class WardrobeScreen extends SubScreen {
     private final Map<String, Spring> cardPick = new HashMap<>();
     private final Map<String, Spring> rowHover = new HashMap<>();
 
-    // zones (calculées au rendu)
-    float px, py, pw, ph;       // aperçu (zone du joueur)
-    private float gx, gy, gw, gh;       // grille
-    private float sbx, sby, sbw;        // recherche
+    float px, py, pw, ph;
+    private float gx, gy, gw, gh;
+    private float sbx, sby, sbw;
     private final List<float[]> cardRects = new ArrayList<>();
     private static final String[] FILTERS = {"All", "Paranoia", "Official", "Mine"};
     private static final String[] WEAR = {"Cape", "Elytra"};
@@ -190,7 +189,6 @@ public class WardrobeScreen extends SubScreen {
         float lx = wx + PAD, cx0 = lx + RAIL + GAP;
         float rw = Math.max(136, Math.min(200, ww * 0.34f));
         float rx = wx + ww - PAD - rw, cw = rx - GAP - cx0;
-        // the open sidebar covers the grid: nothing under it reacts to the mouse
         boolean overSide = inside(mx, my, lx - PAD, top - PAD, railW() + PAD, bottom - top + 2 * PAD);
         int cmx = overSide ? -10000 : mx, cmy = overSide ? -10000 : my;
         if (tab == 0) Draw.rect(g, rx - GAP / 2f, top, 0.8f, bottom - top, Draw.withAlpha(0xFFFFFF, 0.08f * a));
@@ -244,8 +242,6 @@ public class WardrobeScreen extends SubScreen {
         return Draw.clamp01(s.value);
     }
 
-    // ===================================================================== colonne gauche
-
     /** Sidebar: an icon rail that slides open on hover, over the grid, to show the names. */
     private static final float RAIL = 26, RAIL_OPEN = 122;
     /** Row height and step of the sidebar, shrunk on short windows so everything fits. */
@@ -273,7 +269,6 @@ public class WardrobeScreen extends SubScreen {
         rowH = rowStep - 2;
         catX = x;
         catW = w;
-        // open: the panel lies over the grid (raised: solid, hairline edge and a short shadow)
         if (open > 0.01f) {
             Draw.glow(g, x + w - 2, y, 8, h, 8, Draw.withAlpha(0x000000, 0.5f * open * a));
             Draw.rect(g, x - 2, y, w + 2, h, Draw.withAlpha(Theme.PANEL, a));
@@ -282,7 +277,6 @@ public class WardrobeScreen extends SubScreen {
         g.enableScissor((int) x - 2, (int) y, (int) Math.ceil(x + w), (int) (y + h));
         float labelA = Draw.clamp01((open - 0.35f) / 0.65f) * a, ic = x + RAIL / 2;
 
-        // back (when opened on its own) and title
         backRect[2] = 0;
         float listTop = y + 4;
         if (!embedded) {
@@ -303,7 +297,6 @@ public class WardrobeScreen extends SubScreen {
         catTop = listTop;
         int accent = Theme.accent();
         if (tab == 0) {
-            // active row: accent tint sliding between rows, the only accent of the sidebar
             catSlide.update(dt, category);
             Draw.rrect(g, x + 2, listTop + catSlide.value * catRow, w - 4, rowH, 4, Draw.withAlpha(accent, 0.22f * a));
         }
@@ -331,7 +324,6 @@ public class WardrobeScreen extends SubScreen {
             extraRects[i][3] = rowH;
         }
 
-        // profile, at the bottom: face in the rail, name once open
         float profH = 20, profY = y + h - profH - 2;
         boolean ph = inside(mx, my, x, profY, w, profH);
         float pe = rowHv("profile", ph);
@@ -389,8 +381,6 @@ public class WardrobeScreen extends SubScreen {
         Draw.text(g, text, x + 8, y + HH + 10, 0.9f, Draw.withAlpha(Theme.TEXT_DIM, a));
     }
 
-    // ===================================================================== grille
-
     private void grid(GuiGraphics g, float x, float y, float w, float h, int mx, int my, float a, float t) {
         boolean capes = cosType() == null;
         List<String> ids = visibleIds();
@@ -398,7 +388,6 @@ public class WardrobeScreen extends SubScreen {
         String title = CATEGORIES[category][0], count = shown + " / " + totalCount();
         Draw.rect(g, x, y + HH, w, 0.8f, Draw.withAlpha(0xFFFFFF, 0.08f * a));
 
-        // header, from the right: Import (capes), search; title and count take what is left
         float right = x + w - 4, hy = y + 4, bh = 14;
         importRect[2] = 0;
         if (capes || cosType() == Cosmetics.Type.SHIELD) {
@@ -407,7 +396,6 @@ public class WardrobeScreen extends SubScreen {
             boolean ih = inside(mx, my, ix, hy, iw, bh);
             float e = rowHv("import", ih);
             pointer |= ih;
-            // DA: the page's main action is the white pill, the only rounded shape here
             Draw.rrect(g, ix, hy, iw, bh, bh / 2, Draw.withAlpha(Draw.lerpColor(0xFFFFFF, 0xDADADA, e), a));
             Draw.text(g, "Import", ix + 7, hy + 3.8f, 0.8f, Draw.withAlpha(0x000000, a));
             Draw.icon(g, Icons.DOWNLOAD, ix + iw - 9, hy + bh / 2, 7, Draw.withAlpha(0x000000, a));
@@ -449,7 +437,6 @@ public class WardrobeScreen extends SubScreen {
             Draw.text(g, tip, tx + 5, importRect[1] + bh + 6, 0.72f, Draw.withAlpha(Theme.TEXT, a));
         }
 
-        // capes: source filters as text tabs under the header
         filterRects.clear();
         float gridTop = y + HH + 6;
         if (capes) {
@@ -476,7 +463,6 @@ public class WardrobeScreen extends SubScreen {
             gridTop = fy + 20;
         }
 
-        // cards: 4 per row, square art, name under the card
         gx = x + 8;
         gy = gridTop;
         gw = w - 16;
@@ -538,7 +524,6 @@ public class WardrobeScreen extends SubScreen {
                 Draw.image(g, cape.texture(), x + w / 2 - aw / 2, cy - ah / 2, aw, ah, cape.texW(), cape.texH(),
                         k, k, 10 * k, 16 * k, Draw.withAlpha(0xFFFFFF, a));
             } else {
-                // chargement depuis Mojang : petite roue qui tourne
                 float ang = (System.currentTimeMillis() % 1000) / 1000f * 6.283f;
                 for (int d = 0; d < 8; d++) {
                     float aa = ang + d * 0.785f;
@@ -624,14 +609,12 @@ public class WardrobeScreen extends SubScreen {
         if (item != null) {
             float art = w * 0.62f, cx = x + w / 2, cy = y + h / 2 - hvv;
             if (type == Cosmetics.Type.WINGS) {
-                // les deux ailes, la gauche en miroir
                 Draw.image(g, item.texture(), cx, cy - art / 2, art * 0.8f, art, 256, 256, 0, 0, 256, 256, Draw.withAlpha(0xFFFFFF, a));
                 Draw.image(g, item.texture(), cx - art * 0.8f, cy - art / 2, art * 0.8f, art, 256, 256, 256, 0, -256, 256, Draw.withAlpha(0xFFFFFF, a));
             } else {
                 Draw.image(g, item.texture(), cx - art / 2, cy - art / 2, art, art, 256, 256, 0, 0, 256, 256, Draw.withAlpha(0xFFFFFF, a));
             }
             if (type == Cosmetics.Type.PET && Cosmetics.family(id).size() > 1) {
-                // variants: arrows on the card edges, one mark per variant
                 var fam = Cosmetics.family(id);
                 float ay = y + h / 2 - 6;
                 for (int sd = 0; sd < 2; sd++) {
@@ -651,8 +634,6 @@ public class WardrobeScreen extends SubScreen {
         cardEnd(g, item == null ? "None" : item.name(), selected, x, y, w, h, a);
         if (item != null && type == Cosmetics.Type.SHIELD && gg.aurora.Shields.isImported(id)) importedButtons(g, "s", id, x, y, w, hvv, mx, my, a);
     }
-
-    // ===================================================================== aperçu
 
     /**
      * Camera per category: yaw, zoom, height looked at (blocks), its place in the panel (-1 = feet on the floor
@@ -684,7 +665,6 @@ public class WardrobeScreen extends SubScreen {
         Draw.rect(g, x, y + HH, w, 0.8f, Draw.withAlpha(0xFFFFFF, 0.08f * a));
         float hy = y + 4, bh = 14;
 
-        // left of the header: Cape / Elytra tabs on the capes page, otherwise « Reset » once the view was moved
         boolean capes = category == 0;
         for (int i = 0; i < 2; i++) viewRects[i][2] = 0;
         float left = x + 8;
@@ -716,7 +696,6 @@ public class WardrobeScreen extends SubScreen {
             left = x + 8 + tw + 6;
         }
 
-        // ‹ name › : previous / next item of the grid, on the right of the header
         float aw = 14, right = x + w - 4;
         String selName = itemName(selectedId());
         String shown = selName == null ? "None" : selName;
@@ -734,7 +713,6 @@ public class WardrobeScreen extends SubScreen {
         arrow(g, nextRect, cxm + nwid / 2 + 6, hy, aw, false, mx, my, a);
         Draw.centered(g, shown, cxm, hy + 3.5f, 0.9f, Draw.withAlpha(Theme.TEXT, a));
 
-        // player on a floor line, framed for the category (drag to turn it, scroll to zoom)
         px = x;
         py = y + HH + 1;
         pw = w;
@@ -749,20 +727,17 @@ public class WardrobeScreen extends SubScreen {
         shift.update(dt, f[5]);
         pointer |= inside(mx, my, px, py, pw, ph);
         float base = Math.min(pw * 0.40f, (baseY - py - 30) / 2.05f), scale = base * zoom.value;
-        // the model is drawn centred in its box: 0.966 px per block and per unit of scale on screen
         float feetY = py + focusF.value * ph + focusH.value * 0.966f * scale;
         float cx = px + pw / 2 + shift.value * 0.966f * scale;
         if (feetY < py + ph) Draw.rect(g, px + 12, feetY, pw - 24, 0.8f, Draw.withAlpha(0xFFFFFF, 0.10f * a));
         g.enableScissor((int) px, (int) py, (int) (px + pw), (int) (py + ph));
         float mid = feetY - 0.93f * scale, halfH = Math.max(mid - py, py + ph - mid) + 4, halfW = Math.max(cx - px, px + pw - cx) + 4;
         int bx0 = (int) (cx - halfW), by0 = (int) (mid - halfH), bx1 = (int) (cx + halfW), by1 = (int) (mid + halfH);
-        // close-ups (cape, head, shield): no aura, pet or wings in the way
         gg.aurora.cosmetic.CosmeticsLayer.wardrobeExtras = category != 0 && category != 4 && category != 7;
         gg.aurora.cosmetic.CosmeticsLayer.wardrobeWings = category != 0;
         LocalPlayer player = minecraft.player;
         if (player != null) model.renderPlayer(g, player, bx0, by0, bx1, by1, scale, yaw.value, pitch.value);
         else model.renderAvatar(g, bx0, by0, bx1, by1, scale, yaw.value, pitch.value);
-        // mini skin pet: a small player standing beside, turning with you
         Cosmetics.Item pet = shownItem(Cosmetics.Type.PET);
         if (pet != null && pet.id().equals("mini_skin") && minecraft.level != null) {
             gg.aurora.cosmetic.MiniSkinPet.Mini mini = gg.aurora.cosmetic.MiniSkinPet.preview();
@@ -770,7 +745,6 @@ public class WardrobeScreen extends SubScreen {
         }
         g.disableScissor();
 
-        // footer: rarity and kind, rotate hint
         float fy = y + h - 10;
         Capes.Rarity r = itemRarity(selectedId());
         float fx = x + 8;
@@ -824,7 +798,6 @@ public class WardrobeScreen extends SubScreen {
         String cur = selectedId();
         int i = ids.indexOf(cur == null ? "" : cur);
         if (i < 0 && cosType() == Cosmetics.Type.PET) {
-            // pet variant worn: find its card
             for (int k = 0; k < ids.size(); k++) if (!ids.get(k).isEmpty() && Cosmetics.family(ids.get(k)).contains(cur)) i = k;
         }
         int n = Math.floorMod((i < 0 ? 0 : i) + dir, ids.size());
@@ -867,7 +840,6 @@ public class WardrobeScreen extends SubScreen {
                 return true;
             }
         }
-        // the open sidebar lies over the grid: a click there stays in the sidebar
         if (inside(mx, my, catX - PAD, wy, catW + PAD, wh)) return true;
         if (tab != 0) return false;
         if (category == 1) return tagEditor.click(mx, my);
@@ -965,7 +937,6 @@ public class WardrobeScreen extends SubScreen {
                             return true;
                         }
                     }
-                    // mini skin : choisir le pseudo (au premier choix, ou en recliquant la carte déjà portée)
                     if (type == Cosmetics.Type.PET && id.equals("mini_skin") && (id.equals(selectedId()) || Settings.petSkin.isBlank())) {
                         if (!id.equals(selectedId())) {
                             Cosmetics.select(type, id);
@@ -1058,7 +1029,6 @@ public class WardrobeScreen extends SubScreen {
             }
             return true;
         }
-        // Ctrl+V on the capes page: cape from the copied link (Tenor, or a direct image link)
         if (!searchFocused && tab == 0 && category == 0 && event.key() == GLFW.GLFW_KEY_V && (event.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0) {
             Capes.importLink(minecraft.keyboardHandler.getClipboard());
             return true;

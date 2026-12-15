@@ -90,7 +90,6 @@ public class RowPanel implements Rows.Host {
         scroll.update(dt(), scrollTarget);
         float t = (System.nanoTime() - shownAt) / 1e9f;
         g.enableScissor((int) x, (int) y, (int) Math.ceil(x + w), (int) Math.ceil(y + h));
-        // cartes de groupe d'abord, puis les filets entre les lignes d'un même groupe
         Rows.flat = groups && Rows.layout != 0;
         if (Rows.flat) {
             float ry = y + 6 - scroll.value, start = 0;
@@ -178,7 +177,6 @@ public class RowPanel implements Rows.Host {
         return true;
     }
 
-    // ---- Host
     @Override
     public float dt() {
         return (float) dtSource.getAsDouble();

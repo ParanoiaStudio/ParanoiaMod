@@ -49,13 +49,12 @@ public final class Borderless {
     private static void enter(Minecraft mc) {
         if (active) return;
         //? if >=26.3 {
-        /*// 26.3 (SDL) : le plein écran vanilla est déjà sans bordure sous Windows quand l'exclusif est coupé
+        /*
         mc.options.exclusiveFullscreen().set(false);
         mc.options.fullscreen().set(true);
         active = true;
         *///?} else {
         Window w = mc.getWindow();
-        // le plein écran exclusif doit d'abord être quitté, sinon GLFW garde le moniteur
         if (w.isFullscreen()) {
             vanilla = true;
             try {
@@ -82,7 +81,6 @@ public final class Borderless {
 
         GLFW.glfwSetWindowAttrib(h, GLFW.GLFW_DECORATED, GLFW.GLFW_FALSE);
         GLFW.glfwSetWindowAttrib(h, GLFW.GLFW_AUTO_ICONIFY, GLFW.GLFW_FALSE);
-        // fenêtre normale (monitor = 0) à la taille exacte de l'écran : Windows masque la barre des tâches
         GLFW.glfwSetWindowMonitor(h, 0L, mx[0], my[0], mode.width(), mode.height(), GLFW.GLFW_DONT_CARE);
         active = true;
         //?}

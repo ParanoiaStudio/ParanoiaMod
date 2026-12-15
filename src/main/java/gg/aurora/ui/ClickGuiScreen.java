@@ -107,7 +107,6 @@ public class ClickGuiScreen extends Screen {
     /** Modules view: filters and search, the card grid, the settings drawer, the live panel. */
     final ModulesView modulesView = new ModulesView(this);
 
-    // géométrie (unités GUI), recalculée à chaque image
     float px, py, pw, ph, sideX, sideW, cx, cw, gridY, gridH, drawerX, drawerW = 178;
     static final float HEADER = 28, SIDE_ROW_MAX = 17, CARD_H = 21, CARD_GAP = 4, FOOTER = 15;
 
@@ -159,7 +158,6 @@ public class ClickGuiScreen extends Screen {
             realW = width;
             realH = height;
         }
-        // mise en page calculée sur le canevas de référence, puis ramenée à l'échelle GUI réelle
         float k = Draw.menuScale(realW, realH), vw = realW / k, vh = realH / k;
         zoom = k * Math.max(1, Math.min(1.5f, Math.min((vw - 24) / 600f, (vh - 24) / 340f) * 0.94f));
         width = zoomedW = Math.round(realW / zoom);
@@ -198,8 +196,6 @@ public class ClickGuiScreen extends Screen {
         return false;
     }
 
-    // ===================================================================== modules affichés
-
     /** Where a module lives: by what it does for the player, one obvious place each. */
     static Tab pillar(Module m) {
         if (m.category == gg.aurora.module.Category.HUD) return Tab.HUD;
@@ -236,13 +232,11 @@ public class ClickGuiScreen extends Screen {
         Set<String> fav = favorites();
         String q = query.toLowerCase(Locale.ROOT);
         for (Module m : Modules.ALL) {
-            // la recherche parcourt toutes les catégories
             if (q.isEmpty() ? pillar(m) != tab : !m.name.toLowerCase(Locale.ROOT).contains(q) && !m.id.contains(q)) continue;
             if (filter == 1 && !m.enabled || filter == 2 && !fav.contains(m.id) || filter == 3 && !HEAVY.contains(m.id) && !MEDIUM.contains(m.id))
                 continue;
             out.add(m);
         }
-        // regroupés par ce qu'ils font, A-Z dans un groupe
         out.sort(java.util.Comparator.<Module>comparingInt(m -> m.groupOrder).thenComparing(m -> m.name.toLowerCase(Locale.ROOT)));
         return out;
     }
@@ -271,7 +265,6 @@ public class ClickGuiScreen extends Screen {
                 String play = live ? gg.aurora.LiveDemo.playLabel(m) : null;
                 if (play != null) rows.add(new Rows.Button(play, gg.aurora.LiveDemo.playHint(m), Icons.EYE, () -> gg.aurora.LiveDemo.play(m)));
             } else {
-                // hors partie : aperçu capturé de l'effet (modules Visuals), s'il est dans le jar
                 var pid = net.minecraft.resources.Identifier.fromNamespaceAndPath("aurora", "textures/preview/" + m.id + ".png");
                 if (minecraft.getResourceManager().getResource(pid).isPresent()) rows.add(new Rows.Picture(pid, 384, 216, 6));
             }
@@ -322,10 +315,9 @@ public class ClickGuiScreen extends Screen {
         live = on;
         liveDrag = false;
         if (on && wake && selected != null && !selected.enabled) {
-            selected.toggle(); // nothing to look at while it is off
+            selected.toggle();
             Config.save();
         }
-        // the menu hides the HUD and hand; live preview needs them as the player has them
         if (savedHideGui != null) minecraft.options.hideGui = on ? savedHideGui : true;
     }
 
@@ -343,15 +335,13 @@ public class ClickGuiScreen extends Screen {
         if (selected != null && pillar(selected) != t) select(null, false);
     }
 
-    // ===================================================================== animation
-
     /** Outil de dev : progression figée pour les captures (-1 = normal). */
     public static float devProgress = -1;
 
     /** 0 → 1 à l'ouverture, 1 → 0 à la fermeture. */
     private float progress() {
         if (devProgress >= 0) return devProgress;
-        if (WorldPanel.hosted == this) return closing ? 0 : 1; // dans le monde : pas d'arrivée à l'écran
+        if (WorldPanel.hosted == this) return closing ? 0 : 1;
         if (!Settings.anim()) return closing ? 0 : 1;
         float f = Settings.animFactor();
         if (closing) return Math.max(0, 1 - (System.nanoTime() - closeAt) / (0.15e9f / f));
@@ -372,18 +362,12 @@ public class ClickGuiScreen extends Screen {
         return Draw.easeOutCubic((System.nanoTime() - contentShownAt) / (0.18e9f / Settings.animFactor()));
     }
 
-    // ===================================================================== rendu
-
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        // pas de flou : le monde reste visible derrière le panneau, légèrement assombri
-        if (WorldPanel.rendering || live) return; // panneau dans le monde, aperçu en direct : fond transparent
-        // hors monde rien n'est dessiné derrière : sans aplat, le framebuffer non vidé transparaît (fond rouge vif)
+        if (WorldPanel.rendering || live) return;
         if (!inWorld()) g.fill(0, 0, Math.round(width * zoom) + 1, Math.round(height * zoom) + 1, 0xFF000000 | Theme.BG);
         float p = progress();
-        // pendant l'arrivée en 3D, c'est le shader qui assombrit (sinon le fond serait inégal)
         if (cinema() && p < 1 && gg.aurora.render.Panel3D.available()) return;
-        // en jeu, voile léger : la vue du joueur reste lisible derrière le panneau
         g.fill(0, 0, Math.round(width * zoom) + 1, Math.round(height * zoom) + 1, Draw.withAlpha(0x0A0A0A, (inWorld() ? 0.12f : 0.45f) * Draw.easeOutCubic(p)));
     }
 
@@ -424,13 +408,11 @@ public class ClickGuiScreen extends Screen {
         cx = sideX + sideW + 10;
         cw = px + pw - 8 - cx;
 
-        // 3D : tant que l'animation tourne, le panneau dessiné à plat est reprojeté en perspective
         float scale = (float) minecraft.getWindow().getGuiScale() * zoom;
         boolean flat = !cinema() || !gg.aurora.render.Panel3D.available();
         if (!flat && p < 1 && !WorldPanel.rendering) gg.aurora.render.Panel3D.set(px * scale, py * scale, pw * scale, ph * scale, 10 * scale, p, closing);
         else if (!WorldPanel.rendering) gg.aurora.render.Panel3D.clear();
 
-        // arrivée à plat : fondu, montée de 10 unités, échelle 0,965 → 1 (ease-out) ; fermeture plus courte, sans montée
         float e = closing ? Draw.easeInOut(p) : 1 - (float) Math.pow(1 - p, 4);
         float a = flat && !WorldPanel.rendering ? Draw.clamp01(e * 1.15f) : 1;
         boolean posed = flat && !WorldPanel.rendering && p < 1;
@@ -443,11 +425,9 @@ public class ClickGuiScreen extends Screen {
             g.pose().translate(-width / 2f, -height / 2f);
         }
         menuAlpha = a;
-        // dans le monde, la dalle 3D sert de fond : on ne dessine que le contenu (il garde son relief)
         if (!WorldPanel.rendering) {
             boolean see = inWorld();
             if (p >= 1 || flat) Draw.glow(g, px, py + 10, pw, ph, 24, Draw.withAlpha(0x000000, (see ? 0.3f : 0.6f) * a));
-            // surface pleine (DA Paranoia) : en jeu, à peine translucide, le texte garde son contraste sur un monde clair
             Draw.rrect(g, px, py, pw, ph, 10, Draw.withAlpha(Theme.PANEL, (see ? 0.92f : 0.98f) * a));
         }
         Draw.ring(g, px, py, pw, ph, 10, Draw.withAlpha(0xFFFFFF, (inWorld() ? 0.16f : 0.10f) * a));
@@ -474,17 +454,14 @@ public class ClickGuiScreen extends Screen {
 
     private void drawHeader(GuiGraphics g, int mx, int my, float a) {
         float hx = px + 14, hy = py + 8;
-        // marque de la DA Paranoia : emblème fantôme + mot-symbole en Space Grotesk
         Draw.image(g, EMBLEM, hx, hy, 14, 14, 256, 256, 0, 0, 256, 256, Draw.withAlpha(0xFFFFFF, a));
         Draw.text(g, Draw.title("PARANOIA"), hx + 18, hy + 3.5f + 15.5f * 0.32f, 0.32f, Draw.withAlpha(Theme.TEXT, a));
-        // fermer
         float bx = px + pw - 23, by = py + 7;
         boolean ch = inside(mx, my, bx, by, 15, 14);
         pointer |= ch;
         float e = hv("close", ch).value;
         Draw.rrect(g, bx, by, 15, 14, 7, Draw.withAlpha(Draw.lerpColor(0x272727, 0xFFFFFF, e), a));
         Draw.centered(g, "×", bx + 7.5f, by + 2.6f, 1.05f, Draw.withAlpha(Draw.lerpColor(0xFFFFFF, 0x000000, e), a));
-        // préréglage de performance : étiquette + bouton secondaire
         presetX = bx - presetW - 8;
         presetY = by;
         boolean ph1 = inside(mx, my, presetX, presetY, presetW, 14);
@@ -532,8 +509,6 @@ public class ClickGuiScreen extends Screen {
         }
     }
 
-    // ---------------------------------------------------------------- barre latérale
-
     /** Entrées de la barre latérale : l'étiquette, l'icône, et ce qu'un clic fait. */
     private record SideItem(String label, String icon, boolean active, Runnable action) {}
 
@@ -545,7 +520,7 @@ public class ClickGuiScreen extends Screen {
                 SettingsSections.closed();
                 contentShownAt = System.nanoTime();
             }));
-            out.add(null); // séparateur
+            out.add(null);
             for (int i = 0; i < sections.size(); i++) {
                 int idx = i;
                 SettingsSections.Section s = sections.get(i);
@@ -605,7 +580,6 @@ public class ClickGuiScreen extends Screen {
             float ty = sideItemY(active, items);
             if (sideY.value == 0 && sideY.target == 0) sideY.set(ty);
             sideY.update(frameDt, ty);
-            // sélection : une surface montée qui glisse vers le nouvel élément (pas de liseré)
             Draw.rrect(g, sideX, sideY.value, sideW, sideRow, 6, Draw.withAlpha(Theme.ROW_HOVER, 0.95f * a));
         }
         for (int i = 0; i < items.size(); i++) {
@@ -624,8 +598,6 @@ public class ClickGuiScreen extends Screen {
             Draw.text(g, it.label(), sideX + 23, y + (sideRow - 7.4f) / 2, 0.85f, Draw.withAlpha(col, a));
         }
     }
-
-    // ---------------------------------------------------------------- vue réglages
 
     /** Category from the sidebar: its own full-size window, Back returns to this menu (setScreen also goes through the in-world panel). */
     private void openFull(Tab t) {
@@ -679,7 +651,6 @@ public class ClickGuiScreen extends Screen {
         SettingsSections.Section s = sections.get(section);
         float in = contentIn();
         float ca = a * in, lift = (1 - in) * 8 * contentDir;
-        // titre de page en Space Grotesk, comme les cartes du profil
         Draw.text(g, Draw.title(s.name()), cx + 1, y + 1 + 15.5f * 0.42f + lift, 0.42f, Draw.withAlpha(Theme.TEXT, ca));
         gridY = y + 20;
         gridH = py + ph - FOOTER - 4 - gridY;
@@ -746,8 +717,6 @@ public class ClickGuiScreen extends Screen {
         filter = i;
     }
 
-    // ===================================================================== entrées
-
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (closing) return true;
@@ -780,7 +749,6 @@ public class ClickGuiScreen extends Screen {
             presetOpen = true;
             return true;
         }
-        // barre latérale
         List<SideItem> items = sideItems();
         int was = -1;
         for (int i = 0; i < items.size(); i++) if (items.get(i) != null && items.get(i).active()) was = i;
@@ -827,12 +795,11 @@ public class ClickGuiScreen extends Screen {
                 contentShownAt = System.nanoTime();
             } else {
                 searchFocus = true;
-                if (selected != null) select(null, false); // la page cache la grille : chercher la referme
+                if (selected != null) select(null, false);
             }
             return true;
         }
         searchFocus = false;
-        // tiroir
         float d = Draw.clamp01(drawer.value);
         if (selected != null && d > 0.5f && inside(mx, my, drawerX, gridY - 1, drawerW, gridH + 1)) {
             float x = drawerX, w = drawerW, dy = gridY - 1;
@@ -856,7 +823,6 @@ public class ClickGuiScreen extends Screen {
             detail.click(mx, my);
             return true;
         }
-        // grille
         if (inside(mx, my, cx, gridY, modulesView.gridW, gridH)) {
             if (modulesView.perfY >= 0 && !gg.aurora.Bench.running() && inside(mx, my, modulesView.benchX, modulesView.benchY, modulesView.benchW, 16)) {
                 click(1.1f);
@@ -876,12 +842,10 @@ public class ClickGuiScreen extends Screen {
                     setFavorite(m.id, on);
                     click(on ? 1.4f : 0.8f);
                 } else if (m == gg.aurora.module.VisualModules.CROSSHAIR) {
-                    // the crosshair has its own full editor instead of the settings drawer
                     click(1.1f);
                     minecraft.setScreen(new CrosshairScreen(minecraft.screen));
                 } else {
                     select(m == selected ? null : m, true);
-                    // visual modules open on their live preview; the module stays as it was (on or off)
                     if (selected == m && canLive(m)) {
                         setLive(true, false);
                         select(m, false);
@@ -948,7 +912,6 @@ public class ClickGuiScreen extends Screen {
         if (detail.charTyped(event.codepointAsString())) return true;
         if (live) return true;
         if (event.isAllowedChatCharacter() && query.length() < 32 && (searchFocus || !Character.isWhitespace(event.codepoint()))) {
-            // taper n'importe où lance la recherche
             searchFocus = true;
             query += event.codepointAsString();
             modulesView.gridTarget = 0;
@@ -966,7 +929,6 @@ public class ClickGuiScreen extends Screen {
                 page.keyPressed(event);
                 return true;
             }
-            // RShift ferme toujours le menu ; Échap sans champ actif revient aux modules
             if (!esc && key != GLFW.GLFW_KEY_RIGHT_SHIFT && page.keyPressed(event)) return true;
         }
         if (settingsView && (settingsPanel.focused() != null || Rows.KeyBind.listening != null) && settingsPanel.keyPressed(key, event.modifiers())) return true;
@@ -978,7 +940,6 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
         if (key == GLFW.GLFW_KEY_ESCAPE) {
-            // Échap remonte d'un niveau : menu de preset, recherche, tiroir, vue réglages, puis ferme
             if (presetOpen) presetOpen = false;
             else if (!query.isEmpty() || searchFocus) {
                 query = "";
@@ -1011,7 +972,7 @@ public class ClickGuiScreen extends Screen {
         if (closing) return;
         Config.save();
         SettingsSections.closed();
-        if (live) { // straight back to the game: the panel animation would flash the full menu
+        if (live) {
             live = false;
             gg.aurora.render.Panel3D.clear();
             minecraft.setScreen(back);
@@ -1028,9 +989,8 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public void removed() {
-        if (page != null) page.leaveEmbedded(); // la page reste pour le retour depuis un sous-écran (Mini skin)
+        if (page != null) page.leaveEmbedded();
         gg.aurora.render.Panel3D.clear();
-        // on remet le HUD en quittant (jeu, sous-pages, éditeur de HUD) ; il repart masqué au retour
         if (savedHideGui != null) {
             minecraft.options.hideGui = savedHideGui;
             savedHideGui = null;

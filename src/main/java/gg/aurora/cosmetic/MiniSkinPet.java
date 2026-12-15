@@ -223,7 +223,6 @@ public final class MiniSkinPet {
             m.capeKey = capeKey;
             m.skin = new PlayerSkin(base.body(), capeKey.isEmpty() ? null : cape.asset(), null, base.model(), base.secure());
         }
-        // autres joueurs : réglages publiés dans leur profil (taille, tête, équipement), sinon valeurs par défaut
         var prof = m.mine ? null : gg.aurora.nametag.NametagSync.profile(owner.getUUID());
         m.remote = prof == null ? null : prof.mini();
         var r = m.remote;
@@ -304,15 +303,12 @@ public final class MiniSkinPet {
             int fl = m.flags;
             boolean fly = (fl & FLY) != 0, swimming = (fl & SWIM) != 0;
             float hs = (float) Math.sqrt(m.vx * m.vx + m.vz * m.vz);
-            // assis : le propriétaire est assis (monture, siège) et le mini ne court pas pour le rattraper
             boolean sit = p.isPassenger() && !fly && !swimming && hs < 1.5f;
             boolean crouch = p.isCrouching() && !fly && !swimming && !sit;
-            // jambes à l'horizontale : on abaisse le corps pour que le mini soit posé au sol
             m.sitDy += ((sit ? -0.5f * m.size : 0) - m.sitDy) * (1 - (float) Math.exp(-dt * 10));
             place(m.body, m.x, m.y + m.sitDy, m.z, m.yaw);
             EntityRenderState st = dispatcher.extractEntity(m.body, pt);
             if (st instanceof AvatarRenderState as) {
-                // vanilla : jambes = cos(pos * 0,6662) * 1,4 * vitesse
                 as.walkAnimationPos = m.phase / 0.6662f;
                 as.walkAnimationSpeed = fly || sit ? 0 : amp * 0.8f;
                 as.ageInTicks = time * 20;
@@ -448,10 +444,8 @@ public final class MiniSkinPet {
         }
         double ps = head.s() + hd;
 
-        // trop loin derrière (chemin très long) : reprend un peu derrière le propriétaire, en glissant
         if (ps - m.ms > LOST) rebase(m, ps - 6, px, py, pz, ps, live);
 
-        // le chemin boucle (demi-tour, cercle) : saute au point le plus récent qui passe tout près du mini
         double[] c = at(m, m.ms, px, py, pz, ps, live);
         for (Iterator<Pt> it = m.trail.descendingIterator(); it.hasNext(); ) {
             Pt q = it.next();
@@ -464,14 +458,12 @@ public final class MiniSkinPet {
             }
         }
 
-        // vitesse le long du chemin : rattrape d'autant plus vite qu'il est en retard (suit aussi un vol en élytres)
         double e = ps - m.ms - FOLLOW;
         boolean near = dist(c[0], c[1], c[2], px, py, pz) <= FOLLOW;
         double target = e > 0 && !near ? e * (4 + 0.25 * e) : 0;
         m.speed += (target - m.speed) * (1 - Math.exp(-dt * (target < m.speed ? 10 : 5)));
         m.ms = Math.min(m.ms + Math.max(0, m.speed) * dt, Math.max(m.ms, ps - 1.0));
 
-        // oublie le chemin déjà parcouru
         while (m.trail.size() > 2) {
             Iterator<Pt> it = m.trail.iterator();
             Pt first = it.next(), second = it.next();
@@ -487,7 +479,6 @@ public final class MiniSkinPet {
         m.oy *= decay;
         m.oz *= decay;
         double nx = n[0] + m.ox, ny = n[1] + m.oy, nz = n[2] + m.oz;
-        // propriétaire sur une monture ou un siège : le chemin est en hauteur, le mini reste au sol
         float seat = (fl & SEAT) != 0 ? ground(mc, (float) nx, ny, (float) nz) - (float) ny : 0;
         m.seatDy += (seat - m.seatDy) * (1 - (float) Math.exp(-dt * 10));
         ny += m.seatDy;
@@ -501,7 +492,6 @@ public final class MiniSkinPet {
         m.y = ny;
         m.z = nz;
 
-        // orientation : sens de la marche ; à l'arrêt, regarde son propriétaire
         float hs = (float) Math.sqrt(m.vx * m.vx + m.vz * m.vz);
         float want = m.yaw, rate = 4;
         if (hs > 0.4f) {
@@ -512,7 +502,6 @@ public final class MiniSkinPet {
         }
         float diff = ((want - m.yaw) % 360 + 540) % 360 - 180;
         m.yaw += diff * (1 - (float) Math.exp(-dt * rate));
-        // inclinaison (vol, nage) : suit la pente de la trajectoire
         float sp = (float) Math.sqrt(hs * hs + m.vy * m.vy);
         float wantPitch = sp > 1 ? (float) -Math.toDegrees(Math.atan2(m.vy, hs)) : 0;
         m.pitch += (wantPitch - m.pitch) * (1 - (float) Math.exp(-dt * 6));

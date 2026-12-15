@@ -84,7 +84,7 @@ public final class Updater {
         Thread t = new Thread(() -> {
             check(manual);
             if (manual) return;
-            while (pending == null) { // long sessions: new versions are still picked up
+            while (pending == null) {
                 try {
                     Thread.sleep(30 * 60_000L);
                 } catch (InterruptedException e) {
@@ -106,7 +106,6 @@ public final class Updater {
             }
             status = "Checking…";
             String api = NametagSync.DEFAULT_API;
-            // un jar par version de Minecraft : « 1.9.23+26.3 » -> ?mc=26.3
             String current = currentVersion();
             String mc = current.contains("+") ? current.substring(current.indexOf('+') + 1) : "";
             if (mc.isEmpty()) {
@@ -170,7 +169,6 @@ public final class Updater {
             if (System.getProperty("os.name", "").toLowerCase().contains("win")) {
                 String ps = "Wait-Process -Id " + pid + " -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500; "
                         + "Move-Item -LiteralPath '" + src.replace("'", "''") + "' -Destination '" + target.replace("'", "''") + "' -Force";
-                // hors de l'arbre de processus du lanceur, qui tue tout à la fermeture du jeu
                 ModManager.startDetached(List.of("powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps));
                 return;
             } else {

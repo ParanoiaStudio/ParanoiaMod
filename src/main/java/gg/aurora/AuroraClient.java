@@ -33,7 +33,6 @@ public class AuroraClient implements ClientModInitializer {
         gg.aurora.module.PerfModules.init();
         gg.aurora.module.ShulkerViewer.init();
         ModManager.init();
-        // couche cosmétiques (ailes, halo, aura) sur le modèle des joueurs
         net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, ctx) -> {
             if (renderer instanceof net.minecraft.client.renderer.entity.player.AvatarRenderer<?> avatar) {
                 @SuppressWarnings({"unchecked", "rawtypes"})
@@ -44,18 +43,15 @@ public class AuroraClient implements ClientModInitializer {
         Config.load();
         gg.aurora.module.ModuleGroups.apply();
         if (Settings.migration < 17) {
-            // 1.7 : le zoom était coupé par défaut, d'où « le zoom ne marche pas »
             Modules.ZOOM.enabled = true;
             Settings.migration = 17;
             Config.save();
         }
         if (Settings.hudStyleVersion < 2) {
-            // nouveau style par défaut : widgets épurés
             Settings.hudStyle = Settings.HudStyle.CLEAN;
             Settings.hudStyleVersion = 2;
             Config.save();
         }
-        // doublons avec d'autres mods (Entity Culling, Zoomify…) : module coupé une seule fois
         java.util.List<String> dup = gg.aurora.module.ModConflicts.apply();
         Config.save();
         if (!dup.isEmpty()) gg.aurora.ui.Toasts.push(gg.aurora.ui.Icons.INFO, "Duplicates turned off",
@@ -71,14 +67,11 @@ public class AuroraClient implements ClientModInitializer {
         gg.aurora.waypoint.Waypoints.init(category);
         gg.aurora.module.MusicModule.init(category);
         gg.aurora.module.Freelook.init(category);
-        // chat amélioré : catégorie de chaque message (onglets), têtes, MP masqués en mode stream
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_CHAT.register(
                 (message, signed, sender, params, time) -> gg.aurora.module.ChatPlus.onChat(message, sender, params));
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_GAME.register(gg.aurora.module.ChatPlus::onGame);
         net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((msg, overlay) -> gg.aurora.module.AutoGG.onServerText(msg));
 
-        // rendu dans le monde : surbrillance des blocs des waypoints
-        // menu dans le monde : après l'eau et le verre (sinon ils passeraient devant le panneau)
         net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.END_MAIN.register(ctx -> {
             long t = Prof.start();
             gg.aurora.ui.WorldPanel.renderWorld(ctx.matrices(), ctx.consumers(), Minecraft.getInstance().gameRenderer.getMainCamera().position());
@@ -88,7 +81,6 @@ public class AuroraClient implements ClientModInitializer {
             Minecraft mc = Minecraft.getInstance();
             var cam = mc.gameRenderer.getMainCamera().position();
             float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-            // lumière additive de tous les effets : un seul appel de dessin par texture, à la fin
             var fx = gg.aurora.render.FxBatch.begin(ctx.consumers());
             gg.aurora.waypoint.WaypointWorldRenderer.renderWorld(ctx.matrices(), fx, cam);
             gg.aurora.waypoint.Pings.renderWorld(ctx.matrices(), fx, cam);
@@ -150,9 +142,7 @@ public class AuroraClient implements ClientModInitializer {
             Prof.stop(Prof.TICK, tickT);
         });
 
-        // statistiques de la page de joueur : envoyées en quittant un monde ou un serveur
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> PlayerStats.flush());
-        // menu principal : le dernier serveur rejoint devient l'action « Jouer »
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             var server = client.getCurrentServer();
             if (server == null || server.isLan()) return;
@@ -178,7 +168,6 @@ public class AuroraClient implements ClientModInitializer {
             return InteractionResult.PASS;
         });
 
-        // étiquettes des waypoints : sous tous les autres éléments du HUD
         HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath(MOD_ID, "waypoints"), gg.aurora.waypoint.WaypointHud::renderHud);
         HudElementRegistry.attachElementAfter(Identifier.fromNamespaceAndPath(MOD_ID, "waypoints"), Identifier.fromNamespaceAndPath(MOD_ID, "pings"),
                 gg.aurora.waypoint.Pings::renderHud);
@@ -199,7 +188,7 @@ public class AuroraClient implements ClientModInitializer {
                 for (HudModule h : Modules.hudModules()) {
                     if (!h.enabled || h.live) continue;
                     h.draw(gg2, false);
-                    gg2.nextStratum(); // vanilla tests each element against its whole stratum: one per widget keeps that short
+                    gg2.nextStratum();
                 }
             });
             Prof.stop(Prof.HUD, hudT);
@@ -208,24 +197,20 @@ public class AuroraClient implements ClientModInitializer {
             if (Minecraft.getInstance().screen instanceof gg.aurora.ui.HudEditScreen) return;
             for (HudModule h : Modules.hudModules()) if (h.enabled && h.live) h.draw(g, false);
         });
-        // notifications : sur le HUD en jeu, et par-dessus tous les écrans (menus, chat, inventaire…)
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "toasts"), (g, delta) -> {
             if (Minecraft.getInstance().screen == null) gg.aurora.ui.Toasts.render(g);
         });
         net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterRender(screen).register((sc, g, mx, my, delta) -> gg.aurora.ui.Toasts.render(g));
-            // Paranoia entries: integrated in the vanilla rows, minimal side icons, or both (Settings.menuButtons)
             int mode = gg.aurora.Settings.menuButtons;
             boolean rows = mode != 1, side = mode != 0, both = rows && side;
             if (screen instanceof net.minecraft.client.gui.screens.PauseScreen) {
-                // rows first: the side icons then pick slots around them
                 if (rows) gg.aurora.ui.PauseButton.attach(screen, !both);
                 if (side) gg.aurora.ui.SideButtons.pause(screen, both);
             } else if (screen instanceof net.minecraft.client.gui.screens.TitleScreen t) {
                 if (rows) gg.aurora.ui.PauseButton.takeOverModMenu(screen);
                 if (side) gg.aurora.ui.SideButtons.title(t, both);
             }
-            // Now Playing : les boutons du widget sont cliquables quand le chat est ouvert
             if (screen instanceof net.minecraft.client.gui.screens.ChatScreen) {
                 net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen)
                         .register((sc, event) -> !gg.aurora.module.ChatPlus.click(event.x(), event.y(), event.button())
@@ -237,7 +222,6 @@ public class AuroraClient implements ClientModInitializer {
 
         net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback.EVENT.register((d, ctx) -> Commands.register(d));
 
-        // text heavy and nearly static: refreshed with the HUD cache instead of every frame
         HudElementRegistry.replaceElement(VanillaHudElements.SCOREBOARD, old -> (g, d) -> {
             boolean cached = gg.aurora.module.PerfModules.HUD_CACHE.enabled;
             boolean show = gg.aurora.module.HudBoards.vanillaScoreboard();
@@ -245,7 +229,6 @@ public class AuroraClient implements ClientModInitializer {
             deferredDelta = d;
             if (!cached && show) old.render(g, d);
         });
-        // the Boss Bar widget redraws the vanilla element where the player put it
         HudElementRegistry.replaceElement(VanillaHudElements.BOSS_BAR, old -> {
             gg.aurora.module.HudBoards.bossBarElement = old;
             return (g, d) -> {

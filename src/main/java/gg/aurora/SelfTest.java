@@ -117,12 +117,12 @@ public final class SelfTest {
                 if (!m.id.equals("auto_respawn")) MODS.add(m);
             }
             OUT.append("\n== Screens (ms per frame: average / worst)\n");
-            wait = 130; // FrameStats ignores the first 4 s in a world
+            wait = 130;
             step = 0;
             return true;
         }
         if (step == 0) baseline = frames()[0];
-        int s = step - 1; // result of the previous case
+        int s = step - 1;
         if (s >= 0 && s < nScreens) {
             float[] f = frames();
             OUT.append(String.format(Locale.ROOT, "%-18s %7.2f / %7.2f%n", SCREENS.get(s).name(), f[0], f[1]));

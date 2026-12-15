@@ -15,7 +15,7 @@ public final class Compat {
     /** Matrice de projection de la caméra pour ce champ de vision. */
     public static Matrix4f projection(Minecraft mc, float fov) {
         //? if >=26.2 {
-        /*// 26.2+ : plus de getProjectionMatrix(fov) ; projection = (vue·proj) × vue⁻¹, avec le champ de vision réel de la caméra
+        /*
         var cam = mc.gameRenderer.mainCamera();
         return cam.getViewRotationProjectionMatrix(new Matrix4f()).mul(cam.getViewRotationMatrix(new Matrix4f()).invert());
         *///?} else {
@@ -62,7 +62,7 @@ public final class Compat {
      */
     public static String fileDialog(boolean save, String title, String defaultPath, String desc, String... exts) {
         //? if >=26.3 {
-        /*// 26.3+ : plus de tinyfd ; dialogue SDL, ouvert sur le thread principal, résultat attendu ici
+        /*
         var done = new java.util.concurrent.CompletableFuture<String>();
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> {

@@ -33,8 +33,6 @@ public final class WaypointStore {
         List<Waypoint> waypoints = new ArrayList<>();
     }
 
-    // ===================================================================== stockage
-
     /** Identifiant du monde courant : adresse du serveur ou nom de la sauvegarde solo. */
     private static Object keyLevel;
     private static String keyCached;
@@ -53,7 +51,6 @@ public final class WaypointStore {
     private static String computeKey(Minecraft mc) {
         String k;
         if (mc.getSingleplayerServer() != null) {
-            // dossier de la sauvegarde (unique) plutôt que son nom affiché (deux mondes peuvent avoir le même)
             Path root = mc.getSingleplayerServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize();
             k = "solo_" + root.getFileName();
         } else if (mc.getCurrentServer() != null) {
@@ -89,7 +86,7 @@ public final class WaypointStore {
             String old = legacyKey(mc);
             if (old == null || old.equals(k) || !Files.exists(file(old))) return;
             f = file(old);
-            dirty = true; // réécrit sous la nouvelle clé au prochain enregistrement
+            dirty = true;
         }
         try (Reader r = Files.newBufferedReader(f)) {
             Data d = GSON.fromJson(r, Data.class);
@@ -99,14 +96,12 @@ public final class WaypointStore {
                 if (d.waypoints != null) for (Waypoint w : d.waypoints) if (w != null) LIST.add(w);
             }
         } catch (Exception e) {
-            // fichier abîmé : mis de côté au lieu d'être écrasé par une liste vide
             Aurora.LOGGER.warn("Waypoints illisibles ({}): {}", f, e.toString());
             try {
                 Path aside = f.resolveSibling(f.getFileName().toString().replace(".json", ".broken-" + System.currentTimeMillis() + ".json"));
                 Files.move(f, aside);
                 Toasts.push(gg.aurora.ui.Icons.INFO, "Waypoints", "Unreadable file kept aside: " + aside.getFileName(), false);
             } catch (Exception ignored) {
-                // pas de déplacement possible : on n'écrira pas par-dessus
                 blocked = k;
             }
             LIST.clear();
@@ -142,7 +137,6 @@ public final class WaypointStore {
             try (Writer w = Files.newBufferedWriter(tmp)) {
                 GSON.toJson(d, w);
             }
-            // écriture atomique : un arrêt brutal laisse l'ancien fichier intact, jamais un fichier à moitié écrit
             try {
                 Files.move(tmp, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
             } catch (java.nio.file.AtomicMoveNotSupportedException e) {

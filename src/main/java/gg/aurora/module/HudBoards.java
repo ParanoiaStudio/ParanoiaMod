@@ -37,8 +37,6 @@ public final class HudBoards {
     private static final Comparator<PlayerScoreEntry> ORDER = Comparator.comparing(PlayerScoreEntry::value, Comparator.reverseOrder())
             .thenComparing(PlayerScoreEntry::owner, String.CASE_INSENSITIVE_ORDER);
 
-    // ===================================================================== Scoreboard
-
     public static final HudModule SCOREBOARD = Modules.register(new HudModule("custom_scoreboard", "Scoreboard", Category.HUD, Icons.LIST, false, 1f, 0.5f, () -> null) {
         @Override
         public void render(GuiGraphics g, boolean preview) {
@@ -64,8 +62,6 @@ public final class HudBoards {
             return boardSettings(this);
         }
     });
-
-    // ===================================================================== Boss bar
 
     public static final HudModule BOSSBAR = Modules.register(new HudModule("custom_bossbar", "Boss Bar", Category.HUD, Icons.SKULL, false, 0.5f, 0.01f, () -> null) {
         @Override
@@ -113,14 +109,13 @@ public final class HudBoards {
         Scoreboard sb = mc.level.getScoreboard();
         PlayerTeam team = sb.getPlayersTeam(mc.player.getScoreboardName());
         if (team != null) {
-            // team colour: ChatFormatting on 1.21, Optional<TeamColor> on 26.x; both name the TEAM_ slot
             Object c = team.getColor();
             if (c instanceof java.util.Optional<?> o) c = o.orElse(null);
             if (c instanceof Enum<?> e) {
                 try {
                     Objective o = sb.getDisplayObjective(DisplaySlot.valueOf("TEAM_" + e.name()));
                     if (o != null) return o;
-                } catch (IllegalArgumentException ignored) { // no slot for this colour (reset, bold…)
+                } catch (IllegalArgumentException ignored) {
                 }
             }
         }
@@ -206,8 +201,6 @@ public final class HudBoards {
         }
     }
 
-    // ===================================================================== Boss bar
-
     private static final int BAR_W = 182, PER_BAR = 19;
 
     private static void bossBar(HudModule m, GuiGraphics g, boolean preview) {
@@ -220,14 +213,12 @@ public final class HudBoards {
         int x0 = m.px(g), y0 = m.py(g);
         if (n == 0 || bossBarElement == null || delta == null) {
             if (!preview) return;
-            // aperçu dans l'éditeur : une barre factice à la taille de la vraie
             Component name = Component.literal("Ender Dragon");
             g.drawString(mc.font, name, x0 + (BAR_W - mc.font.width(name)) / 2, y0, 0xFFFFFFFF, true);
             Draw.rect(g, x0, y0 + 9, BAR_W, 5, 0xFF2A0F2E);
             Draw.rect(g, x0, y0 + 9, BAR_W * 0.7f, 5, 0xFFE040FB);
             return;
         }
-        // vanilla draws its first bar at (screen centre - 91, 12) with the name 9 px above: move that point to the widget
         g.pose().pushMatrix();
         g.pose().translate(x0 - (g.guiWidth() / 2 - 91), y0 - 3);
         bossBarElement.render(g, delta);

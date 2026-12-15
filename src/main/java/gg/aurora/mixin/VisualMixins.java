@@ -30,7 +30,7 @@ public final class VisualMixins {
     @Mixin(TextureTransform.class)
     public static class Glint {
         //? if >=26.2 {
-        /*// 26.2+ : la vitesse est lue dans l'état des options extrait pour l'image
+        /*
         @com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "setupGlintTexturing", at = @At(value = "FIELD",
                 target = "Lnet/minecraft/client/renderer/state/OptionsRenderState;glintSpeed:D"))
         private static double aurora$glintSpeed(double v) {

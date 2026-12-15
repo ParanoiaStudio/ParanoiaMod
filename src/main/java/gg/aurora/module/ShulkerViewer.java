@@ -131,7 +131,6 @@ public final class ShulkerViewer {
                 ItemStack it = list.get(i);
                 slot(g, cx + 1, cy + 1, CELL - 2, CELL_H - 2, rgb);
                 g.renderItem(it, cx + (CELL - 16) / 2, cy + 1);
-                // total réel (peut dépasser 64), en petit sous l'objet : jamais sur la case voisine
                 String n = it.getCount() > 1 ? count(it.getCount()) : "1";
                 g.pose().pushMatrix();
                 g.pose().translate(cx + CELL / 2f, cy + 18.5f);
@@ -161,7 +160,7 @@ public final class ShulkerViewer {
 
         private static void slot(GuiGraphics g, int x, int y, int w, int h, int rgb) {
             g.fill(x, y, x + w, y + h, 0xFF000000 | mix(0x1A1728, rgb, 0.16f));
-            g.fill(x, y, x + w, y + 1, 0x40000000); // inner shadow on top: the slot reads as a hollow
+            g.fill(x, y, x + w, y + 1, 0x40000000);
         }
 
         /** The box colour, lightened until it stands out on the dark base (black, gray, brown, blue, purple...). */

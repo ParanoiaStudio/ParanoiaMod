@@ -20,7 +20,6 @@ public class CrystalPreviewMixin {
         return tex != null ? tex : original;
     }
     *///?} else {
-    // full descriptor: the bare name also matches the generic bridge method, which has no field to modify
     @ModifyExpressionValue(method = "submit(Lnet/minecraft/client/renderer/entity/state/EndCrystalRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/CameraRenderState;)V", require = 0, at = @At(value = "FIELD",
             target = "Lnet/minecraft/client/renderer/entity/EndCrystalRenderer;RENDER_TYPE:Lnet/minecraft/client/renderer/rendertype/RenderType;"))
     private net.minecraft.client.renderer.rendertype.RenderType aurora$previewTexture(net.minecraft.client.renderer.rendertype.RenderType original,

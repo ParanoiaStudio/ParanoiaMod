@@ -1,5 +1,5 @@
 #version 330
-#ifdef VULKAN // 26.3+ compiles to SPIR-V, which needs explicit locations (matching vanilla's)
+#ifdef VULKAN
 #extension GL_ARB_separate_shader_objects : require
 #define LOC(n) layout(location = n)
 #else
@@ -9,9 +9,6 @@
 #moj_import <minecraft:fog.glsl>
 #moj_import <minecraft:dynamictransforms.glsl>
 #moj_import <minecraft:projection.glsl>
-
-// Hand Aura instanciee : la meme silhouette dessinee une fois par decalage (gl_InstanceID).
-// Offsets[i] : xy = decalage dans le repere de la main (comme l ancienne translation de la pose), z = alpha.
 
 layout(std140) uniform AuraOffsets {
     vec4 Offsets[36];

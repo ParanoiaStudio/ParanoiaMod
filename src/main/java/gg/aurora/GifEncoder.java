@@ -37,8 +37,6 @@ public final class GifEncoder {
             }
             byte[] out = encode(w, h, frames, delays);
             if (out.length <= maxBytes) return out;
-            // d'abord plus petit, puis une image sur deux
-            // d'abord un peu plus petit, puis une image sur deux, en alternant (garde l'animation fluide)
             if (attempt % 2 == 0) side = (int) (side * 0.82);
             else step *= 2;
         }
@@ -54,7 +52,6 @@ public final class GifEncoder {
             for (int i = 0; i < frames.size(); i++) {
                 BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
                 int[] px = frames.get(i);
-                // pixels transparents posés sur un fond sombre (le GIF encodé ici est opaque)
                 int[] rgb = new int[px.length];
                 for (int p = 0; p < px.length; p++) rgb[p] = (px[p] >>> 24) < 128 ? 0x15122A : px[p] & 0xFFFFFF;
                 img.setRGB(0, 0, w, h, rgb, 0, w);
@@ -72,7 +69,7 @@ public final class GifEncoder {
                     IIOMetadataNode app = new IIOMetadataNode("ApplicationExtension");
                     app.setAttribute("applicationID", "NETSCAPE");
                     app.setAttribute("authenticationCode", "2.0");
-                    app.setUserObject(new byte[]{1, 0, 0}); // boucle infinie
+                    app.setUserObject(new byte[]{1, 0, 0});
                     apps.appendChild(app);
                 }
                 meta.setFromTree(fmt, root);

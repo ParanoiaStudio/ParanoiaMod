@@ -43,7 +43,7 @@ public final class ClarityMixins {
             original.call(env, data, cam, level, dist, delta);
             float far = gg.aurora.module.WorldModules.fogDistance();
             if (far != 1f && env instanceof net.minecraft.client.renderer.fog.environment.AtmosphericFogEnvironment) {
-                data.environmentalStart *= far; // Custom Sky : distance de la brume
+                data.environmentalStart *= far;
                 data.environmentalEnd *= far;
             }
             if (ClarityModules.fogRemoved(env)) {
@@ -90,7 +90,6 @@ public final class ClarityMixins {
             aurora$last = now;
             if (!aurora$gliding) return;
             double d = aurora$target - scrollAmount;
-            // through setScrollAmount, not the field: lists (options, servers) move their entries there
             AbstractScrollArea self = (AbstractScrollArea) (Object) this;
             if (Math.abs(d) < 0.4) {
                 aurora$gliding = false;

@@ -52,8 +52,6 @@ public final class WaypointShare {
         return dim != null && DIM.matcher(dim).matches();
     }
 
-    // ===================================================================== code
-
     /** Full code (blocks included). blocks = false: a block-by-block zone is sent as its bounding box. */
     public static String encode(Waypoint w, boolean blocks) {
         try {
@@ -83,7 +81,6 @@ public final class WaypointShare {
                 o.writeShort(w.maxZ() - w.minZ());
             }
             if (shaped) {
-                // one bit per block of the bounding box (x, then z, then y): compresses well
                 int sx = w.maxX() - w.minX() + 1, sy = w.maxY() - w.minY() + 1, sz = w.maxZ() - w.minZ() + 1;
                 byte[] bits = new byte[(int) ((long) sx * sy * sz + 7) / 8];
                 for (int[] b : w.blocks) {
@@ -127,7 +124,7 @@ public final class WaypointShare {
                     int n = inf.inflate(buf);
                     if (n == 0 && (inf.needsInput() || inf.needsDictionary())) break;
                     out.write(buf, 0, n);
-                    if (out.size() > (1 << 20)) return null; // never a real waypoint
+                    if (out.size() > (1 << 20)) return null;
                 }
             } finally {
                 inf.end();
@@ -159,7 +156,6 @@ public final class WaypointShare {
             if (kind != 2) return w;
             int sx = dx + 1, sy = dy + 1, sz = dz + 1;
             long volume = (long) sx * sy * sz;
-            // decoded for every chat message: the size comes from the code, so check it against the bytes really there
             if ((volume + 7) / 8 > in.available()) return null;
             byte[] bits = new byte[(int) ((volume + 7) / 8)];
             in.readFully(bits);
@@ -249,15 +245,13 @@ public final class WaypointShare {
             boxed = true;
         }
         String text = readable(w) + " " + code;
-        if (text.length() > room) text = code; // the card still shows everything for players with the mod
+        if (text.length() > room) text = code;
         return new Line(text, boxed);
     }
 
     private static int room(String to) {
         return to == null ? CHAT_MAX : CHAT_MAX - ("msg " + to + " ").length();
     }
-
-    // ===================================================================== sending
 
     /** to = null: public chat, otherwise a private message to that player. Asks first in both cases. */
     public static void confirm(Screen back, Waypoint w, String to) {
@@ -304,8 +298,6 @@ public final class WaypointShare {
         return r;
     }
 
-    // ===================================================================== receiving
-
     /** /paranoia wp <code> (the Save button): opens the waypoint in the editor once the chat is closed. */
     public static void save(String arg) {
         Waypoint w = decode(arg);
@@ -350,7 +342,6 @@ public final class WaypointShare {
         if (w == null) return false;
         Minecraft mc = Minecraft.getInstance();
         String arg = (m.group(1).equals("2") ? "2." : "") + m.group(2);
-        // who sent it: what is left before the code once the readable part is removed
         String who = text.substring(0, m.start()).trim();
         String plain = readable(w);
         if (who.endsWith(plain)) who = who.substring(0, who.length() - plain.length()).trim();
@@ -386,8 +377,6 @@ public final class WaypointShare {
         return "  ·  " + WaypointHud.distText(d);
     }
 
-    // ===================================================================== teleport (operators)
-
     public static boolean canTeleport() {
         var p = Minecraft.getInstance().player;
         return p != null && p.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
@@ -397,7 +386,6 @@ public final class WaypointShare {
         Minecraft mc = Minecraft.getInstance();
         if (mc.getConnection() == null) return;
         String here = mc.level == null ? "" : mc.level.dimension().identifier().toString();
-        // pile au-dessus : centre du bloc, ou du haut de la zone
         double[] t = ZoneEditor.topOf(w);
         String pos = fmt(t[0]) + " " + fmt(t[1]) + " " + fmt(t[2]);
         if (here.equals(w.dim)) mc.getConnection().sendCommand("tp @s " + pos);

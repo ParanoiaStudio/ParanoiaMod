@@ -37,8 +37,7 @@ public class SkyRendererMixin {
     @Unique
     private static void aurora$drawAmbience() {
         //? if >=26.2 {
-        /*// TODO 26.2 : plus de tampons immédiats (bufferSource) ; le ciel d'ambiance est à redessiner via une passe de rendu.
-        // En attendant il est coupé : le ciel vanilla s'affiche.
+        /*
         *///?} else {
         int mode = WorldModules.ambience();
         if (mode <= 0 || mode > gg.aurora.module.WorldModules.AMBIENCES.length - 1 || aurora$skyFailed) return;
@@ -51,18 +50,17 @@ public class SkyRendererMixin {
         mv.rotateY(WorldModules.skySpin());
         float alpha = WorldModules.ambienceAlpha();
         boolean anim = gg.aurora.Settings.anim();
-        // temps en secondes (modulo une heure pour garder la précision des flottants), figé sans animations
         float secs = anim ? (float) ((System.currentTimeMillis() % 3_600_000L) / 1000.0) : 120f;
         try {
             if (mode == 8) {
                 RenderType user = gg.aurora.render.SkyFx.userType(mc);
-                if (user != null) {
+                if (user != null && !gg.aurora.render.SkyFx.drawSphere(mc, true, alpha)) {
                     var bb = aurora$begin(user);
                     gg.aurora.render.SkyFx.sphereTex(bb, 10f, Math.round(255 * alpha));
                     aurora$end(user, bb);
                 }
             } else if (gg.aurora.render.SkyFx.useTexture()) {
-                // pack de shaders : ciel précalculé en texture, dessiné comme un « ciel texturé »
+                if (gg.aurora.render.SkyFx.drawSphere(mc, false, alpha)) return;
                 RenderType type = gg.aurora.render.SkyFx.texType();
                 var bb = aurora$begin(type);
                 gg.aurora.render.SkyFx.sphereTex(bb, 10f, Math.round(255 * alpha));
@@ -74,7 +72,6 @@ public class SkyRendererMixin {
                 aurora$end(type, bb);
             }
         } catch (RuntimeException e) {
-            // moteur de rendu incompatible (shader refusé) : ciel vanilla plutôt qu'un crash
             aurora$skyFailed = true;
             Aurora.LOGGER.error("Ciel personnalisé désactivé : shader refusé par le moteur de rendu", e);
         } finally {
@@ -88,8 +85,6 @@ public class SkyRendererMixin {
     private static boolean aurora$skyFailed;
 
     //? if <26.2 {
-    // Tampon à nous : la source de tampons du jeu (enveloppée par ImmediatelyFast) recréait un ensemble
-    // interne à chaque getBuffer du ciel, des centaines de Mo/s sous VulkanMod.
     @Unique
     private static com.mojang.blaze3d.vertex.ByteBufferBuilder aurora$skyBytes;
     @Unique
@@ -140,7 +135,7 @@ public class SkyRendererMixin {
     @Inject(method = "extractRenderState", at = @At("RETURN"))
     private void aurora$sky(ClientLevel level, float partialTick, Camera camera, SkyRenderState state, CallbackInfo ci) {
         //? if >=26.3 {
-        /*// 26.3+ : couleur du ciel en vecteur (0..1)
+        /*
         var v = state.skyColor;
         int rgb = WorldModules.skyColor(net.minecraft.util.ARGB.colorFromFloat(1f, v.x(), v.y(), v.z()));
         state.skyColor = new org.joml.Vector3f((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f);
@@ -150,7 +145,6 @@ public class SkyRendererMixin {
         if (WorldModules.starsAlways()) state.starBrightness = Math.max(state.starBrightness, 0.8f);
         state.starBrightness = WorldModules.starBrightness(state.starBrightness);
         state.starAngle += WorldModules.skySpin();
-        // ciels avec leurs propres étoiles : pas d'étoiles vanilla
         if (WorldModules.ambience() >= 1) state.starBrightness = 0;
     }
 }

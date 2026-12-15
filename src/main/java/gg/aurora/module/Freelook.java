@@ -57,7 +57,6 @@ public final class Freelook {
             }
         } else if (!want && active) {
             active = false;
-            // instant snap back to the player's view: no easing, no disorientation
             dYaw = 0;
             dPitch = 0;
             if (saved != null) {

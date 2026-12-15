@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// 26.2+ : la lightmap lit ses entrées dans un état extrait ; on les relève à la fin de l'extraction.
 @Mixin(LightmapRenderStateExtractor.class)
 public class FullbrightMixin {
     @Inject(method = "extract", at = @At("TAIL"))

@@ -1,18 +1,12 @@
 #version 330
-#ifdef VULKAN // 26.3+ compiles to SPIR-V, which needs explicit locations (matching vanilla's)
+#ifdef VULKAN
 #extension GL_ARB_separate_shader_objects : require
 #define LOC(n) layout(location = n)
 #else
 #define LOC(n)
 #endif
 
-// Menu en 3D : chaque pixel de l ecran est renvoye dans le rectangle du panneau dessine a plat
-// (homographie inverse). Dedans : le panneau ; a la place du panneau a plat : le monde capture avant
-// l interface (assombri comme le fond du menu) ; ailleurs : l image normale.
-
-// image apres l interface (panneau a plat)
 uniform sampler2D InSampler;
-// image avant l interface (monde seul)
 uniform sampler2D PreSampler;
 
 layout(std140) uniform Panel3dInfo {

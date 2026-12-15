@@ -16,7 +16,6 @@ public class GameRendererMixin {
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
     private void aurora$zoom(Camera camera, float partialTick, boolean useFovSetting, CallbackInfoReturnable<Float> cir) {
         if (useFovSetting) cir.setReturnValue(gg.aurora.module.VisualModules.fov(cir.getReturnValueF()));
-        // le zoom ne touche que la vue du monde (useFovSetting), pas la main
         if (!useFovSetting) return;
         float factor = Modules.zoomFactor();
         if (factor != 1f) cir.setReturnValue(cir.getReturnValueF() * factor);
@@ -24,7 +23,6 @@ public class GameRendererMixin {
     //?}
 
     /** Exact world projection of this frame (bobbing, zoom, nausea): waypoint and ping labels use it to stay put. */
-    // 26.x: PerspectiveProjectionMatrixBuffer became ProjectionMatrixBuffer (and GpuBufferSlice moved to renderpearl in 26.3)
     @org.spongepowered.asm.mixin.injection.ModifyArg(method = "renderLevel", require = 0, at = @At(value = "INVOKE",
             //? if >=26.3 {
             /*target = "Lnet/minecraft/client/renderer/ProjectionMatrixBuffer;getBuffer(Lorg/joml/Matrix4f;)Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;"))

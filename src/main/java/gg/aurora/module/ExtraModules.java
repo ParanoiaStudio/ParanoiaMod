@@ -34,8 +34,6 @@ public final class ExtraModules {
         return Minecraft.getInstance();
     }
 
-    // ===================================================================== PvP
-
     public static final Module FRIEND_GLOW = Modules.register(new Module("friend_glow", "Friend Glow", Category.PVP, Icons.FRIENDS, false))
             .withSettings(() -> List.of(
                     new Rows.Choice("Effect", gg.aurora.render.FriendGlow.STYLES, () -> (int) ExtraModules.FRIEND_GLOW.opt("style", 0),
@@ -56,8 +54,6 @@ public final class ExtraModules {
 
     public static final Module TOTEM_POPS = Modules.register(new Module("totem_pops", "Totem Pop Counter", Category.PVP, Icons.TOTEM, false));
 
-
-    // ===================================================================== HUD
 
     public static final HudModule WATERMARK = Modules.register(new HudModule("watermark", "Watermark", Icons.GHOST, false, 0.5f, 0.01f,
             () -> {
@@ -117,8 +113,6 @@ public final class ExtraModules {
                 return out.isEmpty() ? null : out;
             }));
 
-    // ===================================================================== Visuals
-
     public static final Module LOW_FIRE = Modules.register(new Module("low_fire", "Low Fire", Category.VISUALS, Icons.SUN, false))
             .withSettings(() -> List.of(
                     new Rows.Choice("Fire on screen", new String[]{"Low", "Hidden"}, () -> (int) ExtraModules.LOW_FIRE.opt("mode", 0),
@@ -134,8 +128,6 @@ public final class ExtraModules {
                             v -> ExtraModules.HOLOGRAM.set("others", v))));
 
     public static final Module BATS = Modules.register(new Module("bats", "Halloween Bats", Category.VISUALS, Icons.SKULL, false));
-
-    // ===================================================================== Player
 
     public static final Module AUTO_RESPAWN = Modules.register(new Module("auto_respawn", "Auto Respawn", Category.PLAYER, Icons.HEART, false));
 
@@ -186,8 +178,6 @@ public final class ExtraModules {
         return true;
     }
 
-    // ===================================================================== Misc
-
     public static final Module DEATH_COORDS = Modules.register(new Module("death_coords", "Death Coords", Category.MISC, Icons.SKULL, true));
 
 
@@ -195,8 +185,6 @@ public final class ExtraModules {
             .withSettings(() -> List.of(
                     new Rows.Slider("FPS in menus", "Saves the GPU outside the game", 30, 144, 1, () -> ExtraModules.FPS_CAP_MENU.opt("fps", 60),
                             v -> ExtraModules.FPS_CAP_MENU.set("fps", v), v -> Math.round(v) + " fps")));
-
-    // ===================================================================== logique
 
     private static final Map<UUID, Integer> POPS = new HashMap<>();
     /** Dev uniquement (-Daurora.devworld) : se traiter soi-même comme un ami pour voir le halo. */
@@ -273,7 +261,6 @@ public final class ExtraModules {
             }
         }
         wasDead = dead;
-        // retire les compteurs des joueurs morts
         POPS.keySet().removeIf(id -> {
             Player o = mc.level.getPlayerByUUID(id);
             return o != null && o.isDeadOrDying();

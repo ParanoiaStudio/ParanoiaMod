@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Remplace l'écran titre vanilla par le menu Paranoia (désactivable dans les paramètres). */
 //? if >=26.2 {
-/*@Mixin(net.minecraft.client.gui.Gui.class) // 26.2+ : les écrans passent par Gui.setScreen
+/*@Mixin(net.minecraft.client.gui.Gui.class)
 *///?} else {
 @Mixin(Minecraft.class)
 //?}
@@ -22,7 +22,6 @@ public class MinecraftScreenMixin {
     @ModifyVariable(method = "setScreen", at = @At("HEAD"), argsOnly = true)
     private Screen aurora$title(Screen screen) {
         if (screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen && Settings.customTitle) {
-            // L'intro Paranoia remplace l'accueil accessibilité vanilla, une fois pour toutes.
             var options = Minecraft.getInstance().options;
             options.onboardAccessibility = false;
             options.save();
@@ -41,7 +40,6 @@ public class MinecraftScreenMixin {
     /** Échap pendant une sélection de zone : annule la zone au lieu d'ouvrir le menu pause. */
     @Inject(method = "setScreen", at = @At("HEAD"), cancellable = true)
     private void aurora$zoneEscape(Screen screen, CallbackInfo ci) {
-        // Minecraft.getInstance(): on 26.2+ this mixin targets Gui, so this is not Minecraft
         if (screen instanceof PauseScreen && gg.aurora.waypoint.ZoneEditor.escapeCancelsZone(Minecraft.getInstance())) ci.cancel();
     }
 }

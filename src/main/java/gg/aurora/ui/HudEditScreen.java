@@ -41,15 +41,14 @@ public class HudEditScreen extends Screen {
     private final Spring snapT = Motion.panel(1);
     private final Spring listIn = Motion.slide(0);
     private final RowPanel rows;
-    private float dx, dy, dw, dh;          // tiroir
-    private float bx, by, bw;              // barre d'outils
-    private float lx, ly, lw, lh, listBtnX; // liste des widgets
+    private float dx, dy, dw, dh;
+    private float bx, by, bw;
+    private float lx, ly, lw, lh, listBtnX;
     private boolean snap = true, widgetsOpen;
     private float guideX = Float.NaN, guideY = Float.NaN, guideFade;
     private final List<float[]> hits = new ArrayList<>();
     private final List<Runnable> hitActions = new ArrayList<>();
 
-    // ---- annuler / rétablir : instantanés d'un ou plusieurs widgets
     private record State(HudModule m, float x, float y, float scale, boolean icon, boolean label, boolean bg, int color) {
         static State of(HudModule m) {
             return new State(m, m.x, m.y, m.scale, m.showIcon, m.showLabel, m.showBg, m.colorMode);
@@ -96,8 +95,6 @@ public class HudEditScreen extends Screen {
         select(h);
     }
 
-    // ======================================================================= historique
-
     private void begin(HudModule h) {
         pending = List.of(State.of(h));
     }
@@ -142,8 +139,6 @@ public class HudEditScreen extends Screen {
         click(1.05f);
     }
 
-    // ======================================================================= sélection
-
     private void select(HudModule h) {
         selected = h;
         if (h == null) return;
@@ -175,11 +170,8 @@ public class HudEditScreen extends Screen {
         h.y = Math.max(0, Math.min(1, t / Math.max(1, height - hh)));
     }
 
-    // ======================================================================= rendu
-
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        // rien : le jeu reste visible, les widgets se voient exactement comme en partie
         long t = System.nanoTime();
         float raw = Math.min(0.05f, (t - lastFrame) / 1e9f);
         lastFrame = t;
@@ -200,7 +192,6 @@ public class HudEditScreen extends Screen {
         boolean overUi = overBar(mx, my) || overDrawer(mx, my) || overList(mx, my);
         boolean liveData = minecraft.level != null;
 
-        // widgets : rendu identique au jeu
         hoverMod = null;
         List<HudModule> list = Modules.hudModules();
         for (HudModule h : list) {
@@ -211,7 +202,6 @@ public class HudEditScreen extends Screen {
         if (dragging != null) hoverMod = dragging;
         if (resizing != null) hoverMod = resizing;
 
-        // guides d'aimantation
         boolean showGuides = dragging != null && (!Float.isNaN(guideX) || !Float.isNaN(guideY));
         guideFade = Draw.smooth(guideFade, showGuides ? 1 : 0, 18, dt);
         if (guideFade > 0.02f) {
@@ -220,7 +210,6 @@ public class HudEditScreen extends Screen {
             if (!Float.isNaN(guideY)) Draw.rect(g, 0, guideY - 0.5f, width, 1, gc);
         }
 
-        // contours : survol discret, sélection accent, poignées sur le widget actif
         for (HudModule h : list) {
             if (!h.enabled) continue;
             boolean sel = h == selected, hov = h == hoverMod;
@@ -283,7 +272,6 @@ public class HudEditScreen extends Screen {
     private float barDim = 1;
 
     private void drawBar(GuiGraphics g, int mx, int my) {
-        // la barre s'efface quand on déplace un widget dessous (coin haut de l'écran)
         barDim = Draw.smooth(barDim, dragging != null || resizing != null ? 0.25f : 1, 14, dt);
         float a = Draw.clamp01(barIn.value) * barDim;
         Draw.glow(g, bx, by + 3, bw, BAR_H, 10, Draw.withAlpha(0x000000, 0.4f * a));
@@ -291,7 +279,6 @@ public class HudEditScreen extends Screen {
         Draw.ring(g, bx, by, bw, BAR_H, 6, Draw.withAlpha(0xFFFFFF, 0.08f * a));
         float x = bx + 5, y = by + 4, h = BAR_H - 8;
 
-        // Done (primaire)
         float doneW = Draw.width("Done", 0.85f) + 24;
         boolean dh0 = inside(mx, my, x, y, doneW, h);
         Draw.rrect(g, x, y, doneW, h, 4, Draw.withAlpha(Draw.lerpColor(Theme.accent(), 0xFFFFFF, dh0 ? 0.12f : 0), a));
@@ -311,7 +298,6 @@ public class HudEditScreen extends Screen {
         String count = on + " / " + n + " widgets";
         Draw.text(g, count, x, y + 4, 0.7f, Draw.withAlpha(Theme.TEXT_MUTED, a));
 
-        // droite : Reset all · Widgets · Snap · Redo · Undo
         float rx = bx + bw - 5;
         rx -= button(g, rx, y, h, "Reset all", !allDefault(), mx, my, a, true, () -> {
             beginAll();
@@ -332,7 +318,6 @@ public class HudEditScreen extends Screen {
         });
         pointer |= wh;
         rx -= 8;
-        // aimantation
         float sw = Draw.width("Snap", 0.8f) + 30;
         rx -= sw;
         boolean sh = inside(mx, my, rx, y, sw, h);
@@ -448,8 +433,6 @@ public class HudEditScreen extends Screen {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
-    // ======================================================================= souris
-
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubleClick);
@@ -476,7 +459,6 @@ public class HudEditScreen extends Screen {
             rows.click(mx, my);
             return true;
         }
-        // poignées du widget sélectionné
         if (selected != null && selected.enabled) {
             HudModule h = selected;
             float x = left(h), y = top(h), w = h.scaledW(), hh = h.scaledH();
@@ -527,8 +509,7 @@ public class HudEditScreen extends Screen {
         float nx = (float) (event.x() - grabX), ny = (float) (event.y() - grabY);
         guideX = guideY = Float.NaN;
         if (snap && !shiftDown()) {
-            // candidats : marges, centre de l'écran, bords et centres des autres widgets (alignés ou accolés)
-            List<float[]> cx = new ArrayList<>(), cy = new ArrayList<>(); // {position de notre bord gauche/haut, ligne guide}
+            List<float[]> cx = new ArrayList<>(), cy = new ArrayList<>();
             cx.add(new float[]{MARGIN, MARGIN});
             cx.add(new float[]{width - MARGIN - w, width - MARGIN});
             cx.add(new float[]{(width - w) / 2, width / 2f});
@@ -572,7 +553,7 @@ public class HudEditScreen extends Screen {
             commit();
             return true;
         }
-        if (pending != null && dragging == null && resizing == null) commit(); // clic simple dans le tiroir
+        if (pending != null && dragging == null && resizing == null) commit();
         if (resizing != null) {
             resizing = null;
             commit();
@@ -595,7 +576,6 @@ public class HudEditScreen extends Screen {
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
         if (overDrawer(mx, my)) return rows.scroll(mx, my, sy);
         if (overBar(mx, my) || overList(mx, my)) return true;
-        // molette sur un widget : taille par pas de 5 %, autour de son centre
         HudModule h = hoverMod != null ? hoverMod : selected;
         if (h != null && h.enabled && inside(mx, my, left(h) - 3, top(h) - 3, h.scaledW() + 6, h.scaledH() + 6)) {
             begin(h);
@@ -607,8 +587,6 @@ public class HudEditScreen extends Screen {
         }
         return super.mouseScrolled(mx, my, sx, sy);
     }
-
-    // ======================================================================= clavier
 
     @Override
     public boolean keyPressed(KeyEvent event) {

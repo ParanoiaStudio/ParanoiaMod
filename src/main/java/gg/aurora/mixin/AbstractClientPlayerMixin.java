@@ -27,14 +27,13 @@ public class AbstractClientPlayerMixin {
     private PlayerSkin aurora$cape(PlayerSkin s) {
         AbstractClientPlayer self = (AbstractClientPlayer) (Object) this;
         s = gg.aurora.Skins.worn(self, s);
-        if (!gg.aurora.Settings.showCapes || s == null) return s; // capes Paranoia masquées : la cape vanilla du joueur reste
+        if (!gg.aurora.Settings.showCapes || s == null) return s;
         Capes.Cape cape;
         if (self == Minecraft.getInstance().player) {
             cape = Capes.selected();
         } else {
             var p = gg.aurora.nametag.NametagSync.profile(self.getUUID());
             if (p != null && p.cape() != null && p.cape().startsWith("u_")) {
-                // cape importée par ce joueur : téléchargée du serveur Paranoia, selon mon réglage (tous / amis / personne)
                 var remote = gg.aurora.Media.remoteCape(self.getUUID(), p.cape());
                 return remote == null ? s : aurora$with(s, remote);
             }

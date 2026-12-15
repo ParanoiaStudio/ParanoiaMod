@@ -19,7 +19,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Optimizer +++ (entités lointaines, porte-armures) et Friend Glow (silhouette soumise avant l'entité). */
 @Mixin(EntityRenderDispatcher.class)
 public class EntityRenderDispatcherMixin {
-    // chaque entité, chaque image : ModifyReturnValue, sans allocation
     @ModifyReturnValue(method = "shouldRender", at = @At("RETURN"))
     private <E extends Entity> boolean aurora$cull(boolean visible, E entity, Frustum frustum, double camX, double camY, double camZ) {
         if (visible && (!WorldModules.allowEntity(entity, camX, camY, camZ) || WorldModules.occluded(entity))) return false;

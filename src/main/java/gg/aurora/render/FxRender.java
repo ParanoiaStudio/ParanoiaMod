@@ -102,7 +102,6 @@ public final class FxRender {
     /** Type de rendu additif pour une texture (blanche pour la géométrie, halo doux pour le bloom). */
     public static RenderType additive(Identifier texture) {
         return TYPES.computeIfAbsent(texture, t -> RenderTypeInvoker.aurora$create("aurora_fx_additive",
-                // mélange additif : l'ordre ne change pas le résultat, inutile de trier les sommets à chaque image
                 RenderSetup.builder(pipeline()).withTexture("Sampler0", t).createRenderSetup()));
     }
 }

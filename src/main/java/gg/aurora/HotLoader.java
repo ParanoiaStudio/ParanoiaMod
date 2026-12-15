@@ -113,15 +113,12 @@ public final class HotLoader {
     /** Mods loaded live during this session. */
     public static final Set<String> LIVE = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    // =========================================================================== Entry point
-
     /** Analyses then loads the jars. Call off the game thread; the loading itself runs on it. */
     public static Result load(List<Path> jars) throws Exception {
         if (UNAVAILABLE != null) throw new Refused(UNAVAILABLE);
         List<Unit> units = prepare(jars);
         if (units.isEmpty()) return new Result(List.of(), List.of());
         if (WIDENERS_UNAVAILABLE != null) {
-            // decided before anything changes in Fabric's state
             for (Unit u : units) if (u.meta.getClassTweaker() != null) throw new Refused(u.meta.getName() + ": " + WIDENERS_UNAVAILABLE);
         }
         return CompletableFuture.supplyAsync(() -> {
@@ -133,10 +130,7 @@ public final class HotLoader {
         }, Minecraft.getInstance()).join();
     }
 
-    // =========================================================================== Analysis
-
     private static List<Unit> prepare(List<Path> jars) throws Exception {
-        // published mods use intermediary names; a dev run uses Mojang names and would need remapping
         if (!"intermediary".equals(FabricLauncherBase.getLauncher().getMappingConfiguration().getRuntimeNamespace())) {
             throw new Refused("live loading only works in the real game, not in a dev run");
         }
@@ -154,7 +148,7 @@ public final class HotLoader {
         try (ZipFile z = new ZipFile(jar.toFile())) {
             ZipEntry e = z.getEntry("fabric.mod.json");
             if (e == null) {
-                if (nested) return; // plain library jar inside a mod: never seen by Fabric either
+                if (nested) return;
                 throw new Refused("not a Fabric mod");
             }
             try (InputStream in = z.getInputStream(e)) {
@@ -164,7 +158,7 @@ public final class HotLoader {
             if (!meta.loadsInEnvironment(EnvType.CLIENT)) return;
             String id = meta.getId();
             if (FabricLoader.getInstance().isModLoaded(id) || ids.contains(id)) {
-                if (nested) return; // the game already has this library
+                if (nested) return;
                 throw new Refused(FabricLoader.getInstance().isModLoaded(id) ? "an older version is running" : "duplicate mod");
             }
             ids.add(id);
@@ -187,7 +181,7 @@ public final class HotLoader {
                 inner.add(out);
             }
         }
-        for (Path p : inner) collect(p, true, units, ids); // libraries before the mod that bundles them
+        for (Path p : inner) collect(p, true, units, ids);
         units.add(new Unit(jar, meta, assets));
     }
 
@@ -230,7 +224,7 @@ public final class HotLoader {
                 for (String m : mixins) {
                     String file = (pkg.isEmpty() ? m : pkg + "." + m).replace('.', '/') + ".class";
                     ZipEntry ce = z.getEntry(file);
-                    if (ce == null) continue; // listed but absent: Mixin reports it, nothing to check
+                    if (ce == null) continue;
                     for (String target : mixinTargets(z.getInputStream(ce).readAllBytes())) {
                         if (launcher.isClassLoaded(target)) throw new Refused(name + " changes game code that is already running");
                     }
@@ -254,7 +248,7 @@ public final class HotLoader {
             String[] p = line.split("\\s+");
             if (p[0].startsWith("accessWidener") || p[0].startsWith("classTweaker")) continue;
             if (p.length >= 3 && (p[1].equals("class") || p[1].equals("method") || p[1].equals("field"))) out.add(p[2]);
-            else if (p.length >= 2) out.add(p[1]); // inject-interface and other entries: target first
+            else if (p.length >= 2) out.add(p[1]);
         }
         return out;
     }
@@ -299,15 +293,12 @@ public final class HotLoader {
         return hit[0];
     }
 
-    // =========================================================================== Loading (game thread)
-
     @SuppressWarnings("unchecked")
     private static Result apply(List<Unit> units) throws Exception {
         FabricLauncher launcher = FabricLauncherBase.getLauncher();
         FabricLoaderImpl loader = FabricLoaderImpl.INSTANCE;
         List<String> warnings = new ArrayList<>(), names = new ArrayList<>();
 
-        // 1. class path and mod list
         Field modsF = FabricLoaderImpl.class.getDeclaredField("mods"), mapF = FabricLoaderImpl.class.getDeclaredField("modMap"),
                 adaptersF = FabricLoaderImpl.class.getDeclaredField("adapterMap");
         modsF.setAccessible(true);
@@ -330,7 +321,6 @@ public final class HotLoader {
             LIVE.add(u.meta.getId());
         }
 
-        // 2. language adapters (Kotlin, Scala… libraries loaded in the same batch)
         for (Unit u : units) {
             for (Map.Entry<String, String> e : u.meta.getLanguageAdapterDefinitions().entrySet()) {
                 if (adapters.containsKey(e.getKey())) continue;
@@ -338,12 +328,10 @@ public final class HotLoader {
             }
         }
 
-        // 3. access wideners: applied by Fabric's transformer when the target class loads
         for (Unit u : units) {
             String t = u.meta.getClassTweaker();
             if (t == null) continue;
             try (BufferedReader r = Files.newBufferedReader(u.container.findPath(t).orElseThrow())) {
-                // class-tweaker is only on the runtime class path: reached by reflection
                 Object tweaker = FabricLoaderImpl.class.getMethod("getClassTweaker").invoke(loader);
                 Class<?> readerType = Class.forName("net.fabricmc.classtweaker.api.ClassTweakerReader", true, FabricLoaderImpl.class.getClassLoader());
                 Method create = null;
@@ -353,7 +341,6 @@ public final class HotLoader {
             }
         }
 
-        // 4. mixins: Mixin only reads configs added late if asked to select again
         boolean mixins = false;
         for (Unit u : units) {
             for (String config : u.meta.getMixinConfigs(EnvType.CLIENT)) {
@@ -365,7 +352,6 @@ public final class HotLoader {
                         mc.decorate(FabricUtil.KEY_MOD_ID, u.meta.getId());
                         mc.decorate(FabricUtil.KEY_COMPATIBILITY, FabricUtil.COMPATIBILITY_LATEST);
                     } catch (IllegalArgumentException ignored) {
-                        // already decorated
                     }
                 }
                 mixins = true;
@@ -377,17 +363,15 @@ public final class HotLoader {
             } catch (Exception e) {
                 Aurora.LOGGER.warn("Hot load: mixins not selected", e);
                 warnings.add("its game changes apply after a restart");
-                return new Result(names, warnings); // no entrypoints without their mixins
+                return new Result(names, warnings);
             }
         }
 
-        // 5. entrypoints, in Fabric's order
         Set<KeyMapping> keysBefore = new HashSet<>(Arrays.asList(Minecraft.getInstance().options.keyMappings));
         run(units, adapters, "preLaunch", PreLaunchEntrypoint.class, PreLaunchEntrypoint::onPreLaunch, warnings);
         run(units, adapters, "main", ModInitializer.class, ModInitializer::onInitialize, warnings);
         run(units, adapters, "client", ClientModInitializer.class, ClientModInitializer::onInitializeClient, warnings);
 
-        // 6. keys created by the new mods: listed in Controls and working
         List<KeyMapping> extra = new ArrayList<>();
         for (KeyMapping k : KeyBindsAccessor.All.aurora$all().values()) if (!keysBefore.contains(k)) extra.add(k);
         if (!extra.isEmpty()) {
@@ -398,7 +382,6 @@ public final class HotLoader {
             KeyMapping.resetMapping();
         }
 
-        // 7. textures, models, sounds, translations
         if (units.stream().anyMatch(u -> u.hasAssets)) Minecraft.getInstance().reloadResourcePacks();
         return new Result(names, warnings);
     }
@@ -474,7 +457,6 @@ public final class HotLoader {
             lf.setAccessible(true);
             lock = lf.get(processor);
         } catch (NoSuchFieldException ignored) {
-            // older Mixin: no lock object
         }
         synchronized (lock) {
             select.invoke(processor, env);

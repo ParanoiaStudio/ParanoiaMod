@@ -41,7 +41,6 @@ public class ItemPickerScreen extends Screen {
     private float open;
     private List<Item> shown = List.of();
 
-    // géométrie (calculée au rendu, réutilisée pour les clics)
     private float px, py, pw, ph, gx, gy, gh;
     private int cols;
     private static final float CELL = 20;
@@ -56,13 +55,11 @@ public class ItemPickerScreen extends Screen {
     @Override
     protected void init() {
         if (!tabItems.isEmpty()) return;
-        // « Tout » : chaque objet du jeu, dans l'ordre du registre
         List<Item> all = new ArrayList<>();
         for (Item it : BuiltInRegistries.ITEM) if (it != Items.AIR) all.add(it);
         tabNames.add("All");
         tabIcons.add(new ItemStack(Items.COMPASS));
         tabItems.add(all);
-        // onglets du mode créatif (contenu reconstruit pour le monde courant)
         try {
             if (minecraft.level != null) {
                 CreativeModeTabs.tryRebuildTabContents(minecraft.level.enabledFeatures(), false, minecraft.level.registryAccess());
@@ -77,7 +74,6 @@ public class ItemPickerScreen extends Screen {
                 tabItems.add(new ArrayList<>(items));
             }
         } catch (RuntimeException e) {
-            // hors d'un monde : seul l'onglet « Tout » reste disponible
         }
         refresh();
     }
@@ -89,7 +85,6 @@ public class ItemPickerScreen extends Screen {
         } else {
             String q = search.toLowerCase(Locale.ROOT);
             List<Item> r = new ArrayList<>();
-            // la recherche porte sur tous les objets, pas seulement l'onglet ouvert
             for (Item it : tabItems.get(0)) {
                 String name = it.getName(new ItemStack(it)).getString().toLowerCase(Locale.ROOT);
                 if (name.contains(q) || BuiltInRegistries.ITEM.getKey(it).getPath().contains(q.replace(' ', '_'))) r.add(it);
@@ -117,14 +112,12 @@ public class ItemPickerScreen extends Screen {
         Draw.glow(g, px, py + 4, pw, ph, 18, Draw.withAlpha(0x000000, 0.5f * a));
         Draw.glass(g, px, py, pw, ph, 10, Draw.withAlpha(Theme.PANEL, 0.97f * a), Draw.withAlpha(0xFFFFFF, 0.18f * a));
 
-        // titre + fermer
         Draw.text(g, "Pick the icon", px + 12, py + 10, 1.05f, Draw.withAlpha(Theme.TEXT, a));
         float cx = px + pw - 20, cy = py + 8;
         boolean hvClose = mx >= cx && mx < cx + 12 && my >= cy && my < cy + 12;
         pointer |= hvClose;
         Draw.centered(g, "×", cx + 6, cy + 1, 1.1f, Draw.withAlpha(hvClose ? 0xFFFFFF : Theme.TEXT_DIM, a));
 
-        // recherche
         float sx = px + 12, sy = py + 26, sw = pw - 24, sh = 16;
         Draw.rrect(g, sx, sy, sw, sh, 8, Draw.withAlpha(0x000000, 0.35f * a));
         Draw.ring(g, sx, sy, sw, sh, 8, Draw.withAlpha(Theme.accent(), (search.isEmpty() ? 0.35f : 0.8f) * a));
@@ -133,7 +126,6 @@ public class ItemPickerScreen extends Screen {
         Draw.text(g, search.isEmpty() ? "Search a block or item…" : search + (caret ? "|" : ""), sx + 20, sy + 4.5f, 0.85f,
                 Draw.withAlpha(search.isEmpty() ? Theme.TEXT_MUTED : Theme.TEXT, a));
 
-        // onglets
         float tx = px + 12, ty = sy + sh + 6, ts = 22;
         int perRow = (int) ((pw - 24) / (ts + 3));
         for (int i = 0; i < tabNames.size(); i++) {
@@ -150,7 +142,6 @@ public class ItemPickerScreen extends Screen {
         String header = search.isEmpty() ? tabNames.get(tab) : "Results for « " + search + " »";
         Draw.text(g, header + "  ·  " + shown.size(), px + 12, labelY, 0.8f, Draw.withAlpha(Theme.TEXT_DIM, a));
 
-        // grille
         gx = px + 12;
         gy = labelY + 12;
         gh = py + ph - gy - 22;
@@ -176,12 +167,10 @@ public class ItemPickerScreen extends Screen {
         }
         g.disableScissor();
         if (shown.isEmpty()) Draw.centered(g, "No items found", px + pw / 2, gy + gh / 2 - 4, 0.9f, Draw.withAlpha(Theme.TEXT_MUTED, a));
-        // barre de défilement
         if (maxScroll > 0) {
             float bh = Math.max(16, gh * gh / (rows * CELL)), by = gy + (gh - bh) * (scrollAnim / maxScroll);
             Draw.rrect(g, px + pw - 8, by, 3, bh, 1.5f, Draw.withAlpha(0xFFFFFF, 0.25f * a));
         }
-        // nom de l'objet survolé
         String foot = hovered != null ? hovered.getName(new ItemStack(hovered)).getString() + "   " + BuiltInRegistries.ITEM.getKey(hovered)
                 : "Click an item to pick it · Esc to cancel";
         Draw.text(g, foot, px + 12, py + ph - 15, 0.8f, Draw.withAlpha(hovered != null ? Theme.TEXT : Theme.TEXT_MUTED, a));

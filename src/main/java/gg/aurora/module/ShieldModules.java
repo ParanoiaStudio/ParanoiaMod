@@ -35,7 +35,6 @@ public final class ShieldModules {
         if (stack == null || !stack.has(DataComponents.BLOCKS_ATTACKS) || !(e instanceof Player p)) return null;
         var item = gg.aurora.cosmetic.Cosmetics.worn(p, gg.aurora.cosmetic.Cosmetics.Type.SHIELD);
         if (item != null) return modelTexture(item);
-        // shield imported by another player: downloaded from the Paranoia server, per the « imported » setting
         String code = gg.aurora.cosmetic.Cosmetics.remoteShield(p);
         return code == null ? null : gg.aurora.Media.remoteShield(p.getUUID(), code);
     }

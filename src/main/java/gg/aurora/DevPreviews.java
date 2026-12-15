@@ -61,7 +61,6 @@ public final class DevPreviews {
         cmd(mc, "fill " + x0 + " " + (AY - 1) + " " + z0 + " " + x1 + " " + (AY - 1) + " " + z1 + " grass_block");
         cmd(mc, "fill " + x0 + " " + AY + " " + z0 + " " + x1 + " " + (AY + 9) + " " + z1 + " air");
         cmd(mc, "fill " + x0 + " " + (AY + 10) + " " + z0 + " " + x1 + " " + (AY + 24) + " " + z1 + " air");
-        // repères au loin (au sud, face à la caméra) : un muret et deux arbres de blocs
         cmd(mc, "fill " + (AX - 6) + " " + AY + " " + (AZ + 14) + " " + (AX + 6) + " " + (AY + 1) + " " + (AZ + 14) + " stone_bricks");
         cmd(mc, "fill " + (AX - 9) + " " + AY + " " + (AZ + 11) + " " + (AX - 9) + " " + (AY + 3) + " " + (AZ + 11) + " oak_log");
         cmd(mc, "fill " + (AX - 10) + " " + (AY + 4) + " " + (AZ + 10) + " " + (AX - 8) + " " + (AY + 5) + " " + (AZ + 12) + " oak_leaves[persistent=true]");
@@ -95,7 +94,6 @@ public final class DevPreviews {
                 cmd(mc, "summon item " + (AX + 0.5 + i * 0.8) + " " + AY + " " + (AZ + 2.5) + " {Item:{id:\"" + (i == 0 ? "diamond_sword" : i < 0 ? "golden_apple" : "ender_pearl") + "\",count:1},PickupDelay:32767}");
             }
         };
-        // caméra et viseur
         LIST.add(p("draw_crosshair", FIRST, 0, 5));
         LIST.add(p("custom_fov", FIRST, 0, 5));
         LIST.add(p("zoom", FIRST, 0, 2, 50, () -> zombie(mc, 12), tt -> {
@@ -104,7 +102,6 @@ public final class DevPreviews {
             if (AuroraKeys.zoom != null) AuroraKeys.zoom.setDown(false);
             killMobs.run();
         }));
-        // main et objets
         LIST.add(p("hand_pose", FIRST, 0, 5, 50, sword, null, null));
         LIST.add(p("hand_aura", FIRST, 0, 5, 50, sword, null, null));
         LIST.add(p("old_animations", FIRST, 0, 5, 50, sword, tt -> {
@@ -126,7 +123,6 @@ public final class DevPreviews {
         LIST.add(p("totem_anim", FIRST, 0, 5, 30, null, tt -> {
             if (tt == 28) mc.gameRenderer.displayItemActivation(new ItemStack(Items.TOTEM_OF_UNDYING));
         }, null));
-        // ciel et monde
         LIST.add(p("custom_sky", FIRST, 0, -35));
         LIST.add(p("time_changer", FIRST, 0, -20));
         LIST.add(p("weather", FIRST, 0, -15));
@@ -145,7 +141,6 @@ public final class DevPreviews {
         }));
         LIST.add(p("block_outline", FIRST, 0, 55, 50, () -> cmd(mc, "setblock " + AX + " " + AY + " " + (AZ + 2) + " gold_block"), null,
                 () -> cmd(mc, "setblock " + AX + " " + AY + " " + (AZ + 2) + " air")));
-        // effets
         LIST.add(p("shockwaves", BACK, 0, 25, 34, null, tt -> {
             if (tt == 20) cmd(mc, "tp @p " + (AX + 0.5) + " " + (AY + 5) + " " + (AZ + 0.5));
         }, null));
@@ -176,7 +171,6 @@ public final class DevPreviews {
         if (mc.player == null || mc.level == null) return;
         if (index < 0) {
             if (mc.screen != null) return;
-            // préparation en plusieurs ticks : arène, réglages, puis attente du chargement
             setup++;
             if (setup == 1) {
                 build(mc);
@@ -216,7 +210,6 @@ public final class DevPreviews {
             if (m != null) m.enabled = true;
             else Aurora.LOGGER.warn("devprev: module inconnu {}", pv.id());
             mc.options.setCameraType(pv.cam() == FIRST ? CameraType.FIRST_PERSON : pv.cam() == BACK ? CameraType.THIRD_PERSON_BACK : CameraType.THIRD_PERSON_FRONT);
-            // image propre : pas de HUD ni de chat, sauf pour les effets de la main (la main disparaît avec le HUD)
             mc.options.hideGui = !HAND.contains(pv.id());
             cmd(mc, "kill @e[type=item]");
             cmd(mc, "tp @p " + SPOT + " " + pv.yaw() + " " + pv.pitch());
@@ -225,9 +218,7 @@ public final class DevPreviews {
             if (pv.start() != null) pv.start().run();
         }
         if (t == pv.shotAt() - 2) mc.gui.getChat().clearMessages(false);
-        // actions seulement avant la fin du créneau : sinon une touche resterait enfoncée pour le module suivant
         if (pv.tick() != null && t < PERIOD - 12) pv.tick().accept(t);
-        // 6 images espacées de 4 ticks (0,8 s en tout) : l'aperçu est animé dans le menu
         int rel = t - pv.shotAt();
         if (rel >= 0 && rel < FRAMES * 4 && rel % 4 == 0) {
             Screenshot.grab(mc.gameDirectory, "prev_" + pv.id() + "_" + (rel / 4) + ".png", mc.getMainRenderTarget(), 1, msg -> {});

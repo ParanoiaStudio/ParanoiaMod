@@ -98,7 +98,6 @@ public final class FriendGlow {
         try {
             d.submit(state, cam, x, y, z, pose, wrap(c, SubmitNodeCollector.class));
         } catch (RuntimeException ex) {
-            // une lueur ratée ne doit jamais faire planter le jeu
             if (!warned) {
                 warned = true;
                 Aurora.LOGGER.warn("Friend Glow : {}", ex.toString());
@@ -114,7 +113,7 @@ public final class FriendGlow {
         var mod = ExtraModules.FRIEND_GLOW;
         int style = (int) mod.opt("style", 0);
         int base = ExtraModules.friendGlowColor() & 0xFFFFFF;
-        float t = (System.currentTimeMillis() % 3_600_000L) / 50f; // en ticks
+        float t = (System.currentTimeMillis() % 3_600_000L) / 50f;
         float r = 0.006f * (float) mod.opt("width", 2) * (float) Math.max(2, Math.sqrt(d2));
         Quaternionf q = Minecraft.getInstance().gameRenderer.getMainCamera().rotation();
         Vector3f right = q.transform(new Vector3f(1, 0, 0)), up = q.transform(new Vector3f(0, 1, 0));
@@ -128,15 +127,15 @@ public final class FriendGlow {
             float rr;
             int alpha;
             switch (style) {
-                case 1 -> { // halo doux : anneau proche + anneau large très léger
+                case 1 -> {
                     rr = ring == 0 ? r * 0.8f : r * 2f;
                     alpha = ring == 0 ? 70 : 32;
                 }
-                case 2 -> { // pulsation : épaisseur et opacité respirent
+                case 2 -> {
                     rr = r * (0.7f + 0.8f * wave);
                     alpha = Math.round(70 + 120 * wave);
                 }
-                default -> { // contour net (et arc-en-ciel)
+                default -> {
                     rr = r;
                     alpha = 150;
                 }
@@ -173,7 +172,6 @@ public final class FriendGlow {
         @Override
         public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
             if (method.getDeclaringClass() == Object.class) return method.invoke(target, args);
-            // méthodes reconnues par leurs paramètres (noms « intermediary » en jeu)
             Class<?>[] pt = method.getParameterTypes();
             if (pt.length == 1 && pt[0] == int.class && OrderedSubmitNodeCollector.class.isAssignableFrom(method.getReturnType())) {
                 return wrap(((SubmitNodeCollector) target).order((Integer) args[0]), OrderedSubmitNodeCollector.class);
@@ -181,12 +179,11 @@ public final class FriendGlow {
             if (method.isDefault()) return InvocationHandler.invokeDefault(proxy, method, args);
             if (method.getReturnType() != void.class) return method.invoke(target, args);
             glow(pt, args);
-            return null; // ombres, textes, flammes, laisses : rien
+            return null;
         }
 
         @SuppressWarnings({"unchecked", "rawtypes"})
         private static void glow(Class<?>[] pt, Object[] args) {
-            // la lueur passe avant tout le reste : l'entité la recouvre, seul le bord dépasse
             OrderedSubmitNodeCollector c = root.order(-1);
             Copies cp = cur;
             if (pt.length == 10 && pt[0] == Model.class && pt[2] == PoseStack.class && pt[3] == RenderType.class) {

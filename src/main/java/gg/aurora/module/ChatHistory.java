@@ -59,7 +59,6 @@ public final class ChatHistory {
     });
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("MMM d, HH:mm", Locale.ENGLISH);
 
-    // ---- session en cours (thread de rendu)
     private static String sessionKey;
     /** L'historique de la session a été relu (ou il n'y en avait pas) : avant, sauvegarder écraserait l'ancien. */
     private static boolean ready;
@@ -69,7 +68,6 @@ public final class ChatHistory {
     private static List<String> keptSent;
     private static final AtomicReference<List<String>> PENDING_SENT = new AtomicReference<>();
 
-    // contexte d'encodage : celui des registres du serveur (objets, survols d'items), recréé à chaque connexion
     private static Object opsFor;
     private static DynamicOps<JsonElement> ops = JsonOps.INSTANCE;
 
@@ -88,7 +86,6 @@ public final class ChatHistory {
             var r = ComponentSerialization.CODEC.encodeStart(ops(), c).result();
             if (r.isPresent()) return r.get();
         } catch (RuntimeException ignored) {
-            // contenu non sérialisable : texte seul
         }
         return new JsonPrimitive(c.getString());
     }
@@ -99,7 +96,6 @@ public final class ChatHistory {
                 var r = ComponentSerialization.CODEC.parse(o, json).result();
                 if (r.isPresent()) return r.get();
             } catch (RuntimeException ignored) {
-                // format d'une autre version : texte seul
             }
         }
         return Component.literal(raw);
@@ -120,8 +116,6 @@ public final class ChatHistory {
         return DIR.resolve(key.replaceAll("[^A-Za-z0-9._-]", "_") + "-" + Integer.toHexString(key.hashCode()) + ".json");
     }
 
-    // ---------------------------------------------------------------- messages reçus
-
     private record Saved(ChatPlus.Cat cat, String raw, JsonElement json) {}
 
     private record Loaded(long at, List<Saved> messages) {}
@@ -130,7 +124,6 @@ public final class ChatHistory {
     public static void onJoin() {
         Minecraft mc = Minecraft.getInstance();
         String key = key(mc);
-        // reconfiguration (proxy) : même connexion, chat conservé par vanilla, rien à remettre
         if (key == null || key.equals(sessionKey)) return;
         sessionKey = key;
         ready = false;
@@ -140,7 +133,7 @@ public final class ChatHistory {
         IO.execute(() -> {
             Loaded l = read(f);
             mc.execute(() -> {
-                if (!key.equals(sessionKey)) return; // déjà reparti
+                if (!key.equals(sessionKey)) return;
                 if (l != null) restore(l);
                 ready = true;
             });
@@ -176,7 +169,6 @@ public final class ChatHistory {
         ChatComponent chat = mc.gui.getChat();
         ChatComponentAccessor acc = (ChatComponentAccessor) chat;
         int before = acc.aurora$all().size();
-        // place laissée par les messages déjà arrivés, sinon vanilla supprimerait les plus anciens : les nouveaux
         int room = MAX_MESSAGES - before - 1;
         boolean hidePm = ClientModules.hidePm();
         List<Saved> list = l.messages();
@@ -186,7 +178,7 @@ public final class ChatHistory {
         try {
             for (int i = from; i < list.size(); i++) {
                 Saved s = list.get(i);
-                if (hidePm && s.cat() == ChatPlus.Cat.PM) continue; // mode stream : pas de MP d'une autre session à l'écran
+                if (hidePm && s.cat() == ChatPlus.Cat.PM) continue;
                 ChatPlus.restoring = new ChatPlus.Meta(s.cat(), s.raw(), s.json(), false);
                 chat.addMessage(decode(o, s.json(), s.raw()));
                 added++;
@@ -200,7 +192,6 @@ public final class ChatHistory {
             ChatPlus.restoring = null;
         }
         if (before > 0) {
-            // des messages sont arrivés avant la relecture : les anciens passent derrière eux
             List<GuiMessage> all = acc.aurora$all();
             List<GuiMessage> old = new ArrayList<>(all.subList(0, added));
             all.subList(0, added).clear();
@@ -219,7 +210,7 @@ public final class ChatHistory {
         for (int i = Math.min(all.size(), MAX_MESSAGES) - 1; i >= 0; i--) {
             GuiMessage m = all.get(i);
             ChatPlus.Meta meta = ChatPlus.meta(m);
-            if (meta != null && meta.divider()) continue; // un seul séparateur : celui de la prochaine session
+            if (meta != null && meta.divider()) continue;
             JsonObject o = new JsonObject();
             o.addProperty("c", (meta != null ? meta.cat() : ChatPlus.Cat.SYSTEM).name());
             o.addProperty("r", meta != null ? meta.raw() : m.content().getString());
@@ -244,10 +235,9 @@ public final class ChatHistory {
     /** Avant ChatComponent.clearMessages ; all = déconnexion (F3+D ne vide que les messages). */
     public static void beforeClear(ChatComponent chat, boolean all) {
         if (!all) {
-            dirty = true; // le chat vidé à la main sera sauvegardé vide
+            dirty = true;
             return;
         }
-        // jeu en cours de fermeture : le thread d'écriture ne survivrait pas à System.exit
         if (dirty) saveChat(chat, !Minecraft.getInstance().isRunning());
         sessionKey = null;
         ready = false;
@@ -267,8 +257,6 @@ public final class ChatHistory {
         keptSent = null;
     }
 
-    // ---------------------------------------------------------------- messages envoyés
-
     /** Création du chat (démarrage du jeu) : petit fichier, lu tout de suite pour la flèche haut. */
     public static void loadSent(ChatComponent chat) {
         if (!Files.isRegularFile(SENT)) return;
@@ -286,7 +274,7 @@ public final class ChatHistory {
 
     /** Après ChatComponent.addRecentChat : écriture groupée hors du thread de rendu. */
     public static void saveSent(ChatComponent chat) {
-        if (PENDING_SENT.getAndSet(List.copyOf(chat.getRecentChat())) != null) return; // écriture déjà prévue
+        if (PENDING_SENT.getAndSet(List.copyOf(chat.getRecentChat())) != null) return;
         IO.execute(() -> {
             List<String> list = PENDING_SENT.getAndSet(null);
             if (list == null) return;

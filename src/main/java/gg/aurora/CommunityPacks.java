@@ -143,7 +143,6 @@ public final class CommunityPacks {
                 HTTP.send(request("/v2/packs/views").header("content-type", "application/json")
                         .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(body))).build(), HttpResponse.BodyHandlers.discarding());
             } catch (Exception ignored) {
-                // a lost view count is harmless
             }
         });
     }
@@ -241,7 +240,7 @@ public final class CommunityPacks {
         Path file = ItemPacks.packDir().resolve(fileName);
         if (!fileName.toLowerCase(Locale.ROOT).endsWith(".zip") || !Files.isRegularFile(file)) throw new UploadException("Only .zip packs can be published");
         if (Files.size(file) > MAX_BYTES) throw new UploadException("Packs are limited to 20 MB");
-        PackFix.fix(file); // a pack Minecraft drops would reach everyone broken
+        PackFix.fix(file);
         String name = java.net.URLEncoder.encode(forFolder ? publishName(fileName) : fileName.substring(0, fileName.length() - 4),
                 java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
         HttpRequest.Builder b = request("/v2/packs").header("x-pack-name", name).header("content-type", "application/zip");
@@ -251,7 +250,6 @@ public final class CommunityPacks {
         JsonObject o = GSON.fromJson(r.body(), JsonObject.class);
         if (o == null || !o.has("id")) throw new UploadException("Unexpected answer from the community server");
         String id = o.get("id").getAsString();
-        // folders shared later point to this id, so friends can download the pack
         PackProfiles.remember(fileName, id);
         return id;
     }

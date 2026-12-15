@@ -53,7 +53,6 @@ final class WardrobeModel {
         if (skin == null) skin = Minecraft.getInstance().getSkinManager().createLookup(gp, false);
         AvatarRenderState s = avatar;
         s.skin = withCape(gg.aurora.Skins.mine(skin.get()));
-        // Cape / Elytra toggle, as on the in-game player
         s.chestEquipment = screen.category == 0 && Settings.elytraCape
                 ? new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ELYTRA) : net.minecraft.world.item.ItemStack.EMPTY;
         foldElytra(s);
@@ -89,7 +88,6 @@ final class WardrobeModel {
         var stack = on ? new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD) : net.minecraft.world.item.ItemStack.EMPTY;
         s.mainArm = net.minecraft.world.entity.HumanoidArm.RIGHT;
         s.leftHandItemStack = stack;
-        // raised as when right-clicking: the item model takes its blocking variant
         gg.aurora.module.ShieldModules.previewBlocking = on;
         try {
             Minecraft.getInstance().getItemModelResolver().updateForTopItem(s.leftHandItemState, stack,
@@ -143,7 +141,6 @@ final class WardrobeModel {
             foldElytra(hs);
         }
         if (state instanceof AvatarRenderState as) {
-            // cosmetics drawn from the wardrobe's picks, aura and pet included
             as.id = gg.aurora.cosmetic.CosmeticsLayer.WARDROBE_ID;
             as.nameTag = null;
             holdShield(as, false);

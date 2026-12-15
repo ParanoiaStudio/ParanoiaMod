@@ -100,7 +100,7 @@ final class StoreShots {
             }
             case 3 -> {
                 if (ticks == 1) screen.debugScrollTop();
-                if (ticks < 120) return; // the top cards draw, so their icons are asked for
+                if (ticks < 120) return;
                 if (!await("most of the first 40 mods checked", () -> count(ModManager.Verdict.CHECKING) == 0
                         && count(ModManager.Verdict.HOT) + count(ModManager.Verdict.RESTART) + count(ModManager.Verdict.NONE) >= 30, 240)) return;
                 int hot = count(ModManager.Verdict.HOT), restart = count(ModManager.Verdict.RESTART), none = count(ModManager.Verdict.NONE),
@@ -112,7 +112,6 @@ final class StoreShots {
                 check("a mod that needs a restart says why", why == null || why.verdictWhy != null && !why.verdictWhy.isBlank(),
                         why == null ? "" : why.title + ": " + cut(why.verdictWhy));
                 int icons = 0, webp = 0, webpLoaded = 0;
-                // icons are fetched when their card is drawn: the four cards on screen, then any WebP one met so far
                 List<ModManager.Hit> top = screen.debugShownHits().subList(0, 4);
                 for (ModManager.Hit h : ModManager.results) if (h.iconUrl != null && h.iconUrl.toLowerCase().endsWith(".webp") && ModIcons.loaded(h.iconUrl)) webpLoaded++;
                 for (ModManager.Hit h : top) {
@@ -171,7 +170,7 @@ final class StoreShots {
                 if (ticks == 30) shot(mc, "store_detail_versions");
                 if (ticks < 35) return;
                 screen.debugCloseDetail();
-                screen.debugPage(1, 1); // resource packs: a real download, nothing loaded into the game
+                screen.debugPage(1, 1);
                 next();
             }
             case 9 -> {
@@ -207,7 +206,6 @@ final class StoreShots {
                 next();
             }
             case 11 -> {
-                // « Add »: a jar dropped onto the screen goes to mods/ and starts without a restart
                 screen.debugPage(0, 0);
                 dropped = mc.gameDirectory.toPath().resolve("mods/example-ticks-1.0.0.jar");
                 Files.deleteIfExists(dropped);

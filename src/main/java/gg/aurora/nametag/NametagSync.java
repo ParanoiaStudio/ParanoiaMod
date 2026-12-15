@@ -126,7 +126,6 @@ public final class NametagSync {
             else if (e.profile() != null && known.size() < 100) known.add(id);
             if (wanted.size() >= 100) break;
         }
-        // les amis aussi (pour la page Amis, même s'ils sont sur un autre serveur)
         for (var f : gg.aurora.Friends.all()) {
             Entry e = CACHE.get(f.id());
             if ((e == null || now - e.fetchedAt() > UNKNOWN_REFRESH_MS) && wanted.size() < 100 && !wanted.contains(f.id())) wanted.add(f.id());
@@ -138,16 +137,13 @@ public final class NametagSync {
     public static JsonObject ownProfileJson() {
         JsonObject body = new JsonObject();
         body.add("style", NametagStyle.own().toJson());
-        // imported capes stay on this PC
         body.addProperty("cape", Settings.cape.startsWith("imported_") ? gg.aurora.Media.sharedCode(gg.aurora.Capes.selected()) : Settings.cape);
         body.addProperty("wings", Settings.wings);
         body.addProperty("aura", Settings.aura);
         body.addProperty("halo", Settings.halo);
-        // mini skin : le pseudo voyage dans le nom du familier (« skin_pseudo », accepté par le serveur tel quel)
         body.addProperty("pet", Settings.pet.equals("mini_skin") && !Settings.petSkin.isBlank()
                 ? "skin_" + Settings.petSkin.toLowerCase(java.util.Locale.ROOT) : Settings.pet);
         body.addProperty("back", Settings.back);
-        // imported shields go through the server as « u_… », like the capes
         body.addProperty("shield", gg.aurora.Shields.isImported(Settings.shieldDesign) ? gg.aurora.Media.sharedShieldCode(Settings.shieldDesign) : Settings.shieldDesign);
         body.addProperty("trail", gg.aurora.module.ClientModules.trailCode());
         body.addProperty("skin", gg.aurora.Media.sharedSkinCode());
@@ -222,7 +218,6 @@ public final class NametagSync {
                 if (res.statusCode() == 200) {
                     JsonObject all = GSON.fromJson(res.body(), JsonObject.class);
                     JsonObject profiles = all.getAsJsonObject("profiles");
-                    // seule une vérification fait avancer le départ : une recherche complète d'autres joueurs ferait manquer un changement
                     if ((since > 0 || serverNow == 0) && all.has("now") && all.get("now").isJsonPrimitive()) serverNow = all.get("now").getAsLong();
                     for (UUID id : ids) {
                         String key = id.toString().replace("-", "");

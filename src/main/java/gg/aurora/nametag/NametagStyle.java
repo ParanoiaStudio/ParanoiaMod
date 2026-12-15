@@ -66,7 +66,6 @@ public record NametagStyle(int[] colors, String mode, float speed, boolean logo)
             case "pulse" -> u = 0.5f + 0.5f * (float) Math.sin(phase * 2.2f);
             case "wave" -> u = 0.5f + 0.5f * (float) Math.sin(t * 6.283f - phase * 3f);
             default -> {
-                // défilement : aller-retour continu pour boucler sans saut
                 float v = (t * 0.6f + phase * 0.35f) % 2f;
                 if (v < 0) v += 2f;
                 u = v > 1f ? 2f - v : v;

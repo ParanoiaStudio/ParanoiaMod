@@ -19,8 +19,6 @@ import java.util.Locale;
 public final class ClarityModules {
     private ClarityModules() {}
 
-    // ===================================================================== Shockwaves
-
     public static final Module SHOCKWAVES = Modules.register(new Module("shockwaves", "Shockwaves", Category.VISUALS, Icons.SPARKLES, false))
             .withSettings(() -> List.of(
                     new Rows.Toggle("On hit", null, () -> ClarityModules.SHOCKWAVES.flag("hit", true), v -> ClarityModules.SHOCKWAVES.set("hit", v)),
@@ -58,8 +56,6 @@ public final class ClarityModules {
         }
     }
 
-    // ===================================================================== Rescale resolution
-
     public static final String[] RATIOS = {"R_16_9", "R_16_10", "R_4_3", "R_5_4", "CUSTOM"};
     private static final double[] RATIO_VALUES = {16 / 9.0, 16 / 10.0, 4 / 3.0, 5 / 4.0, 0};
 
@@ -81,8 +77,6 @@ public final class ClarityModules {
         return (float) (win.getWidth() / (double) win.getHeight() / target);
     }
 
-    // ===================================================================== Fog controls
-
     public static final Module FOG = Modules.register(new Module("fog_controls", "Fog Controls", Category.VISUALS, Icons.EYE, false))
             .withSettings(() -> List.of(
                     fogRow("Atmospheric fog", "atmo"), fogRow("Water fog", "water"), fogRow("Lava fog", "lava"), fogRow("Powder snow fog", "snow"),
@@ -102,8 +96,6 @@ public final class ClarityModules {
         if (e instanceof DarknessFogEnvironment) return FOG.flag("dark", false);
         return false;
     }
-
-    // ===================================================================== Small comforts
 
     public static final Module NO_NIGHT_VISION = Modules.register(new Module("no_night_vision", "No Night Vision", Category.VISUALS, Icons.EYE, false));
 

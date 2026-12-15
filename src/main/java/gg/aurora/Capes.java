@@ -73,7 +73,6 @@ public final class Capes {
         }
 
         public ClientAsset.Texture asset() {
-            // asked for every player on every frame
             return ASSETS.computeIfAbsent(id, k -> official() || imported() ? new ClientAsset.ResourceTexture(texture(), texture())
                     : new ClientAsset.ResourceTexture(Identifier.fromNamespaceAndPath("aurora", "cape/" + id)));
         }
@@ -181,7 +180,6 @@ public final class Capes {
                 ALL.add(new Cape(IMPORTED_PREFIX + slug(file), file.substring(0, file.length() - 4), Rarity.IMPORTED, file));
             });
         } catch (java.io.IOException e) {
-            // no folder yet: nothing imported
         }
     }
 
@@ -205,7 +203,6 @@ public final class Capes {
                 SIZES.put(c.id(), new int[]{img.getWidth(), img.getHeight()});
                 Minecraft.getInstance().getTextureManager().register(c.texture(), new DynamicTexture(() -> "Paranoia cape " + c.name(), img));
             } else {
-                // animated: the strip is cut into frames kept in memory, the texture gets the current one
                 int w = img.getWidth();
                 NativeImage[] frames = new NativeImage[delays.length];
                 for (int f = 0; f < frames.length; f++) {
@@ -350,7 +347,6 @@ public final class Capes {
                 URI uri = URI.create(url);
                 String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
                 if ((host.equals("tenor.com") || host.endsWith(".tenor.com")) && !host.startsWith("media")) {
-                    // a Tenor page: the GIF address is inside it
                     HttpResponse<java.io.InputStream> page = http.send(HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(15))
                             .header("User-Agent", "Mozilla/5.0").GET().build(), HttpResponse.BodyHandlers.ofInputStream());
                     String html;
@@ -366,11 +362,9 @@ public final class Capes {
                 }
                 var kp = KLIPY_PAGE.matcher(url);
                 if (kp.matches()) {
-                    // a Klipy page sits behind a bot check; its public API gives the GIF address from the slug
                     HttpResponse<String> api = http.send(HttpRequest.newBuilder(URI.create("https://api.klipy.com/api/v1/gifs/" + kp.group(1)))
                             .timeout(Duration.ofSeconds(15)).header("User-Agent", "Mozilla/5.0").GET().build(), HttpResponse.BodyHandlers.ofString());
                     String body = api.body() == null ? "" : api.body().replace("\\/", "/");
-                    // the "hd" file block comes first; its .gif is the full-size one
                     int hd = body.indexOf("\"hd\"");
                     var m = KLIPY_GIF.matcher(hd < 0 ? body : body.substring(hd));
                     if (api.statusCode() != 200 || !m.find()) {
@@ -393,7 +387,6 @@ public final class Capes {
                     mc.execute(() -> done.accept(null, "The image is over 15 MB"));
                     return;
                 }
-                // the real format comes from the first bytes, never from the link or the server's header
                 String ext = data.length > 6 && data[0] == 'G' && data[1] == 'I' && data[2] == 'F' ? ".gif"
                         : data.length > 8 && (data[0] & 255) == 0x89 && data[1] == 'P' && data[2] == 'N' && data[3] == 'G' ? ".png"
                         : data.length > 3 && (data[0] & 255) == 0xFF && (data[1] & 255) == 0xD8 ? ".jpg" : null;
@@ -433,7 +426,6 @@ public final class Capes {
         String slug = slug(src.getFileName().toString());
         keepSource(slug, src, linkBytes);
         if (problem(frames.w(), frames.h()) == null) {
-            // already in the cape layout: kept as it is (every frame of a GIF)
             long bytes = 4L * frames.w() * frames.h() * frames.argb().size();
             if (bytes > 96L << 20) {
                 gg.aurora.ui.Toasts.push(gg.aurora.ui.Icons.INFO, "Cape not imported", "Too many frames for this size", false);
@@ -442,7 +434,6 @@ public final class Capes {
             saveAsync(slug, frames);
             return;
         }
-        // any other picture: the player picks the part that goes on the cape
         crop(slug, frames);
     }
 
@@ -588,7 +579,7 @@ public final class Capes {
                 .timeout(Duration.ofSeconds(15)).GET().build();
         HTTP.sendAsync(req, HttpResponse.BodyHandlers.ofByteArray()).whenComplete((res, err) -> {
             if (err != null || res.statusCode() != 200) {
-                REQUESTED.remove(c.hash()); // nouvel essai plus tard
+                REQUESTED.remove(c.hash());
                 return;
             }
             Minecraft mc = Minecraft.getInstance();

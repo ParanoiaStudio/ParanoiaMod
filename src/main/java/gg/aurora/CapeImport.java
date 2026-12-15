@@ -41,7 +41,6 @@ public final class CapeImport {
     private static Frames decodeStill(Path src) throws IOException {
         String n = src.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
         if (n.endsWith(".jpg") || n.endsWith(".jpeg")) {
-            // Minecraft's reader only takes PNG: JPEG goes through Java's own decoder
             java.awt.image.BufferedImage bi = ImageIO.read(src.toFile());
             if (bi == null) throw new IOException("unreadable JPEG");
             int w = bi.getWidth(), h = bi.getHeight();
@@ -109,7 +108,6 @@ public final class CapeImport {
                         }
                     }
                     frames.add(canvas.clone());
-                    // browsers show 0-1 hundredths as 100 ms
                     delays.add(delay <= 1 ? 100 : delay * 10);
                     if ("restoreToBackgroundColor".equals(disposal)) {
                         for (int y = Math.max(0, oy); y < Math.min(h, oy + fh); y++) {
@@ -153,8 +151,6 @@ public final class CapeImport {
             return def;
         }
     }
-
-    // ------------------------------------------------------------------ building the cape layout
 
     /** Pixels per vanilla cape pixel: HD for a still image, less for long animations to keep memory low. */
     public static int scaleFor(int frames) {
@@ -214,10 +210,7 @@ public final class CapeImport {
         fill(img, W, k, 0, FW, k, edge);
         fill(img, W, 11 * k, 0, FW, k, edge);
         paste(img, W, face, FW, FH, k, k, false, 1f);
-        // back: mirrored and darker, like the inside of a cloth
         paste(img, W, face, FW, FH, 12 * k, k, true, 0.55f);
-        // elytra block (22,0)-(46,22): only the vanilla wing silhouette is opaque (a full rectangle looks like a
-        // plank). The visible wing face is (36,2) 10x20: it gets the front cut to 1:2, the rim gets the edge colour.
         int[] wing = sample(face, FW, FH, k, 0, 8 * k, FH, 10 * k, 20 * k);
         for (int y = 0; y < 22 * k; y++) {
             String row = ELYTRA_SHAPE[y / k];
@@ -286,8 +279,6 @@ public final class CapeImport {
     private static int shade(int p, float f) {
         return p & 0xFF000000 | Math.round((p >> 16 & 255) * f) << 16 | Math.round((p >> 8 & 255) * f) << 8 | Math.round((p & 255) * f);
     }
-
-    // ------------------------------------------------------------------ files
 
     /**
      * Front of every frame of a built cape strip (the part the player chose, pasted unchanged at (k, k), 10k x 16k).

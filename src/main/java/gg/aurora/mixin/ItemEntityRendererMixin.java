@@ -33,10 +33,9 @@ public class ItemEntityRendererMixin {
     @Inject(method = EXTRACT, at = @At("RETURN"))
     private void aurora$scale(ItemEntity entity, ItemEntityRenderState state, float partialTick, CallbackInfo ci) {
         ((ScaledItemState) state).aurora$setScale(WorldModules.groundScale(entity.getItem()));
-        if (!WorldModules.ITEM_PHYSIC.enabled) return; // atterrissage : utile seulement à Item Physic
+        if (!WorldModules.ITEM_PHYSIC.enabled) return;
         boolean grounded = entity.onGround() || entity.isInWater();
         ((ScaledItemState) state).aurora$setGrounded(grounded);
-        // landing progress 0..1 over ~6 ticks: the item settles instead of snapping flat
         float[] st = SETTLE.computeIfAbsent(entity, e -> new float[]{grounded ? 1 : 0, 0});
         st[0] = grounded ? Math.min(1, st[0] + 0.05f) : 0;
         if (!grounded) st[1] = entity.tickCount + partialTick;
@@ -59,14 +58,12 @@ public class ItemEntityRendererMixin {
         return ((ScaledItemState) state).aurora$getScale();
     }
 
-    // @WrapOperation (et non @Redirect) : plusieurs mods peuvent envelopper le même appel sans conflit
     @WrapOperation(method = SUBMIT, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;translate(FFF)V"))
     private void aurora$ground(PoseStack pose, float x, float y, float z, Operation<Void> original, ItemEntityRenderState state,
                                PoseStack p2, SubmitNodeCollector collector, CameraRenderState camera) {
         float s = scale(state);
         AABB box = state.item.getModelBoundingBox();
         if (!WorldModules.ITEM_PHYSIC.enabled) {
-            // garde l'objet au-dessus du sol quand il est agrandi ; sans flottement, il reste au point le plus bas
             float sy = s * WorldModules.groundAxes()[1];
             if (WorldModules.groundMotion() && !WorldModules.ITEM_SIZE.flag("bob", true)) {
                 y -= net.minecraft.util.Mth.sin(state.ageInTicks / 10f + state.bobOffset) * 0.1f;
@@ -79,7 +76,7 @@ public class ItemEntityRendererMixin {
     }
 
     //? if >=26.3 {
-    /*// 26.3+ : la rotation de l'objet passe par rotate(axe, angle)
+    /*
     @WrapOperation(method = SUBMIT, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;rotate(Lcom/mojang/math/Axis;F)V"))
     private void aurora$rotation(PoseStack pose, Axis spinAxis, float spinAngle, Operation<Void> original, ItemEntityRenderState state, PoseStack p2,
                                  SubmitNodeCollector collector, CameraRenderState camera) {
@@ -103,12 +100,10 @@ public class ItemEntityRendererMixin {
             boolean isFlat = flat(state);
             float tumble = (air * 14) % 360;
             if (isFlat) {
-                // lands flat, tumble eased into 90 degrees; a small random tilt so piles don't look stamped
                 float tilt = ((state.seed >>> 3) % 9 - 4) * k;
                 pose.mulPose(Axis.YP.rotationDegrees(yaw));
                 pose.mulPose(Axis.XP.rotationDegrees(tumble + shortest(tumble, 90 + tilt) * k));
             } else {
-                // blocks keep their axis, turning a little in the air and resting on a quarter turn
                 float rest = Math.round(yaw / 90f) * 90f;
                 pose.mulPose(Axis.YP.rotationDegrees(yaw + air * 9 + shortest(yaw + air * 9, rest) * k));
             }

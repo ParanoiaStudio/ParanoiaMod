@@ -55,7 +55,6 @@ final class ModDetailPage {
         Draw.rrect(g, dpx, dpy, dpw, dph, 8, Draw.withAlpha(Theme.PANEL, da));
         Draw.ring(g, dpx, dpy, dpw, dph, 8, Draw.withAlpha(0xFFFFFF, 0.1f * da));
 
-        // header: back, icon, name, numbers, what it takes to run it, install
         float x = dpx + 12, right = dpx + dpw - 12;
         float backW = Draw.width("Back", 0.8f) + 26;
         detailPill(g, "Back", Icons.ARROW_LEFT, x, dpy + 8, backW, 16, false, mx, my, da, () -> detail = null);
@@ -89,7 +88,6 @@ final class ModDetailPage {
         Draw.text(g, fit(meta, 0.75f, titleW), tx, hy + 17, 0.75f, Draw.withAlpha(Theme.TEXT_DIM, da));
         if (h.kind == Kind.MOD) badge(g, h, tx + Math.max(40, Draw.width(verdictLabel(h), 0.68f) + 20), hy + 28, da, false);
 
-        // scrolled part: verdict note, pictures, description, versions
         float top = hy + 50, bottom = dpy + dph - 8, w = dpw - 24;
         Draw.rect(g, x, top - 4, w, 0.6f, Draw.withAlpha(0xFFFFFF, 0.07f * da));
         detailScroll = Math.max(0, Math.min(detailMax, detailScroll));

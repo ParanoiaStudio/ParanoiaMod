@@ -25,7 +25,6 @@ public class HudPreviewRow extends Rows.Row {
     @Override
     public void draw(Rows.Host h, GuiGraphics g, float x, float y, float w, int mx, int my, float a) {
         hover.update(h.dt(), 0);
-        // petite scène de jeu : ciel et herbe, pour juger la lisibilité du widget
         Draw.rrect(g, x, y, w, height(), 6, Draw.withAlpha(0x6E95C8, a));
         Draw.rrect(g, x, y + height() * 0.62f, w, height() * 0.38f, 6, Draw.withAlpha(0x4E6E30, a));
         Draw.rrect(g, x, y + height() * 0.62f, w, 2, 0, Draw.withAlpha(0x3C5524, a));

@@ -36,16 +36,13 @@ final class PackPreviews {
         String name = pack == null ? ItemPacks.VANILLA : pack;
         PackResources r = screen.pack(name);
         if (first != null && r != null && (isArmor(key) || isCrystal(key))) {
-            // armor: a real armor stand wearing the pack's textures, exactly like the vanilla preview
             if (isArmor(key) && Minecraft.getInstance().level != null && entity(g, key, name, r, first, x, y, s)) return;
-            // crystal: the real spinning 3D crystal on every card, each with its own pack texture
             if (isCrystal(key) && Minecraft.getInstance().level != null) {
                 Identifier f = ItemPacks.entityFiles(first).get(0);
                 Identifier tex = ItemPacks.load(name, r, f);
                 if (tex == null) tex = ItemPacks.load(ItemPacks.VANILLA, screen.pack(ItemPacks.VANILLA), f);
                 if (tex != null && entity(g, key, null, null, null, x, y, s, tex)) return;
             }
-            // already applied: the real 3D entity with the loaded textures
             String loaded = ItemPacks.mapping(screen.applied).get(key);
             boolean live = java.util.Objects.equals(loaded, pack) && Minecraft.getInstance().level != null;
             if (live && entity(g, key, null, null, null, x, y, s)) return;
@@ -142,7 +139,6 @@ final class PackPreviews {
         if (body == null) return false;
         float k = s / 44f, ox = x + s / 2 - 1 * k, oy = y + s * 0.5f - 15 * k;
         int tint = first.getPath().contains("leather") ? 0xA06540 : 0xFFFFFF;
-        // painter's order for a three-quarter view from the front right
         box(g, STAND, 64, 64, ox, oy, k, -6, 31, -6, 12, 1, 12, 0, 32, 0xFFFFFF, a);
         box(g, STAND, 64, 64, ox, oy, k, -3, 20, -1, 2, 11, 2, 8, 0, 0xFFFFFF, a);
         box(g, STAND, 64, 64, ox, oy, k, 1, 20, -1, 2, 11, 2, 40, 16, 0xFFFFFF, a);
@@ -188,7 +184,6 @@ final class PackPreviews {
                      int u, int v, int nw, int nh, int nd, int tint, float a) {
         float q = tw / 64f;
         float x1 = x + w, z1 = z + d;
-        // right side, top, front: the three faces this view shows
         face(g, tex, tw, th, ox + k * (x1 * EXX + z1 * EZX), oy + k * (x1 * EXY + z1 * EZY + y), -EZX * k, -EZY * k, 0, k, d, h,
                 u * q, (v + nd) * q, nd * q, nh * q, tint, 0.68f, a);
         face(g, tex, tw, th, ox + k * (x * EXX + z * EZX), oy + k * (x * EXY + z * EZY + y), EXX * k, EXY * k, EZX * k, EZY * k, w, d,
@@ -217,7 +212,6 @@ final class PackPreviews {
         int[] i = ItemPacks.info(tex);
         float q = i == null ? 1 : i[0] / 64f;
         int tw = i == null ? 64 : i[0], th = i == null ? 32 : i[1];
-        // each face its own square of the box layout: glass frame (u 0) around the rune core (u 32)
         float[][] uv = {{8, 0}, {0, 8}, {8, 8}};
         for (int k = 0; k < 3; k++) {
             float[] fc = FACES[k];
@@ -300,14 +294,13 @@ final class PackPreviews {
         int tw = i == null ? 64 : i[0], th = i == null ? 64 : i[1];
         float q = tw / 64f, c = rad * 0.9f;
         cy += rad * 0.08f;
-        // chest model is drawn upside down: every part of its texture is flipped vertically
         for (int k = 0; k < 3; k++) {
             face(g, cx, cy, c, FACES[k]);
             int col = shade(FACES[k], a);
             if (k == 0) {
                 flipped(g, t, 0, 0, c, c, tw, th, 28 * q, 0, 14 * q, 14 * q, col);
             } else {
-                float u = (k == 1 ? 0 : 42) * q; // left: side, right: front with the eye
+                float u = (k == 1 ? 0 : 42) * q;
                 flipped(g, t, 0, 0, c, c / 3f, tw, th, u, 14 * q, 14 * q, 5 * q, col);
                 flipped(g, t, 0, c / 3f, c, c * 2 / 3f, tw, th, u, 33 * q, 14 * q, 10 * q, col);
                 if (k == 2) flipped(g, t, c * 6 / 14f, c * 2 / 15f, c * 2 / 14f, c * 4 / 15f, tw, th, 1 * q, 1 * q, 2 * q, 4 * q, col);

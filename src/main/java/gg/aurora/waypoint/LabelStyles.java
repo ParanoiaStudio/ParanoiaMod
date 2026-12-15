@@ -100,7 +100,6 @@ public final class LabelStyles {
                 List<Style> l = GSON.fromJson(r, new TypeToken<List<Style>>() {}.getType());
                 if (l != null) for (Style s : l) if (s != null && s.icon != null && s.title != null && s.distance != null) ALL.add(s);
             } catch (java.nio.file.NoSuchFileException ignored) {
-                // no style made yet
             } catch (Exception e) {
                 Aurora.LOGGER.warn("Label styles unreadable: {}", e.toString());
             }
@@ -133,8 +132,6 @@ public final class LabelStyles {
         return s == null || s.block;
     }
 
-    // ===================================================================== image icons
-
     private record Img(Identifier id, int w, int h) {}
 
     private static final Map<String, Img> IMAGES = new HashMap<>();
@@ -153,7 +150,6 @@ public final class LabelStyles {
         try {
             Files.createDirectories(ICONS);
         } catch (Exception ignored) {
-            // openPath shows the error itself
         }
         net.minecraft.util.Util.getPlatform().openPath(ICONS);
     }
@@ -199,8 +195,6 @@ public final class LabelStyles {
         for (Img i : IMAGES.values()) if (i != null) Minecraft.getInstance().getTextureManager().release(i.id());
         IMAGES.clear();
     }
-
-    // ===================================================================== drawing
 
     private static final int GLASS = 0x121419;
 

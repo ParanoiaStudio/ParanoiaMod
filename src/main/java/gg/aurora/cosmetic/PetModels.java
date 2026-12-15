@@ -26,20 +26,17 @@ final class PetModels {
 
     private static final int FULL = 0xF000F0;
 
-    // =================================================================== OVNI
-
     /** Soucoupe : coque métallique en lentille, dôme vitré, feux qui tournent, faisceau léger. */
     static void ufo(PoseStack pose, MultiBufferSource consumers, RenderType solidT, RenderType glassT, RenderType glowT,
                     float x, float y, float z, float vx, float vz, float t, int accent) {
         pose.pushPose();
         pose.translate(x, y, z);
-        // inclinaison vers l'avant quand elle se déplace, léger roulis au repos
         float speed = (float) Math.sqrt(vx * vx + vz * vz);
         float dirA = (float) Math.atan2(vz, vx);
         pose.mulPose(com.mojang.math.Axis.YP.rotation(-dirA));
         pose.mulPose(com.mojang.math.Axis.ZP.rotation(-Math.min(0.35f, speed * 0.2f) + Mesh.sin(t * 1.3f) * 0.05f));
         pose.mulPose(com.mojang.math.Axis.YP.rotation(dirA));
-        pose.mulPose(com.mojang.math.Axis.YP.rotation(t * 0.8f)); // la coque tourne doucement
+        pose.mulPose(com.mojang.math.Axis.YP.rotation(t * 0.8f));
         PoseStack.Pose base = pose.last();
         final int S = UFO_SEGMENTS;
         final float R = 0.30f, Rin = 0.13f;
@@ -49,19 +46,15 @@ final class PetModels {
         Mesh m = Mesh.shared(base, consumers.getBuffer(solidT), lit);
         for (int i = 0; i < S; i++) {
             float c0 = COS[i], s0 = SIN[i], c1 = COS[i + 1], s1 = SIN[i + 1];
-            // dessus : du bord vers la base du dôme
             m.quad(Mesh.p(R * c0, 0, R * s0), Mesh.p(Rin * c0, 0.075f, Rin * s0), Mesh.p(Rin * c1, 0.075f, Rin * s1), Mesh.p(R * c1, 0, R * s1),
                     argb(255, rim), argb(255, hull), argb(255, hull), argb(255, rim));
-            // dessous : bord vers le moyeu
             m.quad(Mesh.p(R * c1, 0, R * s1), Mesh.p(Rin * c1, -0.06f, Rin * s1), Mesh.p(Rin * c0, -0.06f, Rin * s0), Mesh.p(R * c0, 0, R * s0),
                     argb(255, hull), argb(255, hullDark), argb(255, hullDark), argb(255, hull));
-            // moyeu
             m.tri(Mesh.p(Rin * c0, -0.06f, Rin * s0), Mesh.p(Rin * c1, -0.06f, Rin * s1), Mesh.p(0, -0.075f, 0),
                     argb(255, hullDark), argb(255, hullDark), argb(255, 0x3A3F4A));
         }
         if (consumers instanceof MultiBufferSource.BufferSource bs) bs.endBatch(solidT);
 
-        // dôme vitré (demi-sphère translucide)
         Mesh g = Mesh.shared(base, consumers.getBuffer(glassT), lit);
         final int L = DOME_ROWS;
         for (int j = 0; j < L; j++) {
@@ -72,7 +65,6 @@ final class PetModels {
         }
         if (consumers instanceof MultiBufferSource.BufferSource bs) bs.endBatch(glassT);
 
-        // feux du bord (clignotent en tournant) et faisceau sous la soucoupe
         Mesh l = Mesh.shared(base, consumers.getBuffer(glowT), FULL).additive().gain(PetFx.gain());
         for (int i = 0; i < 8; i++) {
             double a = Math.PI * 2 * i / 8;
@@ -109,8 +101,6 @@ final class PetModels {
         }
     }
 
-    // =================================================================== Verity
-
     /** x, y, z, vx, vz, quaternion (x, y, z, w) par joueur. */
     private static final Map<Integer, float[]> ROLL = new HashMap<>();
     static final float BALL = 0.28f;
@@ -132,7 +122,6 @@ final class PetModels {
             s[1] = (float) py;
             s[3] = s[4] = 0;
         }
-        // ressort critique : accélère doucement, s'arrête sans rebond
         float w = 5.5f;
         float ax = w * w * (tx - s[0]) - 2 * w * s[3], az = w * w * (tz - s[2]) - 2 * w * s[4];
         s[3] += ax * dt;
@@ -145,7 +134,6 @@ final class PetModels {
         float mx = s[3] * dt, mz = s[4] * dt;
         s[0] += mx;
         s[2] += mz;
-        // sol : dessus du bloc sous la boule (cherche jusqu'à 3 blocs plus bas), descente adoucie
         float ground = (float) py;
         if (mc.level != null) {
             BlockPos.MutableBlockPos bp = new BlockPos.MutableBlockPos();
@@ -160,7 +148,6 @@ final class PetModels {
             }
         }
         s[1] += (ground - s[1]) * (1 - (float) Math.exp(-dt * 12));
-        // roulement
         float dist = (float) Math.sqrt(mx * mx + mz * mz);
         Quaternionf q = new Quaternionf(s[5], s[6], s[7], s[8]);
         if (dist > 1e-5f) {
@@ -175,7 +162,6 @@ final class PetModels {
                 : gg.aurora.Compat.light(mc.level, BlockPos.containing(s[0], s[1] + BALL, s[2]));
         pose.pushPose();
         pose.translate(s[0] - cam.x, s[1] + BALL - cam.y, s[2] - cam.z);
-        // petit écrasement au contact du sol quand il accélère
         float squash = Math.min(0.08f, sp * 0.012f);
         pose.scale(1 + squash * 0.5f, 1 - squash, 1 + squash * 0.5f);
         pose.mulPose(q);

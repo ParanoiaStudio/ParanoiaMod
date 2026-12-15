@@ -2,6 +2,7 @@ package gg.aurora.render;
 
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -37,11 +38,6 @@ public final class SkyFx {
         return type;
     }
 
-    // ------------------------------------------------------------------ packs de shaders (Iris)
-    // Un pack dessine son propre ciel par-dessus tout shader « inconnu ». On calcule donc le ciel dans
-    // une texture équirectangulaire (hors du rendu du monde), puis on la pose sur la sphère avec un
-    // pipeline que le pack traite comme un ciel texturé (comme le soleil et la lune).
-
     private static final Identifier EQUI_TEX = Identifier.fromNamespaceAndPath("aurora", "dynamic/sky_equirect");
     private static com.mojang.blaze3d.pipeline.TextureTarget equi;
     private static RenderPipeline equiPipe, texPipe;
@@ -72,7 +68,7 @@ public final class SkyFx {
                         .withVertexShader("core/screenquad")
                         .withFragmentShader(Identifier.fromNamespaceAndPath("aurora", "core/sky_fx_equirect"))
                         .withUniform("SkyInfo", com.mojang.blaze3d.shaders.UniformType.UNIFORM_BUFFER)
-                        .withoutBlend() // 26.3: declares the color target, else the render pass is rejected
+                        .withoutBlend()
                         .withDepthWrite(false)
                         .withDepthTestFunction(com.mojang.blaze3d.platform.DepthTestFunction.NO_DEPTH_TEST)
                         .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
@@ -120,8 +116,6 @@ public final class SkyFx {
         }
         return texType;
     }
-
-    // ------------------------------------------------------------------ user sky image
 
     private static final java.nio.file.Path SKIES = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("aurora").resolve("skies");
     private static final Identifier USER_TEX = Identifier.fromNamespaceAndPath("aurora", "dynamic/sky_user");
@@ -200,6 +194,52 @@ public final class SkyFx {
         }
     }
 
+    //? if <26.2 {
+    private static com.mojang.blaze3d.buffers.GpuBuffer sphereVbo;
+    private static int sphereIndices;
+    private static final org.joml.Vector4f MODULATOR = new org.joml.Vector4f();
+    private static final org.joml.Vector3f NO_OFFSET = new org.joml.Vector3f();
+    private static final org.joml.Matrix4f NO_TEX_MAT = new org.joml.Matrix4f();
+
+    public static boolean drawSphere(net.minecraft.client.Minecraft mc, boolean user, float alpha) {
+        if (IrisCompat.shaderPackInUse()) return false;
+        texType();
+        if (alpha <= 0) return true;
+        if (sphereVbo == null) {
+            try (var bytes = new com.mojang.blaze3d.vertex.ByteBufferBuilder(32 * 1024)) {
+                var bb = new com.mojang.blaze3d.vertex.BufferBuilder(bytes, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+                sphereTex(bb, 10f, 255);
+                try (var mesh = bb.buildOrThrow()) {
+                    sphereIndices = mesh.drawState().indexCount();
+                    sphereVbo = RenderSystem.getDevice().createBuffer(() -> "Paranoia ciel sphère",
+                            com.mojang.blaze3d.buffers.GpuBuffer.USAGE_VERTEX, mesh.vertexBuffer());
+                }
+            }
+        }
+        var tex = mc.getTextureManager().getTexture(user ? USER_TEX : EQUI_TEX);
+        var transform = RenderSystem.getDynamicUniforms().writeTransform(
+                RenderSystem.getModelViewMatrix(), MODULATOR.set(1, 1, 1, alpha), NO_OFFSET, NO_TEX_MAT);
+        var indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
+        var ib = indices.getBuffer(sphereIndices);
+        var target = net.minecraft.client.renderer.rendertype.OutputTarget.MAIN_TARGET.getRenderTarget();
+        var color = RenderSystem.outputColorTextureOverride != null
+                ? RenderSystem.outputColorTextureOverride : target.getColorTextureView();
+        var depth = !target.useDepth ? null : RenderSystem.outputDepthTextureOverride != null
+                ? RenderSystem.outputDepthTextureOverride : target.getDepthTextureView();
+        try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "Paranoia ciel",
+                color, java.util.OptionalInt.empty(), depth, java.util.OptionalDouble.empty())) {
+            pass.setPipeline(texPipe);
+            RenderSystem.bindDefaultUniforms(pass);
+            pass.setUniform("DynamicTransforms", transform);
+            pass.bindTexture("Sampler0", tex.getTextureView(), tex.getSampler());
+            pass.setVertexBuffer(0, sphereVbo);
+            pass.setIndexBuffer(ib, indices.type());
+            pass.drawIndexed(0, 0, sphereIndices, 1);
+        }
+        return true;
+    }
+    //?}
+
     private static final class TargetTexture extends net.minecraft.client.renderer.texture.AbstractTexture {
         TargetTexture(com.mojang.blaze3d.pipeline.TextureTarget t) {
             texture = t.getColorTexture();
@@ -219,8 +259,6 @@ public final class SkyFx {
             for (int i = 0; i < u.length; i += 3) vc.addVertex(u[i] * r, u[i + 1] * r, u[i + 2] * r).setUv(time, mode).setColor(255, 255, 255, alpha);
             return;
         }
-        // Le shader normalise la position pour obtenir la direction de vue, pixel par pixel : un cube autour
-        // de la caméra donne exactement le même ciel qu'une sphère, avec 24 sommets au lieu de 2 048.
         for (int i = 0; i < CUBE.length; i += 3) vc.addVertex(CUBE[i] * r, CUBE[i + 1] * r, CUBE[i + 2] * r).setUv(time, mode).setColor(255, 255, 255, alpha);
     }
 
@@ -240,7 +278,7 @@ public final class SkyFx {
 
     private static float[] unit() {
         if (UNIT != null) return UNIT;
-        final int seg = 24, rings = 12; // texture at infinity: 1152 vertices are enough (was 2048)
+        final int seg = 24, rings = 12;
         float[] out = new float[seg * rings * 4 * 3];
         UNIT_UV = new float[seg * rings * 4 * 2];
         int k = 0, t = 0;

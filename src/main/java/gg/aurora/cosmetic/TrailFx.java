@@ -37,7 +37,6 @@ public final class TrailFx {
     private record P(double x, double y, double z, float sx, float sz, long t) {}
 
     private static final Map<Integer, ArrayDeque<P>> POINTS = new HashMap<>();
-    // tampons réutilisés (pas d'allocation par point)
     private static final Vector3f A = new Vector3f(), B = new Vector3f(), D = new Vector3f(), S = new Vector3f();
 
     /** Réglages de ma traînée, relus des options sans passer par le texte (aucune allocation par image). */
@@ -61,7 +60,7 @@ public final class TrailFx {
         if (prof == null || prof.trail() == null || prof.trail().isEmpty()) return null;
         int[] r = PARSED.get(prof.trail());
         if (r == null && !PARSED.containsKey(prof.trail())) {
-            if (PARSED.size() > 256) PARSED.clear(); // borne : codes de joueurs croisés
+            if (PARSED.size() > 256) PARSED.clear();
             r = ClientModules.parseTrail(prof.trail());
             PARSED.put(prof.trail(), r);
         }
@@ -96,7 +95,6 @@ public final class TrailFx {
             if (active) {
                 float yaw = (float) Math.toRadians(Mth.rotLerp(pt, p.yBodyRotO, p.yBodyRot));
                 float fx = -Mesh.sin(yaw), fz = Mesh.cos(yaw);
-                // bas du dos, un peu derrière le joueur (sur le ventre en élytre)
                 double x = Mth.lerp(pt, p.xo, p.getX()) - fx * 0.28, z = Mth.lerp(pt, p.zo, p.getZ()) - fz * 0.28;
                 double y = Mth.lerp(pt, p.yo, p.getY()) + (flying ? 0.3 : 0.85);
                 P last = pts.peekLast();
@@ -116,7 +114,6 @@ public final class TrailFx {
             }
             if (ribbon == null) ribbon = consumers.getBuffer(ribbonT);
             if (style == 1) {
-                // deux rubans fins aux épaules
                 ribbon(ribbon, m, arr, cam, now, life, c1, c2, width * 0.6f, 0.22f);
                 ribbon(ribbon, m, arr, cam, now, life, c1, c2, width * 0.6f, -0.22f);
             } else {
@@ -155,7 +152,7 @@ public final class TrailFx {
                 double y = cr(p0.y(), p1.y(), p2.y(), p3.y(), t);
                 double z = cr(p0.z() + p0.sz() * side, p1.z() + p1.sz() * side, p2.z() + p2.sz() * side, p3.z() + p3.sz() * side, t);
                 double age = Mth.lerp(t, now - p1.t(), now - p2.t());
-                double u = Math.max(0, Math.min(1, 1 - age / life)); // 1 = tête, 0 = queue
+                double u = Math.max(0, Math.min(1, 1 - age / life));
                 if (!first) segment(vc, m, cam, px, py, pz, pu, x, y, z, u, c1, c2, width);
                 px = x;
                 py = y;
@@ -171,7 +168,6 @@ public final class TrailFx {
         A.set((float) (ax - cam.x), (float) (ay - cam.y), (float) (az - cam.z));
         B.set((float) (bx - cam.x), (float) (by - cam.y), (float) (bz - cam.z));
         D.set(B).sub(A);
-        // côté = perpendiculaire au segment et à la direction de la caméra
         S.set(D).cross(A.x + B.x, A.y + B.y, A.z + B.z);
         if (S.lengthSquared() < 1e-10f) return;
         S.normalize();
@@ -179,7 +175,6 @@ public final class TrailFx {
         int ca = Mesh.lerp(c2, c1, (float) ua) & 0xFFFFFF, cb = Mesh.lerp(c2, c1, (float) ub) & 0xFFFFFF;
         float aa = (float) (ua * ua), ab = (float) (ub * ub);
         quad(vc, m, wa, wb, argb(Math.round(150 * aa), ca), argb(Math.round(150 * ab), cb));
-        // cœur lumineux plus fin
         quad(vc, m, wa * 0.28f, wb * 0.28f, argb(Math.round(170 * aa), 0xFFFFFF), argb(Math.round(170 * ab), 0xFFFFFF));
     }
 

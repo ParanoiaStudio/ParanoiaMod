@@ -34,8 +34,6 @@ public final class ClientTools {
     /** Same list as the one shown (RowPanel keeps the reference): a saved profile shows up at once. */
     private static List<Rows.Row> rows;
 
-    // =========================================================================== Profiles
-
     /** Profiles live in Settings › Profiles and in the preset menu: they are not a module to switch on. */
     public static List<Rows.Row> profileRows() {
         rows = new ArrayList<>();
@@ -148,8 +146,6 @@ public final class ClientTools {
         Files.writeString(Config.file(), incoming.toString(), StandardCharsets.UTF_8);
         Config.load();
     }
-
-    // =========================================================================== Screenshots
 
     public static final Module SCREENSHOTS = Modules.register(new Module("screenshot_tools", "Screenshot Tools", Category.MISC, Icons.MONITOR, false))
             .withSettings(() -> List.of(

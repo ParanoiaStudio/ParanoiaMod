@@ -55,8 +55,6 @@ public final class Upscaler {
         return Settings.upscaler == 1 && !failed && !TexCopy.VULKAN && mc.level != null && !mc.options.improvedTransparency().get();
     }
 
-    // ================================================================ GPU
-
     public static String gpu() {
         try {
             return RenderSystem.getDevice().getRenderer();
@@ -94,8 +92,6 @@ public final class Upscaler {
         if (mc.options.improvedTransparency().get()) return "Paused: turn off « Improved transparency »";
         return "Active: " + internalResolution(mc);
     }
-
-    // ================================================================ rendu
 
     /** Avant le rendu du monde : la cible principale est remplacée par une cible réduite. */
     public static void begin(Minecraft mc) {

@@ -15,8 +15,7 @@ public final class AuroraMixinPlugin implements IMixinConfigPlugin {
     private static final Set<String> NOT_ON_VULKAN = Set.of("gg.aurora.mixin.AuraInstanceMixin");
 
     //? if >=26.2 {
-    /*// TODO 26.2 : cibles réécrites par Mojang (main en 1re personne, contour de bloc, pluie, mini-skins,
-    // instanciation des auras, étirement de l'image). Coupés jusqu'à leur portage : la fonction reste inactive.
+    /*
     private static final Set<String> NOT_PORTED = Set.of(
             "gg.aurora.mixin.AuraInstanceMixin", "gg.aurora.mixin.HandMixin", "gg.aurora.mixin.ShieldFixMixins",
             "gg.aurora.mixin.LevelRendererMixin", "gg.aurora.mixin.MiniSkinMixin", "gg.aurora.mixin.RainStyleMixin",

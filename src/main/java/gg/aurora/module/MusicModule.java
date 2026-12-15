@@ -101,7 +101,6 @@ public final class MusicModule {
             Minecraft.getInstance().getTextureManager().register(ART, new DynamicTexture(() -> "aurora_now_playing", img));
             hasArt = true;
         } catch (Exception ignored) {
-            // pochette illisible : carré de couleur à la place
         }
     }
 
@@ -127,7 +126,6 @@ public final class MusicModule {
         originY = y;
         HudKit.background(g, x, y, w, h, 9);
 
-        // pochette
         float tx = x + 9;
         if (art) {
             float as = h - 14;
@@ -142,11 +140,9 @@ public final class MusicModule {
         }
         float right = controls ? x + w - 70 : x + w - 9;
 
-        // titre, artiste
         HudKit.value(g, fit(t.title(), 1f, right - tx), tx, y + 8, 1f);
         HudKit.text(g, fit(t.artist(), 0.82f, right - tx), tx, y + 19.5f, 0.82f, HudKit.dimColor());
 
-        // progression
         if (bar) {
             double pos = t.position(), dur = Math.max(1, t.dur());
             float bw = right - tx, by = y + 33;
@@ -158,7 +154,6 @@ public final class MusicModule {
             HudKit.text(g, d, right - Draw.width(d, 0.68f), by + 6, 0.68f, HudKit.dimColor());
         }
 
-        // boutons : précédent, lecture / pause (rond blanc), suivant
         if (controls) {
             Minecraft mc = Minecraft.getInstance();
             boolean mouse = mc.screen instanceof ChatScreen;

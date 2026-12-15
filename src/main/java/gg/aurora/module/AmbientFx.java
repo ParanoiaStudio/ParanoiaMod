@@ -86,8 +86,6 @@ public final class AmbientFx {
             Quaternionf r = cam.rotation();
             Vector3f f = r.transform(new Vector3f(0, 0, -1)), right = r.transform(new Vector3f(1, 0, 0)), up = r.transform(new Vector3f(0, 1, 0));
             Vec3 c = cam.position();
-            // l'objet tenu est dessiné avec son propre champ de vision : on vise sa position à l'écran
-            // (68 % vers la droite, 30 % vers le bas : juste au-dessus de l objet) puis on la projette dans le champ de vision du monde
             float fov;
             try {
                 fov = ((gg.aurora.mixin.GameRendererAccessor) mc.gameRenderer).aurora$getFov(cam, pt, true);
@@ -119,7 +117,6 @@ public final class AmbientFx {
         float time = (float) ((System.currentTimeMillis() % 3_600_000L) / 1000.0);
 
         if (AMBIENT.enabled) {
-            // champ de poussières ancré au monde (pas à la caméra), replié dans un cube autour d'elle
             int count = (int) AMBIENT.opt("count", 160);
             float S = 22, size = 0.055f * (float) AMBIENT.opt("size", 1), speed = (float) AMBIENT.opt("speed", 1);
             int col = (int) AMBIENT.opt("color", 0xE8E6FF);
@@ -132,22 +129,21 @@ public final class AmbientFx {
                 double by = r2 * S + Mth.sin(time * 0.17f * speed + r1 * 20) * 0.8 + time * RISE[style] * speed * (0.6 + r3 * 0.8);
                 double bz = r3 * S + Mth.cos(time * 0.11f * speed + r2 * 40) * 1.5;
                 double x = wrap(bx - cam.x, S), y = wrap(by - cam.y, S), z = wrap(bz - cam.z, S);
-                if (x * look.x + y * look.y + z * look.z < -1) continue; // behind the camera
+                if (x * look.x + y * look.y + z * look.z < -1) continue;
                 double d = Math.sqrt(x * x + y * y + z * z);
-                // s'estompent au bord du cube et tout près de la caméra
                 float fade = (float) (Math.min(1, (S / 2 - Math.max(Math.abs(x), Math.max(Math.abs(y), Math.abs(z)))) / 3) * Math.min(1, (d - 0.6) / 1.5));
                 if (fade <= 0) continue;
                 float tw = twinkle ? 0.45f + 0.55f * Math.max(0, Mth.sin(time * (1.2f + r3 * 2.5f) + r4 * 40)) : 0.8f;
                 float s = size * (0.6f + 0.8f * r4);
                 float fx = (float) x, fy = (float) y, fz = (float) z;
                 switch (style) {
-                    case 1 -> { // petal: thin flake that turns as it falls
+                    case 1 -> {
                         float a = time * (0.8f + r3) + r4 * 6.28f, ca = (float) Math.cos(a), sa = (float) Math.sin(a);
                         TR.set(right).mul(ca).fma(sa, up).mul(1.6f);
                         TU.set(up).mul(ca).fma(-sa, right).mul(0.45f + 0.55f * Math.abs((float) Math.sin(a * 1.3f)));
                         sprite(vc, m, TR, TU, fx, fy, fz, s * 1.3f, gg.aurora.ui.Draw.lerpColor(col, 0xFFD2E6, r2), 0.9f * fade);
                     }
-                    case 2 -> { // star: four-point glint
+                    case 2 -> {
                         float k = s * (0.6f + 1.2f * tw);
                         TR.set(right).mul(3.2f);
                         TU.set(up).mul(0.22f);
@@ -158,12 +154,12 @@ public final class AmbientFx {
                         sprite(vc, m, right, up, fx, fy, fz, k * 2.2f, col, 0.3f * fade * tw);
                     }
                     case 3 -> sprite(vc, m, right, up, fx, fy, fz, s * 0.9f, 0xFFFFFF, 0.85f * fade);
-                    case 4 -> { // firefly: slow blink
+                    case 4 -> {
                         float b = (float) Math.pow(Math.max(0, Math.sin(time * (0.7 + r3) + r4 * 40)), 3);
                         sprite(vc, m, right, up, fx, fy, fz, s * 0.7f, 0xF4FFB0, fade * b);
                         sprite(vc, m, right, up, fx, fy, fz, s * 4f, 0xB8FF5A, 0.4f * fade * b);
                     }
-                    case 5 -> { // ember: glows then dies as it rises
+                    case 5 -> {
                         sprite(vc, m, right, up, fx, fy, fz, s * 0.6f, 0xFFE2A8, 0.95f * fade * tw);
                         sprite(vc, m, right, up, fx, fy, fz, s * 2.6f, 0xFF6A1E, 0.45f * fade * tw);
                     }
@@ -210,7 +206,6 @@ public final class AmbientFx {
                 continue;
             }
             float u = f.age / f.life;
-            // monte en ondulant, ralentit, se resserre
             f.x += (f.vx + Mth.sin(time * 9 + i) * 0.08) * dt;
             f.y += f.vy * dt;
             f.z += (f.vz + Mth.cos(time * 7 + i) * 0.08) * dt;
@@ -229,10 +224,8 @@ public final class AmbientFx {
 
     private static double wrap(double v, double s) {
         double h = s / 2;
-        return v - s * Math.floor((v + h) / s); // fmod on doubles is slow, and this runs per particle
+        return v - s * Math.floor((v + h) / s);
     }
-
-    // ===================================================================== style « Cursed »
 
     /** Applique d'un coup l'ambiance de la vidéo : ciel de nuit d'orage, filtre sombre désaturé, poussières, flammes. */
     public static void applyCursedStyle() {

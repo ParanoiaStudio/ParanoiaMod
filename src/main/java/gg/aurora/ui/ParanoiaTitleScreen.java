@@ -57,7 +57,6 @@ public class ParanoiaTitleScreen extends Screen {
     /** « Press to enter » n'apparaît qu'au premier affichage de la session. */
     private static boolean entered;
 
-    // ---- données réelles
     /** Mondes triés du plus récent au plus ancien ; null tant que la lecture n'est pas finie. */
     private List<LevelSummary> worlds;
     private boolean worldsRequested;
@@ -72,7 +71,6 @@ public class ParanoiaTitleScreen extends Screen {
         }
     }
 
-    // ---- statut des serveurs et icônes des récents (comme la liste Multijoueur)
     private final ServerStatusPinger pinger = new ServerStatusPinger();
     /** Dernier serveur joué quand il n'est pas dans servers.dat : pingé quand même. */
     private ServerData lastServerData;
@@ -81,7 +79,6 @@ public class ParanoiaTitleScreen extends Screen {
     private final Map<String, Object> iconSrc = new HashMap<>();
     private final Set<String> iconOk = new HashSet<>();
 
-    // ---- interaction
     /** Zones cliquables de l'image en cours, dans l'ordre de tabulation. */
     private record Hit(String key, float x, float y, float w, float h, Runnable action) {}
 
@@ -133,14 +130,12 @@ public class ParanoiaTitleScreen extends Screen {
 
     @Override
     protected void init() {
-        // taille GUI réelle lue sur la fenêtre : l'écran est réutilisé d'une échelle GUI à l'autre
         var win = minecraft.getWindow();
         zoom = Draw.menuScale(win.getGuiScaledWidth(), win.getGuiScaledHeight());
         width = Math.round(win.getGuiScaledWidth() / zoom);
         height = Math.round(win.getGuiScaledHeight() / zoom);
-        gg.aurora.Host.cancelHostNext(); // retour au titre sans avoir lancé de monde
+        gg.aurora.Host.cancelHostNext();
         if (start == 0) start = last = System.nanoTime();
-        // style « Aucune » : pas d'écran d'accueil, tout est déjà en place
         if (Settings.menuAnim == 0 && !entered) {
             entered = true;
             enterT = 1;
@@ -164,7 +159,6 @@ public class ParanoiaTitleScreen extends Screen {
             list.load();
             for (int i = 0; i < list.size(); i++) servers.add(list.get(i));
         } catch (RuntimeException ignored) {
-            // servers.dat illisible : la rangée affiche seulement les mondes
         }
         if (worldsRequested) return;
         worldsRequested = true;
@@ -194,8 +188,6 @@ public class ParanoiaTitleScreen extends Screen {
     public boolean shouldCloseOnEsc() {
         return false;
     }
-
-    // ===================================================================== actions
 
     private void openWorld(LevelSummary s) {
         minecraft.createWorldOpenFlows().openWorld(s.getLevelId(), () -> minecraft.setScreen(this));
@@ -263,11 +255,10 @@ public class ParanoiaTitleScreen extends Screen {
                         t.upload(img);
                         iconOk.add(key);
                     } catch (RuntimeException e) {
-                        img.close(); // pas en 64×64 : refusée, pastille à l'initiale
+                        img.close();
                     }
                 }
             } catch (Exception ignored) {
-                // icône illisible : pastille à l'initiale
             }
         }
         return iconOk.contains(key) ? icons.get(key).textureLocation() : null;
@@ -333,8 +324,6 @@ public class ParanoiaTitleScreen extends Screen {
         return d == 1 ? "yesterday" : d + " days ago";
     }
 
-    // ===================================================================== rendu
-
     @Override
     public void renderBackground(GuiGraphics g, int mx, int my, float pt) {
         long now = System.nanoTime();
@@ -375,7 +364,6 @@ public class ParanoiaTitleScreen extends Screen {
 
         float m = Math.max(10, Math.min(w * 0.04f, 28));
         float topY = m * 0.7f;
-        // ---- accueil : le fantôme seul ; à l'entrée il vole se ranger dans l'emblème du bandeau
         if (enterT <= 0.15f) {
             ghost(g, w, h, m, topY);
             return;
@@ -384,15 +372,12 @@ public class ParanoiaTitleScreen extends Screen {
         boolean pointer = false;
         float gap = Math.max(6, m * 0.45f);
 
-        // ---- bandeau : marque à gauche, raccourcis à droite
         float a0 = reveal(0);
         if (ghostK() >= 1) Draw.image(g, LOGO, m, topY, 14, 14, 256, 256, 0, 0, 256, 256, Draw.withAlpha(0xFFFFFF, fadeIn));
         title(g, "PARANOIA", m + 18, topY + 3.5f, 0.32f, Draw.withAlpha(Theme.TEXT, a0));
         dock(g, w - m, topY - 6, mx, my, a0);
 
-        // ---- carte héros
         float a1 = reveal(1);
-        // la rangée basse garde une hauteur fixée par son contenu (3 lignes de récents) ; la carte héros prend le reste
         float botH = Math.max(112, Math.min(h * 0.30f, 150));
         float heroY = topY + 28, heroW = w - 2 * m, heroH = Math.max(110, h - 20 - botH - gap - heroY);
         Draw.rrect(g, m, heroY + (1 - a1) * 6, heroW, heroH, 14, Draw.withAlpha(Theme.TILE, a1));
@@ -400,7 +385,6 @@ public class ParanoiaTitleScreen extends Screen {
         float px = m + Math.max(14, heroW * 0.035f);
         String headline = last != null ? last.name() : Theme.NAME;
         float textMaxW = heroW * 0.55f;
-        // titre aussi grand que la carte le permet, ramené à la largeur disponible
         float hs = Math.min(Math.min(heroH * 0.27f / CAP, Draw.maxTitleScale() / zoom), textMaxW / Math.max(1, Draw.width(Draw.title(headline), 1f)));
         float blockH = CAP * hs + 14 + 9 + 3 + 9 + 14 + 22;
         float py = heroY + (heroH - blockH) / 2 + (1 - a1) * 6;
@@ -418,8 +402,6 @@ public class ParanoiaTitleScreen extends Screen {
         if (last != null) x += pill(g, "solo", "Singleplayer", x, by, 22, false, false, mx, my, a1, this::openSingleplayer) + 6;
         pill(g, "multi", "Multiplayer", x, by, 22, false, false, mx, my, a1, this::openMultiplayer);
 
-        // joueur : arrive en marchant depuis la droite et se pose dans la carte, la tête suit la souris
-        // le joueur est un bouton : au survol il se tourne vers toi et s'éclaire, au clic il saute puis ouvre le Wardrobe
         float skinScale = heroH * 0.36f, feet = heroY + heroH - 22, endX = m + heroW * 0.80f;
         float pHalf = skinScale * 0.42f, pTop = feet - 2.0f * skinScale;
         boolean overPlayer = arrived && entered && enterT >= 1 && mx >= endX - pHalf && mx <= endX + pHalf && my >= pTop && my <= feet;
@@ -442,7 +424,6 @@ public class ParanoiaTitleScreen extends Screen {
         }
         if (arrived) {
             float na = Draw.clamp01((walkClock - 0.2f) * 2) * a1;
-            // bouton Wardrobe au-dessus de la tête (et d'un halo éventuel), il monte avec le saut
             float bh = 22;
             float by2 = Math.max(heroY + 6, feet - 2.3f * skinScale - bh) - lift;
             iconButton(g, "wardrobe", Icons.ARMOR, endX - bh / 2, by2, bh, mx, my, na, this::openWardrobe);
@@ -452,7 +433,6 @@ public class ParanoiaTitleScreen extends Screen {
             Draw.centered(g, nick, endX, feet + 8, 0.95f, Draw.withAlpha(Theme.TEXT_DIM, na));
         }
 
-        // ---- rangée basse : récents (liste, la colonne la plus large), amis, bloc violet du client
         float a2 = reveal(2), a3 = reveal(3);
         float botY = heroY + heroH + gap;
         {
@@ -462,7 +442,6 @@ public class ParanoiaTitleScreen extends Screen {
             drawClient(g, m + rw + fw + 2 * gap, botY + (1 - a3) * 6, vw, botH, mx, my, a3);
         }
 
-        // ---- pied de page
         float fa = reveal(3) * fadeIn;
         Draw.text(g, "Minecraft " + SharedConstants.getCurrentVersion().name(), m, h - 12, 0.85f, Draw.withAlpha(Theme.TEXT_MUTED, fa));
         String right = Theme.NAME + " Client " + gg.aurora.Updater.currentVersion();
@@ -494,7 +473,6 @@ public class ParanoiaTitleScreen extends Screen {
         float vx = 3 * u * u * (x1 - x0) + 6 * u * k * (x2 - x1) + 3 * k * k * (x3 - x2);
         float vy = 3 * u * u * (y1 - y0) + 6 * u * k * (y2 - y1) + 3 * k * k * (y3 - y2);
         float sp = (float) Math.sqrt(vx * vx + vy * vy) + 1e-3f;
-        // ondulation perpendiculaire au trajet : il « nage » dans l'air, plus calme en arrivant
         float wave = (float) Math.sin(k * Math.PI * 4) * h * 0.035f * (float) Math.sin(Math.PI * k);
         x += -vy / sp * wave;
         y += vx / sp * wave;
@@ -507,11 +485,9 @@ public class ParanoiaTitleScreen extends Screen {
         float bob = (float) Math.sin(time * 1.6f) * h * 0.012f * (1 - Draw.clamp01(k * 4));
         float p = Draw.clamp01(k / PATH);
         float[] at = ghostAt(p, w, h, m, topY, bob);
-        // halo discret derrière tant qu'il attend
         float big = h * 0.22f;
         float ga = (0.18f + 0.06f * (float) Math.sin(time * 1.6f)) * (1 - Draw.clamp01(p * 3)) * fadeIn;
         if (ga > 0.01f) Draw.image(g, GLOW, at[0] - big, at[1] - big, big * 2, big * 2, 96, 96, 0, 0, 96, 96, Draw.withAlpha(0xFFFFFF, ga));
-        // traînée : copies translucides un peu en arrière sur le trajet
         if (p > 0 && p < 1) {
             float fade = (float) Math.sin(Math.PI * p);
             for (int i = 6; i >= 1; i--) {
@@ -520,7 +496,6 @@ public class ParanoiaTitleScreen extends Screen {
                 ghostImage(g, tr[0], tr[1], tr[2] * (1 - i * 0.04f), tr[3], 1, 1, ta);
             }
         }
-        // atterrissage : écrasement / étirement amorti, comme une goutte qui se pose
         float sx = 1, sy = 1;
         if (k > PATH) {
             float q = (k - PATH) / (1 - PATH);
@@ -537,7 +512,6 @@ public class ParanoiaTitleScreen extends Screen {
     private void ghostImage(GuiGraphics g, float cx, float cy, float size, float tilt, float sx, float sy, float alpha) {
         if (alpha <= 0.01f) return;
         g.pose().pushMatrix();
-        // pivot en bas du fantôme : l'écrasement le tasse sur place au lieu de le faire flotter
         g.pose().translate(cx, cy + size / 2);
         g.pose().rotate(tilt);
         g.pose().scale(sx, sy);
@@ -619,7 +593,6 @@ public class ParanoiaTitleScreen extends Screen {
      */
     private void dock(GuiGraphics g, float right, float y, int mx, int my, float a) {
         String nick = minecraft.getGameProfile().name();
-        // « Host world » (façon Essential) : choisir un monde, il s'ouvre aux amis invités ; seulement avec le tunnel e4mc
         boolean host = gg.aurora.Host.available();
         String[] keys = host ? new String[]{"profile", "host", "mods", "options", "quit"} : new String[]{"profile", "mods", "options", "quit"};
         String[] labels = host ? new String[]{nick, "Host world", "Mods", "Options", "Quit"} : new String[]{nick, "Mods", "Options", "Quit"};
@@ -713,7 +686,6 @@ public class ParanoiaTitleScreen extends Screen {
         ServerData d = rc.server();
         if (d != null) ping(d);
 
-        // icône carrée, rayon concentrique à celui de la ligne
         float s = h - 8, ix = x + 4, iy = y + 4;
         Identifier tex = icon(rc);
         if (tex != null) {
@@ -724,12 +696,10 @@ public class ParanoiaTitleScreen extends Screen {
             Draw.centered(g, Draw.title(rc.name().substring(0, 1).toUpperCase()), ix + s / 2, y + h / 2 - CAP * 0.36f / 2 + CAP_ABOVE * 0.36f, 0.36f, Draw.withAlpha(Theme.TEXT, a));
         }
 
-        // police pixel du jeu à un multiple entier de pixels réels : les MOTD sont dessinés pour elle
         float k = (float) minecraft.getWindow().getGuiScale() * zoom, ms = Math.max(1, Math.round(0.85f * k)) / k, pitch = 9 * ms;
         int lines = Math.max(1, Math.min(2, (int) ((h - 22) / pitch)));
         float tx = ix + s + 8, right = x + w - 8, ty = y + (h - (10 + lines * pitch)) / 2 + 0.5f, dy = ty + 11;
 
-        // colonne de droite
         float rw1 = 0, rw2 = 0;
         if (d != null) {
             var st = d.state();
@@ -765,7 +735,6 @@ public class ParanoiaTitleScreen extends Screen {
         boolean motd = d != null && (d.state() == ServerData.State.SUCCESSFUL || d.state() == ServerData.State.INCOMPATIBLE)
                 && d.motd != null && !d.motd.getString().isBlank();
         if (motd) {
-            // vrai MOTD : ses couleurs et sa mise en page, dans la police pour laquelle il a été écrit
             List<FormattedCharSequence> split = minecraft.font.split(d.motd, Math.max(1, (int) (dw / ms)));
             for (int i = 0; i < Math.min(lines, split.size()); i++) pixelText(g, trimLeft(split.get(i)), tx, dy + i * pitch, ms, k, Draw.withAlpha(Theme.TEXT_DIM, a));
         } else if (d != null) {
@@ -835,16 +804,13 @@ public class ParanoiaTitleScreen extends Screen {
         title(g, "Friends", px, py, 0.36f, Draw.withAlpha(Theme.TEXT, a));
         List<Friends.Friend> all = Friends.all(), online = new ArrayList<>();
         for (Friends.Friend f : all) if (f.online()) online.add(f);
-        // messages non lus d'abord, puis par nom
         online.sort(Comparator.<Friends.Friend>comparingInt(f -> -Friends.unread(f.id())).thenComparing(f -> f.name().toLowerCase(java.util.Locale.ROOT)));
         int requests = Friends.incoming().size();
-        // compteur à droite du titre, sur la ligne des capitales
         String state = !Friends.connected ? Friends.status : online.size() + " / " + all.size() + " online";
         float tw0 = Draw.width(Draw.title("Friends"), 0.36f);
         state = fit(state, 0.9f, w - 28 - tw0 - 10);
         Draw.text(g, state, x + w - 14 - Draw.width(state, 0.9f), py + 1.8f, 0.9f, Draw.withAlpha(Theme.TEXT_DIM, a));
 
-        // une ligne pleine par ami en ligne, comme les récents : tête + présence, pseudo, serveur ; clic = conversation
         float ly = y + 32, inner = w - 20, bottom = y + h - 36, rowH = 30;
         boolean overRow = false;
         int shown = 0;
@@ -857,9 +823,8 @@ public class ParanoiaTitleScreen extends Screen {
         }
         float e = hv("friends", on && !overRow);
         Draw.ring(g, x, y, w, h, 14, Draw.withAlpha(0xFFFFFF, 0.3f * e * a));
-        // action explicite en bas de la carte (la carte entière reste cliquable)
         String cta = requests > 0 ? "See requests" : all.isEmpty() ? "Add friends" : "Open friends";
-        if (requests == 0 && shown < online.size()) cta += "  +" + (online.size() - shown); // amis en ligne qui ne rentrent pas
+        if (requests == 0 && shown < online.size()) cta += "  +" + (online.size() - shown);
         float cw = Draw.width(cta, 0.95f) + 22;
         Draw.rrect(g, px, y + h - 30, cw, 18, 9, Draw.withAlpha(Draw.lerpColor(Theme.ROW_HOVER, 0x333333, e), a));
         Draw.centered(g, cta, px + cw / 2, y + h - 30 + 5, 0.95f, Draw.withAlpha(Theme.TEXT, a));
@@ -913,8 +878,6 @@ public class ParanoiaTitleScreen extends Screen {
         addHit("client", x, y, w, h, () -> minecraft.setScreen(new ClickGuiScreen(this)));
     }
 
-    // ===================================================================== joueur
-
     /** Orientation du corps une fois arrivé : de trois quarts, tourné vers le texte de la carte. */
     private static final float FACING = 208;
 
@@ -923,12 +886,10 @@ public class ParanoiaTitleScreen extends Screen {
 
     private void stepWalk(float dt) {
         float remaining = walkTotal - walkDist;
-        // vitesse max permettant de s'arrêter pile à l'arrivée (v² = 2·a·d)
         float brake = (float) Math.sqrt(2 * WALK_DEC * Math.max(0, remaining));
         float top = Settings.menuAnim == 3 ? WALK_SPEED * 0.72f : WALK_SPEED;
         walkVel = Math.min(Math.min(top, brake), walkVel + WALK_ACC * dt);
         walkDist = Math.min(walkTotal, walkDist + walkVel * dt);
-        // comme le jeu : la phase des jambes avance de ~4 unités par bloc parcouru, l'amplitude suit la vitesse
         walkPos += walkVel * dt * 4f;
         float targetAmp = Math.min(0.6f, walkVel * 4f / 20f * 0.75f);
         walkAmp += (targetAmp - walkAmp) * (1 - (float) Math.exp(-dt * 12));
@@ -938,7 +899,6 @@ public class ParanoiaTitleScreen extends Screen {
         }
     }
 
-    // ---- joueur cliquable
     /** Survol lissé du joueur (0..1), hauteur et vitesse du saut (pixels, pixels/s), Wardrobe à ouvrir à l'atterrissage. */
     private float playerHover, hopY, hopV, hopClock = -1;
 
@@ -953,7 +913,7 @@ public class ParanoiaTitleScreen extends Screen {
             openWardrobe();
             return;
         }
-        hopV = -1; // armé : la vitesse dépend de l'échelle, posée au prochain pas
+        hopV = -1;
         hopClock = 0;
     }
 
@@ -993,7 +953,6 @@ public class ParanoiaTitleScreen extends Screen {
         if (arrived) walkAmp += (0 - walkAmp) * (1 - (float) Math.exp(-frameDt * 12));
         s.walkAnimationPos = walkPos;
         s.walkAnimationSpeed = walkAmp;
-        // la cape suit le mouvement
         s.capeFlap += walkAmp * 0.5f;
         s.capeLean += walkAmp * 22f;
         s.nameTag = null;
@@ -1003,8 +962,6 @@ public class ParanoiaTitleScreen extends Screen {
         float targetYaw = Math.max(-45, Math.min(45, (float) Math.toDegrees(Math.atan(dx)) * 0.8f));
         float targetPitch = Math.max(-28, Math.min(28, (float) -Math.toDegrees(Math.atan(dy)) * 0.6f));
         if (!entered || !arrived) targetYaw = targetPitch = 0;
-        // de profil pendant la marche (vers la gauche), puis face à l'écran
-        // au survol il se tourne vers toi
         bodyYaw = Draw.smooth(bodyYaw, arrived ? FACING - 24 * playerHover : 270, 6, frameDt);
         headYaw = Draw.smooth(headYaw, targetYaw, 10, frameDt);
         headPitch = Draw.smooth(headPitch, targetPitch, 10, frameDt);
@@ -1012,7 +969,6 @@ public class ParanoiaTitleScreen extends Screen {
         s.yRot = headYaw;
         s.xRot = headPitch;
 
-        // ombre au sol
         Draw.image(g, GLOW, cx - scale * 0.7f, feetY - scale * 0.12f, scale * 1.4f, scale * 0.24f, 96, 96, 0, 0, 96, 96,
                 Draw.withAlpha(0x000000, 0.6f));
 
@@ -1026,8 +982,6 @@ public class ParanoiaTitleScreen extends Screen {
         Draw.entity3d(g, s, scale, new Vector3f(0, 0.9f + 0.0625f, 0), rot, cam, x0, y0, x1, y1);
     }
 
-    // ===================================================================== entrées
-
     private void enter() {
         if (entered) return;
         entered = true;
@@ -1035,7 +989,6 @@ public class ParanoiaTitleScreen extends Screen {
         walkClock = 0;
         ghostClock = 0;
         walkDist = walkVel = walkAmp = 0;
-        // minimaliste : le joueur est déjà en place, pas de marche
         arrived = Settings.menuAnim <= 1;
         if (arrived) bodyYaw = FACING;
         Sfx.open();

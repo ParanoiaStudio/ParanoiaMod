@@ -158,7 +158,6 @@ public final class PlayerPages {
             try {
                 if (!Friends.ensureSession()) out = error(Friends.status.isEmpty() ? "Not connected" : Friends.status);
                 else {
-                    // « me » : ma page, résolue par le serveur avec la session (l'UUID local peut différer en dev)
                     Friends.Res r = Friends.http("GET", k.equals("me") ? "/v2/page" : "/v2/page?user=" + k, null);
                     out = r.code() == 200 && r.body() != null ? parse(r.body()) : error(r.message());
                 }
@@ -231,7 +230,6 @@ public final class PlayerPages {
     private static Page parse(JsonObject o) {
         UUID id = UUID.fromString(o.get("uuid").getAsString().replaceFirst("(\\w{8})(\\w{4})(\\w{4})(\\w{4})(\\w{12})", "$1-$2-$3-$4-$5"));
         if (o.has("private") && o.get("private").getAsBoolean() && !o.has("views")) {
-            // page privée d'un joueur dont je ne suis pas ami
             return new Page(id, str(o, "name"), "", "stand", "", false, null, null, 0, 0, false, null, List.of(), null,
                     defaultLook(), new Stats(0, 0, 0, 0), List.of(), 0, false, 0, Map.of(), true, null);
         }
@@ -239,7 +237,6 @@ public final class PlayerPages {
         if (o.has("discord") && o.get("discord").isJsonObject()) {
             JsonObject j = o.getAsJsonObject("discord");
             List<String> badges = new ArrayList<>();
-            // rank on the Paranoia Discord first (role, then boost), then the Discord badges
             if (j.has("guild") && j.get("guild").isJsonObject()) {
                 JsonObject gd = j.getAsJsonObject("guild");
                 if (gd.has("rank") && gd.get("rank").isJsonObject() && gd.getAsJsonObject("rank").has("label")) {
@@ -286,8 +283,6 @@ public final class PlayerPages {
                 look, stats, badges, o.has("created") ? o.get("created").getAsLong() : 0, o.has("online") && o.get("online").getAsBoolean(),
                 o.has("last_seen") ? o.get("last_seen").getAsLong() : 0, cos, false, squad(o));
     }
-
-    // ------------------------------------------------------------------ actions
 
     public static void save(String bio, String pose, String caption, boolean showDiscord, Look look, Consumer<String> done) {
         JsonObject b = new JsonObject();
@@ -427,8 +422,6 @@ public final class PlayerPages {
         t.start();
     }
 
-    // ------------------------------------------------------------------ skin actuel -> historique serveur
-
     private static boolean skinReported;
 
     /** Signale au serveur le skin Mojang actuel (une fois par session) : l'historique démarre à partir de là. */
@@ -450,8 +443,6 @@ public final class PlayerPages {
             }
         });
     }
-
-    // ------------------------------------------------------------------ images (bannières, visuels, Discord, skins)
 
     /** Image animée ou fixe : une texture par image, délais en ms. */
     public record Anim(List<Identifier> frames, int[] delays, int w, int h, boolean failed) {
@@ -542,7 +533,7 @@ public final class PlayerPages {
                         int[] px = f.argb().get(i);
                         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) img.setPixel(x, y, px[y * w + x]);
                         imgs.add(img);
-                        delays[i] = f.delays()[i]; // déjà en ms
+                        delays[i] = f.delays()[i];
                     }
                 } else {
                     NativeImage img = NativeImage.read(bytes);
@@ -575,7 +566,6 @@ public final class PlayerPages {
         if (a == null || a.failed() || a.frames().isEmpty()) return null;
         Identifier id = a.frames().get(0);
         if (a.h() == 32) {
-            // ancien format 64x32 : converti une fois en 64x64 pour le modèle moderne
             Anim up = IMAGES.get("legacy:" + s.url());
             if (up == null) {
                 Anim converted = legacy(a, "legacy:" + s.url());
@@ -593,7 +583,6 @@ public final class PlayerPages {
         NativeImage src = d.getPixels();
         NativeImage out = new NativeImage(64, 64, true);
         out.copyFrom(src);
-        // jambes et bras gauches : copie miroir des droits (comme le fait le jeu)
         copyMirrored(src, out, 4, 16, 4, 4, 20, 48);
         copyMirrored(src, out, 8, 16, 4, 4, 24, 48);
         copyMirrored(src, out, 0, 20, 4, 12, 24, 52);

@@ -30,7 +30,7 @@ public final class IrisCompat {
             try {
                 assign = c.getMethod("assignPipeline", RenderPipeline.class, programClass);
             } catch (NoSuchMethodException e) {
-                assign = null; // Iris trop ancien : pas d'assignation possible
+                assign = null;
             }
             return true;
         } catch (Throwable t) {

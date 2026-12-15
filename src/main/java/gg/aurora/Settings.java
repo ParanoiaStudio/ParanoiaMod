@@ -13,7 +13,6 @@ public final class Settings {
         }
     }
 
-    // Interface
     public static boolean animations = true;
     public static boolean customTitle = true;
     /**
@@ -26,7 +25,7 @@ public final class Settings {
     public static String lastServerName = "", lastServerIp = "";
     public static long lastServerAt = 0;
     public static boolean blur = true;
-    public static float animSpeed = 1f;      // 0.5 .. 2
+    public static float animSpeed = 1f;
     public static boolean stars = true;
     public static boolean shootingStars = true;
     public static boolean sounds = true;
@@ -46,21 +45,18 @@ public final class Settings {
         return animSpeed * (menuAnim == 1 ? 1.5f : menuAnim == 3 ? 0.8f : 1f);
     }
 
-    // Thème
-    public static int accent = 0;            // index dans Theme.ACCENTS
+    public static int accent = 0;
 
-    // HUD
     public static HudStyle hudStyle = HudStyle.CLEAN;
     /** Version du style HUD par défaut déjà appliquée (passage au style épuré). */
     public static int hudStyleVersion = 0;
     /** Dernière migration de config appliquée. */
     public static int migration = 0;
-    public static float hudOpacity = 0.7f;   // 0.2 .. 1
+    public static float hudOpacity = 0.7f;
     public static boolean hudShadow = true;
     public static boolean hudAccentIcons = true;
 
-    // Wardrobe
-    public static String cape = "";          // "" = aucune
+    public static String cape = "";
     public static String wings = "";
     public static String aura = "";
     public static String halo = "";
@@ -134,17 +130,16 @@ public final class Settings {
     public static String miniHelmet = "", miniChest = "", miniLegs = "", miniBoots = "", miniMain = "", miniOff = "";
     public static String miniCape = "", miniWings = "", miniHalo = "", miniBack = "";
 
-    // Waypoints
     public static boolean wpEnabled = true;
-    public static float wpLabelScale = 1f;      // 0.5 .. 2
+    public static float wpLabelScale = 1f;
     public static boolean wpShowDistance = true;
     /** L'étiquette rapetisse avec la distance ; au-delà de wpDotDistance (0 = jamais) elle devient un point. */
     public static boolean wpDistScale = true;
     public static int wpDotDistance = 150;
-    public static boolean wpHideNear = true;     // masque l'étiquette à moins de 4 blocs
-    public static int wpMaxDistance = 0;         // 0 = illimité
-    public static boolean wpDeath = true;        // waypoint temporaire à la mort
-    public static int wpDefaultPreset = 0;       // index dans Waypoint.PRESETS
+    public static boolean wpHideNear = true;
+    public static int wpMaxDistance = 0;
+    public static boolean wpDeath = true;
+    public static int wpDefaultPreset = 0;
     public static float wpFill = 0.10f;
     public static float wpOutline = 1f;
     public static boolean wpThroughWalls = false;
@@ -165,7 +160,6 @@ public final class Settings {
     /** Block-by-block zones (Shift + quick key, merge): every block must touch the others. Off: gaps allowed. */
     public static boolean wpBlocksLinked = true;
 
-    // Pings
     public static boolean pingEnabled = true;
     /** Pings from other Paranoia players: 0 everyone nearby, 1 friends only, 2 nobody. */
     public static int pingFrom = 0;
@@ -177,31 +171,27 @@ public final class Settings {
     /** Boost : niveau (0 léger, 1 fort, 2 extrême), activation auto sous un seuil de FPS. */
     public static int boostLevel = 1;
     public static boolean boostAuto = false;
-    public static int boostThreshold = 60;       // FPS sous lesquels le Boost auto s'active (après 8 s)
-    // Rendu : upscaling
-    public static int upscaler = 0;          // 0 = désactivé, 1 = FSR 1.0
-    public static int fsrQuality = 1;        // index dans Upscaler.QUALITIES
-    public static float fsrSharpness = 0.8f; // 0 .. 1
+    public static int boostThreshold = 60;
+    public static int upscaler = 0;
+    public static int fsrQuality = 1;
+    public static float fsrSharpness = 0.8f;
     /** Windows : préférence « GPU hautes performances » pour le Java du jeu (voir JvmTuning). */
     public static boolean dedicatedGpu = false;
     /** Plein écran fenêtré sans bordure (F11 bascule ce mode au lieu du plein écran exclusif). */
     public static boolean borderless = false;
 
-    // Nametag
     public static boolean nametagEnabled = true;
-    public static String nametagColors = "1C1C1C,FFFFFF";   // 1 à 4 couleurs hex
-    public static String nametagMode = "scroll";            // static / scroll / pulse / wave
-    public static float nametagSpeed = 1f;                  // 0.1 .. 5
+    public static String nametagColors = "1C1C1C,FFFFFF";
+    public static String nametagMode = "scroll";
+    public static float nametagSpeed = 1f;
     public static boolean nametagLogo = true;
 
-    // Social
     public static boolean showOthers = true;
     public static boolean showLogos = true;
     /** Badge et couleur des boosters / rôles du serveur Discord Paranoia. */
     public static boolean showDiscordRanks = true;
     public static String apiUrl = "";
 
-    // Amis
     public static boolean friendNotify = true;
     public static boolean friendStar = true;
     public static boolean shareServer = true;

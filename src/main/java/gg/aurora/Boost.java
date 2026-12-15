@@ -48,7 +48,6 @@ public final class Boost {
     /** Réglages du niveau ; chaque niveau reprend le précédent et va plus loin. */
     private static List<Entry> targets(Options o, int level) {
         List<Entry> e = new ArrayList<>();
-        // léger : gratuit visuellement ou presque, gros gain
         e.add(new Entry("enableVsync", o.enableVsync(), false));
         e.add(new Entry("framerateLimit", o.framerateLimit(), 260));
         e.add(new Entry("inactivityFpsLimit", o.inactivityFpsLimit(), InactivityFpsLimit.AFK));
@@ -57,10 +56,8 @@ public final class Boost {
         e.add(new Entry("menuBackgroundBlurriness", o.menuBackgroundBlurriness(), 0));
         e.add(new Entry("chunkSectionFadeInTime", o.chunkSectionFadeInTime(), 0.0));
         e.add(new Entry("biomeBlendRadius", o.biomeBlendRadius(), level >= 1 ? 0 : 1));
-        // transparence améliorée (ex-« Fabulous ») : passes plein écran en plus, coûteuse partout
         e.add(new Entry("improvedTransparency", o.improvedTransparency(), false));
         if (level >= 1) {
-            // fort : moins de géométrie et d'entités
             e.add(new Entry("renderDistance", o.renderDistance(), Math.min(o.renderDistance().get(), 8)));
             e.add(new Entry("simulationDistance", o.simulationDistance(), Math.min(o.simulationDistance().get(), 6)));
             e.add(new Entry("entityDistanceScaling", o.entityDistanceScaling(), 0.75));
@@ -69,24 +66,19 @@ public final class Boost {
             e.add(new Entry("particles", o.particles(), ParticleStatus.DECREASED));
             e.add(new Entry("prioritizeChunkUpdates", o.prioritizeChunkUpdates(), PrioritizeChunkUpdates.NONE));
             e.add(new Entry("vignette", o.vignette(), false));
-            // pluie et neige : moins de colonnes de particules autour du joueur (3 à 10, 10 par défaut)
             e.add(new Entry("weatherRadius", o.weatherRadius(), Math.min(o.weatherRadius().get(), 5)));
         }
         if (level >= 2) {
-            // extrême : tout pour les FPS
             e.add(new Entry("renderDistance", o.renderDistance(), Math.min(o.renderDistance().get(), 5)));
             e.add(new Entry("simulationDistance", o.simulationDistance(), 5));
             e.add(new Entry("entityDistanceScaling", o.entityDistanceScaling(), 0.5));
             e.add(new Entry("particles", o.particles(), ParticleStatus.MINIMAL));
             e.add(new Entry("weatherRadius", o.weatherRadius(), 3));
         }
-        // garde seulement la dernière valeur de chaque option
         Map<String, Entry> last = new LinkedHashMap<>();
         for (Entry x : e) last.put(x.name(), x);
         return new ArrayList<>(last.values());
     }
-
-    // ---------- profils ----------
 
     public static final String[] PROFILES = {"Quality", "Balanced", "Max perf"};
 
@@ -172,7 +164,6 @@ public final class Boost {
         }
         rebuild |= SodiumBoost.apply(backup);
         ModBoost.apply(backup, level);
-        // étiquette « personnalisé » (les valeurs ne correspondent plus à un préréglage)
         raw(o.graphicsPreset(), GraphicsPreset.CUSTOM);
         appliedLevel = level;
         active = true;
@@ -196,7 +187,6 @@ public final class Boost {
         }
         rebuild |= SodiumBoost.restore(backup);
         ModBoost.restore(backup);
-        // anciennes versions du Boost : mipmaps et filtrage étaient aussi modifiés
         if (backup.get("mipmapLevels") instanceof Integer mip) set((OptionInstance) o.mipmapLevels(), mip);
         if (backup.get("textureFiltering") instanceof TextureFilteringMethod tf) set((OptionInstance) o.textureFiltering(), tf);
         Object preset = backup.get("graphicsPreset");
@@ -238,16 +228,12 @@ public final class Boost {
     }
 
     private static void finish(Minecraft mc, boolean rebuild) {
-        // effets que les rappels auraient faits, une seule fois
         mc.getWindow().updateVsync(mc.options.enableVsync().get());
         if (mc.level != null && rebuild) gg.aurora.Compat.reloadChunks(mc);
-        // le serveur doit connaître la nouvelle distance d'affichage (sinon il envoie encore les chunks lointains)
         if (mc.player != null) mc.options.broadcastOptions();
         mc.options.save();
         Config.save();
     }
-
-    // ---------- gain de FPS et Boost automatique ----------
 
     private static final float[] fpsHistory = new float[8];
     private static int histPos;
@@ -260,13 +246,11 @@ public final class Boost {
         if (now - lastSample < 500) return;
         lastSample = now;
         int fps = mc.getFps();
-        // FPS en jeu seulement : un menu ouvert (flou, limite de FPS des menus) fausserait la mesure
         boolean playing = mc.level != null && mc.screen == null;
         if (!playing) playingSince = 0;
         else if (playingSince == 0) playingSince = now;
         if (playing) fpsHistory[histPos++ % fpsHistory.length] = fps;
         if (measureAt > 0 && (!active || mc.level == null)) measureAt = 0;
-        // mesure après la reconstruction de la carte et 2 s de jeu sans menu
         if (measureAt > 0 && now >= measureAt && playingSince > 0 && now - playingSince >= 2000) {
             measureAt = 0;
             int after = fps;
@@ -274,7 +258,6 @@ public final class Boost {
             gg.aurora.ui.Toasts.push(gg.aurora.ui.Icons.BOLT, "Boost " + LEVELS[appliedLevel],
                     (fpsBefore > 0 ? Math.round(fpsBefore) + " → " : "") + after + " FPS" + (gain > 0 ? " (+" + gain + " %)" : ""), false);
         }
-        // Boost automatique : FPS sous le seuil pendant 8 s en jeu
         if (Settings.boostAuto && !active && mc.level != null && mc.screen == null) {
             if (fps < Settings.boostThreshold) {
                 if (lowSince == 0) lowSince = now;
@@ -299,12 +282,9 @@ public final class Boost {
                 n++;
             }
         }
-        fpsBefore = n > 0 ? sum / n : 0; // pas de mesure en jeu : pas de « avant » inventé
-        // laisse la carte se reconstruire avant de mesurer
+        fpsBefore = n > 0 ? sum / n : 0;
         measureAt = System.currentTimeMillis() + 4500;
     }
-
-    // ---------- sauvegarde de l'état dans la config ----------
 
     static JsonObject write() {
         if (pending != null) return pending;
@@ -342,7 +322,6 @@ public final class Boost {
         backup.clear();
         if (!o.has("backup")) return;
         JsonObject b = o.getAsJsonObject("backup");
-        // le type de chaque valeur est déduit de la valeur actuelle de l'option
         Options opts = Minecraft.getInstance().options;
         Map<String, Object> current = new LinkedHashMap<>();
         if (opts != null) {
@@ -389,7 +368,6 @@ public final class Boost {
                          java.util.function.UnaryOperator<Object> target, String save) {}
 
         private static final T[] TARGETS = {
-                // 1 = agressif (2 normal, 3 prudent, 10 coupé) : moins de sections dessinées
                 new T("vulkanmod", "net.vulkanmod.Initializer", "CONFIG", "advCulling", 1, v -> 1, "write"),
                 new T("vulkanmod", "net.vulkanmod.Initializer", "CONFIG", "textureAnimations", 2, v -> false, "write"),
                 new T("voxy", "me.cortex.voxy.client.config.VoxyConfig", "CONFIG", "sectionRenderDistance", 2,
@@ -427,7 +405,6 @@ public final class Boost {
                         dirty.put(cfg, t.save());
                     }
                 } catch (Throwable ignored) {
-                    // champ absent dans cette version du mod
                 }
             }
             dirty.forEach(ModBoost::save);
@@ -511,7 +488,6 @@ public final class Boost {
                         reload |= t[1].equals("useAdvancedStagingBuffers") || t[1].equals("useBlockFaceCulling");
                     }
                 } catch (Throwable ignored) {
-                    // champ absent dans cette version de Sodium
                 }
             }
             if (changed) save(opts);

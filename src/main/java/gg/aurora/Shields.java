@@ -53,14 +53,13 @@ public final class Shields {
             files.map(f -> f.getFileName().toString()).filter(n -> n.toLowerCase(Locale.ROOT).endsWith(".png")).sorted().forEach(n ->
                     out.add(new Cosmetics.Item(Cosmetics.Type.SHIELD, PREFIX + slug(n), n.substring(0, n.length() - 4), Capes.Rarity.IMPORTED, COLOR, null)));
         } catch (java.io.IOException e) {
-            // no folder yet
         }
         imported = List.copyOf(out);
     }
 
     static String slug(String file) {
         String base = file.replaceAll("(?i)\\.(png|gif|jpe?g)$", "").toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]+", "_");
-        if (base.length() > 14) base = base.substring(0, 14); // the id goes through the profile (24 characters at most)
+        if (base.length() > 14) base = base.substring(0, 14);
         return base.isEmpty() ? "shield" : base;
     }
 
@@ -72,8 +71,6 @@ public final class Shields {
         }
         return null;
     }
-
-    // ------------------------------------------------------------------ textures
 
     private record Loaded(Identifier model, Identifier icon, Anim anim) {}
 
@@ -177,8 +174,6 @@ public final class Shields {
         Minecraft.getInstance().getTextureManager().release(l.model);
         Minecraft.getInstance().getTextureManager().release(l.icon);
     }
-
-    // ------------------------------------------------------------------ import
 
     /** File picker off the render thread, then crop and build. */
     public static void importDialog() {

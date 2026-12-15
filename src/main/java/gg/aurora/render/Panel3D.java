@@ -99,24 +99,21 @@ public final class Panel3D {
                         .build();
             }
             float H = main.height;
-            // rectangle source en coordonnées du tampon (origine en bas à gauche)
             float x0 = x, x1 = x + w, y0 = H - (y + h), y1 = H - y;
             float cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
             float e = easeOutCubic(progress), k = 1 - e;
-            // le panneau arrive de loin, tourné et incliné, puis se pose face à la caméra
             double ry = Math.toRadians(-38 * k), rx = Math.toRadians(16 * k);
             float depth = k * w * 1.5f, slide = k * w * 0.28f, lift = -k * h * 0.12f, f = H * 1.25f;
             float[] dst = new float[8], src = {x0, y0, x1, y0, x1, y1, x0, y1};
             for (int i = 0; i < 4; i++) {
                 float lx = src[i * 2] - cx, ly = src[i * 2 + 1] - cy;
-                // rotation X (inclinaison) puis Y (pivot), plan placé en profondeur
                 double y2 = ly * Math.cos(rx), z2 = ly * Math.sin(rx);
                 double x3 = lx * Math.cos(ry) + z2 * Math.sin(ry), z3 = -lx * Math.sin(ry) + z2 * Math.cos(ry) + depth;
                 double s = f / Math.max(1, f + z3);
                 dst[i * 2] = (float) (cx + slide + x3 * s);
                 dst[i * 2 + 1] = (float) (cy + lift + y2 * s);
             }
-            double[] m = homography(dst, src); // écran -> panneau
+            double[] m = homography(dst, src);
             Matrix4f hinv = new Matrix4f(
                     (float) m[0], (float) m[3], (float) m[6], 0,
                     (float) m[1], (float) m[4], (float) m[7], 0,

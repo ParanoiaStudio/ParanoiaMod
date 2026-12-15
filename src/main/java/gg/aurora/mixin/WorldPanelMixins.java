@@ -49,7 +49,7 @@ public final class WorldPanelMixins {
     }
 
     //? if >=26.2 {
-    /*@Mixin(net.minecraft.client.gui.Gui.class) // 26.2+ : les écrans passent par Gui.setScreen
+    /*@Mixin(net.minecraft.client.gui.Gui.class)
     *///?} else {
     @Mixin(Minecraft.class)
     //?}

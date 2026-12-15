@@ -24,7 +24,7 @@ public final class Bench {
     private Bench() {}
 
     private static final int WARMUP_TICKS = 60;
-    private static int state; // 0 inactif, 1 préchauffage, 2 mesure, 3 préchauffage JFR, 4 JFR
+    private static int state;
     private static int ticks, seconds;
     private static final long[] FRAMES = new long[400_000];
     private static int count;
@@ -62,7 +62,7 @@ public final class Bench {
             stop("Bench annulé : quitte pas le monde pendant la mesure");
             return;
         }
-        mc.getFramerateLimitTracker().onInputReceived(); // pas de limite AFK pendant la mesure
+        mc.getFramerateLimitTracker().onInputReceived();
         ticks++;
         switch (state) {
             case 1 -> {
@@ -97,7 +97,6 @@ public final class Bench {
                     state = 4;
                     ticks = 0;
                     if (rec != null) {
-                        // on jette le démarrage du profileur (instrumentation) : seule la suite compte
                         try {
                             rec.stop();
                             rec.close();

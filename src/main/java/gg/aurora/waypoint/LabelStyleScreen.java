@@ -116,7 +116,6 @@ public class LabelStyleScreen extends SubScreen {
     protected void renderPage(GuiGraphics g, int mx, int my, float a) {
         Draw.text(g, "Label styles", wx + 8 + Draw.width("Back", 1f) + 36, wy + 11, 1.05f, Draw.withAlpha(Theme.TEXT, a));
         Draw.rrect(g, wx + 8, wy + 28, ww - 16, 0.6f, 0.3f, Draw.withAlpha(0xFFFFFF, 0.07f * a));
-        // left: the styles, in the order they show in the style menu
         float sx = wx + 10, sy = wy + 36;
         List<LabelStyles.Style> all = LabelStyles.all();
         for (int i = 0; i < all.size(); i++) {
@@ -128,7 +127,7 @@ public class LabelStyleScreen extends SubScreen {
             String n = s.name.isEmpty() ? "Untitled" : s.name;
             while (n.length() > 1 && Draw.width(n, 0.85f) > SIDE_W - (on ? 30 : 12)) n = n.substring(0, n.length() - 2) + "…";
             Draw.text(g, n, sx + 6, y + 5, 0.85f, Draw.withAlpha(on ? Theme.TEXT : Theme.TEXT_DIM, a));
-            if (on) { // reorder: up / down
+            if (on) {
                 Draw.icon(g, Icons.CARET_DOWN, sx + SIDE_W - 9, y + ROW_H / 2, 7, Draw.withAlpha(Theme.TEXT_DIM, a));
                 g.pose().pushMatrix();
                 g.pose().translate(sx + SIDE_W - 20, y + ROW_H / 2);
@@ -151,7 +150,6 @@ public class LabelStyleScreen extends SubScreen {
                     cx + cw / 2, cy + 13, 0.72f, Draw.withAlpha(Theme.TEXT_MUTED, a));
             return;
         }
-        // live preview: up close, aimed at, not aimed at
         float ph = 84, py = wy + 36;
         Draw.rrect(g, cx, py, cw, ph, 6, Draw.withAlpha(0x2A3340, 0.95f * a));
         Draw.rrect(g, cx, py + ph * 0.74f, cw, ph * 0.26f, 6, Draw.withAlpha(0x3B4A33, 0.9f * a));
@@ -176,7 +174,7 @@ public class LabelStyleScreen extends SubScreen {
             float y = sy + i * (ROW_H + 2);
             if (!inside(mx, my, sx, y, SIDE_W, ROW_H)) continue;
             LabelStyles.Style s = all.get(i);
-            if (s == current && mx >= sx + SIDE_W - 26) { // reorder arrows of the selected row
+            if (s == current && mx >= sx + SIDE_W - 26) {
                 int to = mx < sx + SIDE_W - 14 ? i - 1 : i + 1;
                 if (to >= 0 && to < all.size()) {
                     all.remove(i);

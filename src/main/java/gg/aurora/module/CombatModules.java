@@ -27,8 +27,6 @@ import java.util.Locale;
 public final class CombatModules {
     private CombatModules() {}
 
-    // ===================================================================== PvP
-
     public static final Module SHIELD_SIZE = Modules.register(new Module("shield_size", "Shield Size", Category.PVP, Icons.SHIELD, false))
             .withSettings(() -> List.of(
                     new Rows.Slider("Size", "Shield in off hand", 0.3, 1.2, 0.05, () -> CombatModules.SHIELD_SIZE.opt("scale", 0.6),
@@ -59,8 +57,6 @@ public final class CombatModules {
                     new Rows.Slider("Intensity", "Body and every armor piece", 0.1, 1, 0.05, CombatModules::hitStrength,
                             v -> CombatModules.HIT_COLOR.set("strength", v), v -> Math.round(v * 100) + " %")));
 
-    // ===================================================================== Visuals
-
     public static final Module DETAIL = Modules.register(new Module("adaptive_detail", "Adaptive Detail", Category.VISUALS, Icons.EYE, false))
             .withSettings(() -> List.of(
                     new Rows.Info("Principle", "Far = less detail · near / zoom = more"),
@@ -83,8 +79,6 @@ public final class CombatModules {
                             v -> CombatModules.FILTERS.set("vignette", v), v -> Math.round(v * 100) + " %"),
                     new Rows.Slider("Sharpness", null, 0, 1, 0.1, () -> CombatModules.FILTERS.opt("sharpen", 0.2),
                             v -> CombatModules.FILTERS.set("sharpen", v), v -> Math.round(v * 100) + " %")));
-
-    // ===================================================================== Adaptive Detail
 
     /** Force le chargement (enregistrement des modules avant la lecture de la config). */
     public static void init() {}
@@ -118,8 +112,6 @@ public final class CombatModules {
         return distSq <= d * d;
     }
 
-    // ===================================================================== Hit Color
-
     private static int appliedHit = 0xB2FF0000;
 
     /** Share of the hit color in the final pixel (the overlay texture stores the inverse as its alpha). */
@@ -151,8 +143,6 @@ public final class CombatModules {
         }
     }
 
-    // ===================================================================== Hitboxes
-
     public static void renderHitboxes(PoseStack pose, MultiBufferSource consumers, Vec3 cam, float pt) {
         Minecraft mc = Minecraft.getInstance();
         if (!HITBOXES.enabled || consumers == null || mc.level == null || mc.player == null) return;
@@ -168,7 +158,7 @@ public final class CombatModules {
             if (e == mc.player && mc.options.getCameraType().isFirstPerson()) continue;
             boolean ok = e instanceof Player ? players : e instanceof ItemEntity ? items : e instanceof LivingEntity && mobs;
             if (!ok || e.isInvisible() || e.distanceToSqr(cam) > max * max) continue;
-            if (!gg.aurora.render.FxCull.visible(e, cam, 2)) continue; // off screen: nothing to draw
+            if (!gg.aurora.render.FxCull.visible(e, cam, 2)) continue;
             double ix = Mathx(e.xo, e.getX(), pt) - e.getX(), iy = Mathx(e.yo, e.getY(), pt) - e.getY(), iz = Mathx(e.zo, e.getZ(), pt) - e.getZ();
             AABB b = e.getBoundingBox().move(ix - cam.x, iy - cam.y, iz - cam.z);
             int col = e == target ? tc : base;

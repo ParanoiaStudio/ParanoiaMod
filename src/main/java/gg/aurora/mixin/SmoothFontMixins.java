@@ -24,7 +24,6 @@ import java.util.function.Supplier;
 public final class SmoothFontMixins {
     private SmoothFontMixins() {}
 
-    // descripteurs complets : sans eux, le remappage vers les noms intermediary échoue dans le jar distribué
     //? if >=26.3 {
     /*static final String CLAMP = "Lcom/mojang/blaze3d/systems/SamplerCache;getClampToEdge(Lcom/mojang/renderpearl/api/textures/FilterMode;)Lcom/mojang/renderpearl/api/textures/GpuSampler;";
     *///?} else {

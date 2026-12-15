@@ -47,7 +47,7 @@ public final class AbTest {
     public static void frame() {
         if (!running) return;
         long now = System.nanoTime();
-        if (last != 0 && frameInWindow >= SKIP) { // les premières images après bascule sont jetées
+        if (last != 0 && frameInWindow >= SKIP) {
             long d = now - last;
             if (counts[current] < frames[current].length) frames[current][counts[current]++] = d;
             acc += d;

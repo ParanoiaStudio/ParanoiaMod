@@ -24,13 +24,11 @@ public final class Theme {
 
     public static final String NAME = "Paranoia";
 
-    // surfaces : noir, puis paliers de gris neutres (aucune teinte, comme le launcher)
     public static final int BG = 0x000000;
     public static final int PANEL = 0x111111;
     public static final int TILE = 0x171717;
     public static final int ROW = 0x1C1C1C;
     public static final int ROW_HOVER = 0x272727;
-    // texte : blanc, puis gris lisibles sur ROW (>= 4.5:1 pour TEXT_MUTED)
     public static final int TEXT = 0xFFFFFF;
     public static final int TEXT_DIM = 0xA6A6A6;
     public static final int TEXT_MUTED = 0x8C8C8C;
@@ -43,7 +41,6 @@ public final class Theme {
     /** Texte ou icône posé sur un aplat de cette couleur : noir sur les teintes claires, blanc sinon (contraste AA). */
     public static int on(int rgb) {
         double l = 0.2126 * lin(rgb >> 16 & 255) + 0.7152 * lin(rgb >> 8 & 255) + 0.0722 * lin(rgb & 255);
-        // point de bascule où le noir et le blanc offrent le même contraste
         return l > 0.179 ? 0x000000 : 0xFFFFFF;
     }
 

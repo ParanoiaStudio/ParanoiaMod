@@ -28,7 +28,6 @@ public final class NameStyler {
 
     /** Glyphe du logo (police aurora:logo) suivi d'une espace. */
     public static MutableComponent logo() {
-        // l'espace doit rester dans la police normale : un enfant hérite sinon de la police du logo
         return Component.empty()
                 .append(Component.literal("\uE000").withStyle(Style.EMPTY.withFont(LOGO_FONT).withColor(0xFFFFFF)))
                 .append(Component.literal(" "));
@@ -80,7 +79,6 @@ public final class NameStyler {
                 out.append(original);
                 return out;
             }
-            // no gradient of their own: the name takes the color of their Discord rank
             boolean[] found = {false};
             original.visit((st, text) -> {
                 int i = found[0] ? -1 : text.indexOf(name);
@@ -110,7 +108,7 @@ public final class NameStyler {
             }
             return Optional.empty();
         }, Style.EMPTY);
-        if (!done[0]) return original; // pseudo introuvable (nom modifié par le serveur) : on ne touche à rien
+        if (!done[0]) return original;
         return out;
     }
 

@@ -18,7 +18,6 @@ public final class ChatSessionMixins {
 
     @Mixin(ClientPacketListener.class)
     public static class Login {
-        // fin de handleLogin = exécution sur le thread de rendu (le passage réseau ressort avant, par exception)
         @Inject(method = "handleLogin", at = @At("TAIL"))
         private void aurora$join(ClientboundLoginPacket packet, CallbackInfo ci) {
             ChatHistory.onJoin();

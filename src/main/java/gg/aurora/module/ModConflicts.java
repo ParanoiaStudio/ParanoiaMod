@@ -43,7 +43,7 @@ public final class ModConflicts {
             if (m == null) continue;
             if (found == null) {
                 m.conflict = null;
-                done.remove(r.moduleId()); // mod retiré : on pourra re-signaler s'il revient
+                done.remove(r.moduleId());
                 continue;
             }
             m.conflict = r.label();

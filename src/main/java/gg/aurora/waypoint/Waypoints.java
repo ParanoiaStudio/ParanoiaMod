@@ -48,8 +48,6 @@ public final class Waypoints {
         return mc.player.blockPosition().below();
     }
 
-    // ===================================================================== création
-
     private static final int[] PALETTE = {0xFFFFFF, 0xE8473E, 0xFF9A2E, 0xFFD43A, 0x34C759, 0x3AB7F0, 0x6B5CFF, 0xFF5FB0};
 
     /** Nouveau waypoint pré-rempli : bloc visé (ou position du joueur), réglages par défaut. */
@@ -87,8 +85,6 @@ public final class Waypoints {
         }
     }
 
-    // ===================================================================== tick
-
     public static void tick(Minecraft mc) {
         Pings.tick(mc);
         String k = WaypointStore.currentKey(mc);
@@ -106,7 +102,6 @@ public final class Waypoints {
         while (openKey.consumeClick()) if (mc.screen == null) mc.setScreen(new WaypointsScreen(null, null));
         while (addKey.consumeClick()) if (mc.screen == null && mc.player != null) mc.setScreen(new WaypointsScreen(null, create(mc)));
         while (zoneKey.consumeClick()) if (mc.screen == null && mc.player != null) ZoneEditor.zoneKeyPressed(mc);
-        // Entrée = même effet que la touche zone, Retour arrière = annule le dernier coin (fronts montants)
         boolean enter = mc.screen == null && (InputConstants.isKeyDown(mc.getWindow(), GLFW.GLFW_KEY_ENTER)
                 || InputConstants.isKeyDown(mc.getWindow(), GLFW.GLFW_KEY_KP_ENTER));
         boolean back = mc.screen == null && InputConstants.isKeyDown(mc.getWindow(), GLFW.GLFW_KEY_BACKSPACE);
@@ -151,7 +146,6 @@ public final class Waypoints {
             WaypointStore.save();
         }
         wasDead = dead;
-        // waypoint de mort atteint : retiré
         if (!dead && mc.level.getGameTime() % 10 == 0) {
             String dim = mc.level.dimension().identifier().toString();
             boolean removed = WaypointStore.LIST.removeIf(w -> w.temp && w.dim.equals(dim)
@@ -159,8 +153,6 @@ public final class Waypoints {
             if (removed) WaypointStore.save();
         }
     }
-
-    // ===================================================================== touche rapide
 
     /** Quick key: tap = waypoint on the block under you (sneak: the aimed block), tap it again to remove it; hold and move = clump. */
     static boolean quickDown, quickPainting;
@@ -181,10 +173,8 @@ public final class Waypoints {
 
     private static void quick(Minecraft mc) {
         while (quickKey.consumeClick()) {
-            // state is read from isDown below: clicks are only drained
         }
         if (mc.screen != null || mc.player == null || mc.level == null) {
-            // a screen opened mid-press (chat, menu, Enter on the clump): the release must not create anything
             if (quickPainting) ZoneEditor.cancelBlocks();
             quickDown = quickPainting = quickBlocks = false;
             ZoneEditor.paintAdd = null;
@@ -195,8 +185,7 @@ public final class Waypoints {
             quickDown = true;
             quickPainting = false;
             quickFirst = null;
-            if (ZoneEditor.zonePicking) return; // a corner zone is running: its own keys apply
-            // a zone being reselected block by block ("Reselect"): add / remove the aimed block, hold to paint
+            if (ZoneEditor.zonePicking) return;
             quickBlocks = ZoneEditor.blockPicking;
             if (quickBlocks) ZoneEditor.blockKeyPressed(mc);
             else quickFirst = quickTarget(mc);
@@ -210,7 +199,6 @@ public final class Waypoints {
             if (quickFirst == null) return;
             BlockPos t = quickTarget(mc);
             if (!quickPainting && !t.equals(quickFirst) && !ZoneEditor.blockPicking && !ZoneEditor.zonePicking) {
-                // the aim moved while held (Shift: aimed blocks, else the blocks under you): paint a clump
                 ZoneEditor.cancelBlocks();
                 ZoneEditor.blockPicking = true;
                 ZoneEditor.PICKED.add(quickFirst.asLong());
@@ -235,7 +223,7 @@ public final class Waypoints {
             return;
         }
         quickPainting = false;
-        if (!ZoneEditor.blockPicking) return; // cancelled with Esc while painting
+        if (!ZoneEditor.blockPicking) return;
         if (ZoneEditor.PICKED.size() <= 1) {
             ZoneEditor.cancelBlocks();
             quickToggle(mc, quickFirst);

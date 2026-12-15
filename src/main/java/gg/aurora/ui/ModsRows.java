@@ -79,18 +79,15 @@ final class ModsRows {
     static void listBase(Rows.Row r, GuiGraphics g, float x, float y, float w, float a) {
         float e = r.hover.value;
         if (e > 0.01f) Draw.rrect(g, x, y, w, r.height(), 6, Draw.withAlpha(Theme.ROW_HOVER, 0.75f * e * a));
-        // liste à plat, comme les réglages : un filet sous chaque ligne
         Draw.rect(g, x + 6, y + r.height() - 0.6f, w - 12, 0.6f, Draw.withAlpha(0xFFFFFF, 0.06f * a));
     }
-
-    // ================================================================ badges
 
     /**
      * Whether a store mod starts without a restart, as a small pill ending at {@code right}. Returns its width (0 when
      * there is nothing to say).
      */
     static float badge(GuiGraphics g, Hit h, float right, float y, float a, boolean compact) {
-        if (h.installed()) return 0; // its button already says « Installed »
+        if (h.installed()) return 0;
         String l;
         int col;
         String icon = null;
@@ -199,12 +196,10 @@ final class ModsRows {
                 rx = bx;
                 boolean rh = hov && !busy() && Rows.inside(mx, my, rx, y + 5.5f, 15, 15);
                 if (rh) h.pointer();
-                // remove: only shows on hover, the row stays calm otherwise
                 float hvv = hover.value;
                 if (rh) Draw.rrect(g, rx, y + 5.5f, 15, 15, 5, Draw.withAlpha(Draw.lerpColor(Theme.TILE, RED, 0.4f), 0.95f * a));
                 Draw.icon(g, Icons.TRASH, rx + 7.5f, y + 13, 7.5f, Draw.withAlpha(rh ? 0xFFFFFF : Theme.TEXT_DIM, (busy() ? 0.4f : 1f) * hvv * a));
                 bx -= 4;
-                // settings: always visible when the mod has a screen
                 hasSettings = ModConfigs.has(i.modId) && i.loaded;
                 if (hasSettings) {
                     bx -= 15;

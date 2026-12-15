@@ -21,12 +21,11 @@ public final class Spring {
     }
 
     public void update(float dt) {
-        if (dt >= 1f || !gg.aurora.Settings.anim()) { // animations désactivées : saut direct
+        if (dt >= 1f || !gg.aurora.Settings.anim()) {
             value = target;
             velocity = 0;
             return;
         }
-        // sous-pas fixes pour rester stable même à bas FPS
         float remaining = Math.min(dt, 0.1f);
         float c = 2f * damping * (float) Math.sqrt(stiffness);
         while (remaining > 0) {

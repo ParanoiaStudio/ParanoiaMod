@@ -83,8 +83,6 @@ public final class Friends {
     public static volatile String status = "Connecting…";
     public static volatile boolean connected;
 
-    // ======================================================== lecture
-
     /** Dev : liste d'amis factice pour les captures (-Daurora.devfriends=true). */
     public static void debugFake(List<Friend> list, UUID unreadFrom, int unread) {
         friends = list;
@@ -118,7 +116,6 @@ public final class Friends {
                     var res = mc.services().sessionService().fetchProfile(id, false);
                     if (res != null) SKINS.put(id, mc.getSkinManager().createLookup(res.profile(), false));
                 } catch (RuntimeException ignored) {
-                    // no head for this friend: the letter stays
                 }
             });
         }
@@ -152,8 +149,6 @@ public final class Friends {
         for (int v : UNREAD.values()) n += v;
         return n;
     }
-
-    // ======================================================== réseau
 
     private static String base() {
         String u = Settings.apiUrl.trim();
@@ -220,7 +215,6 @@ public final class Friends {
         if (!dev.isEmpty()) {
             String[] p = dev.split(":");
             String key = p[0];
-            // -Daurora.devauth=uuid:name -Daurora.devauthfile=<.dev.vars> : la clé est lue dans le fichier, jamais sur la ligne de commande
             String file = System.getProperty("aurora.devauthfile", "");
             if (p.length == 2 && !file.isEmpty()) {
                 for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of(file))) {
@@ -272,8 +266,6 @@ public final class Friends {
         return d.has("name") && d.get("name").isJsonPrimitive() ? d.get("name").getAsString() : "";
     }
 
-    // ======================================================== Discord
-
     public static volatile String discordStatus = "";
 
     /** Ouvre la page d'autorisation Discord dans le navigateur ; le serveur lie le compte au retour. */
@@ -323,8 +315,6 @@ public final class Friends {
         });
     }
 
-    // ======================================================== état en direct (écrit)
-
     /** Publie mon état : en train d'écrire ou non. */
     public static void sendLive(boolean typing) {
         if (Settings.socialToken.isEmpty()) return;
@@ -334,7 +324,6 @@ public final class Friends {
             try {
                 http("POST", "/v2/live", b);
             } catch (Exception ignored) {
-                // pas grave : l'état est éphémère
             }
         });
     }
@@ -349,7 +338,6 @@ public final class Friends {
             try {
                 http("POST", "/v2/live", b);
             } catch (Exception ignored) {
-                // ephemeral: a lost ping is fine
             }
         });
     }
@@ -428,12 +416,11 @@ public final class Friends {
             }
             offlineMessages.clear();
         }
-        // the full sync is heavy: new messages come through a small dedicated request
-        int fast = mc.screen instanceof gg.aurora.ui.FriendsScreen ? 30 : 80; // 1.5 s in the chat, 4 s in game
+        int fast = mc.screen instanceof gg.aurora.ui.FriendsScreen ? 30 : 80;
         if (ticks % fast == 0) inbox();
         String server = currentServer(mc);
         boolean serverChanged = !server.equals(lastServer);
-        int every = System.getProperty("aurora.devauth") != null ? 40 : 200; // 10 s (2 s en test)
+        int every = System.getProperty("aurora.devauth") != null ? 40 : 200;
         if (!serverChanged && ticks % every != 0 && ticks != 40) return;
         lastServer = server;
         sync(serverChanged || syncCount % 6 == 0);
@@ -619,7 +606,6 @@ public final class Friends {
         boolean first = firstSync;
         firstSync = false;
         long seen = Math.max(sharedSeen(), parseLong(Settings.socialLastMessage));
-        // Nouvelle instance sans repère : l'historique déjà reçu n'est pas « non lu ».
         if (seen == 0) seen = lastMessageId;
         if (lastMessageId > parseLong(Settings.socialLastMessage)) {
             Settings.socialLastMessage = String.valueOf(lastMessageId);
@@ -627,7 +613,6 @@ public final class Friends {
         }
         if (lastMessageId > sharedSeen()) writeSharedSeen(lastMessageId);
         if (first) {
-            // demandes et messages reçus hors ligne : annoncés dès que le joueur est en jeu
             loginNotice = !in.isEmpty();
             offlineMessages.clear();
             synchronized (Friends.class) {
@@ -659,7 +644,6 @@ public final class Friends {
         }
         if (Settings.notifyMessages) {
             for (Message m : fresh) {
-                // conversation déjà ouverte à l'écran : le message s'affiche là, pas de notification
                 if (watching(m.friend())) continue;
                 Friend f = get(m.friend());
                 Toasts.push(Icons.LIST, f == null ? "Message" : f.name(),
@@ -716,8 +700,6 @@ public final class Friends {
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui != null && mc.player != null) mc.gui.getChat().addMessage(c);
     }
-
-    // ======================================================== actions
 
     private static void action(String path, JsonObject body, Consumer<String> done) {
         EXEC.execute(() -> {
@@ -815,7 +797,6 @@ public final class Friends {
         return String.format(Locale.ROOT, "%tH:%<tM", ms);
     }
 
-    // l'ancienne liste locale n'est plus utilisée (tout est sur le serveur)
     static JsonArray write() {
         return new JsonArray();
     }

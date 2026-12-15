@@ -10,7 +10,6 @@ import org.spongepowered.asm.mixin.injection.At;
 /** Heure fixe et météo forcées, uniquement pour le monde affiché côté client. */
 @Mixin(Level.class)
 public class LevelMixin {
-    // appelés plusieurs fois par image (ciel, brouillard, pluie) : ModifyReturnValue, sans allocation
     @ModifyReturnValue(method = "getDayTime", at = @At("RETURN"))
     private long aurora$time(long original) {
         if (!((Object) this instanceof ClientLevel)) return original;

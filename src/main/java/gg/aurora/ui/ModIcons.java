@@ -49,7 +49,6 @@ public final class ModIcons {
     private static final long MAX_PICTURE = 8L << 20;
 
     static {
-        // Fabric's class loader hides the jar's ServiceLoader file from ImageIO: register the WebP reader by hand
         try {
             javax.imageio.spi.IIORegistry.getDefaultInstance().registerServiceProvider(new com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi());
         } catch (Throwable t) {
@@ -106,14 +105,13 @@ public final class ModIcons {
     private static Icon get(String key, Source src, int maxPx) {
         Icon i = CACHE.get(key);
         if (i != null) return i;
-        CACHE.put(key, NONE); // en cours : l'initiale en attendant
+        CACHE.put(key, NONE);
         LOAD.execute(() -> {
             try {
                 byte[] data = src.bytes();
                 if (data == null || data.length < 8) return;
                 NativeImage read = decode(data, maxPx);
                 if (read == null) return;
-                // pixel art (32 px or less) stays sharp; anything bigger is shrunk on the CPU then sampled smoothly
                 boolean smooth = Math.max(read.getWidth(), read.getHeight()) > 32;
                 NativeImage img = smooth ? shrink(read, maxPx) : read;
                 Identifier id = Identifier.fromNamespaceAndPath("aurora", "modicon/" + Integer.toHexString(key.hashCode()));
@@ -128,7 +126,6 @@ public final class ModIcons {
                     CACHE.put(key, new Icon(id, img.getWidth(), img.getHeight()));
                 });
             } catch (Exception ignored) {
-                // icône illisible : l'initiale reste
             }
         });
         return NONE;
@@ -169,7 +166,6 @@ public final class ModIcons {
                         int c = src.getPixel(x * f + dx, y * f + dy);
                         int al = c >>> 24;
                         sa += al;
-                        // premultiplied, so transparent edges don't darken
                         sr += (long) (c >> 16 & 255) * al;
                         sg += (long) (c >> 8 & 255) * al;
                         sb += (long) (c & 255) * al;
@@ -208,7 +204,6 @@ public final class ModIcons {
                 if (icon == null) return null;
                 if (icon.isJsonPrimitive()) path = icon.getAsString();
                 else {
-                    // plusieurs tailles : la plus proche de 64
                     path = null;
                     int best = Integer.MAX_VALUE;
                     for (var e : icon.getAsJsonObject().entrySet()) {
@@ -242,7 +237,6 @@ public final class ModIcons {
             Draw.image(g, icon.id(), x, y, size, size, icon.w(), icon.h(), 0, 0, icon.w(), icon.h(), Draw.withAlpha(0xFFFFFF, a));
             return;
         }
-        // no icon: a quiet tile with the initial, tinted by the name so the list doesn't look uniform
         int tint = Draw.lerpColor(Theme.ROW_HOVER, java.awt.Color.HSBtoRGB((name == null ? 0 : name.hashCode() & 255) / 255f, 0.35f, 0.75f) & 0xFFFFFF, 0.22f);
         Draw.rrect(g, x, y, size, size, size * 0.28f, Draw.withAlpha(tint, 0.95f * a));
         String l = name == null || name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(Locale.ROOT);

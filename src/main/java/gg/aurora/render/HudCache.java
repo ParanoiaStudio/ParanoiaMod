@@ -65,7 +65,6 @@ public final class HudCache {
             }
         }
         int gw = win.getGuiScaledWidth(), gh = win.getGuiScaledHeight();
-        // image hors écran rangée de bas en haut en OpenGL : on la retourne
         if (FLIP_V) g.blit(RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, TEX, 0, 0, 0, 0, gw, gh, fw, fh, fw, fh);
         else g.blit(RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA, TEX, 0, 0, 0, fh, gw, gh, fw, -fh, fw, fh);
     }
