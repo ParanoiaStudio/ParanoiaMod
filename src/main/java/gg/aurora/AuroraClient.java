@@ -129,7 +129,6 @@ public class AuroraClient implements ClientModInitializer {
             Friends.tick(mc);
             if (!keysChecked) fixUnboundKeys(mc);
             Host.tick(mc);
-            LastPlace.tick(mc);
             gg.aurora.cosmetic.Cosmetics.tick(mc);
             gg.aurora.waypoint.Waypoints.tick(mc);
             DevShots.tick(mc);
