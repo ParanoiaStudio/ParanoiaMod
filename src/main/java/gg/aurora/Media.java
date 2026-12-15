@@ -236,8 +236,7 @@ public final class Media {
         while (c.ends[f] <= t) f++;
         if (f != c.shown) {
             c.shown = f;
-            c.tex.getPixels().copyFrom(c.frames[f]);
-            c.tex.upload();
+            com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().writeToTexture(c.tex.getTexture(), c.frames[f]);
         }
     }
 
