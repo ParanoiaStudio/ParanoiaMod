@@ -44,11 +44,10 @@ public class SkyRendererMixin {
         if (mode <= 0 || mode > gg.aurora.module.WorldModules.AMBIENCES.length - 1 || aurora$skyFailed) return;
         long skyT = gg.aurora.Prof.start();
         var mc = net.minecraft.client.Minecraft.getInstance();
-        var buffers = mc.renderBuffers().bufferSource();
         org.joml.Matrix4fStack mv = com.mojang.blaze3d.systems.RenderSystem.getModelViewStack();
         mv.pushMatrix();
         mv.identity();
-        mv.rotate(new org.joml.Quaternionf(mc.gameRenderer.getMainCamera().rotation()).conjugate());
+        mv.rotate(aurora$rot.set(mc.gameRenderer.getMainCamera().rotation()).conjugate());
         mv.rotateY(WorldModules.skySpin());
         float alpha = WorldModules.ambienceAlpha();
         boolean anim = gg.aurora.Settings.anim();
@@ -58,18 +57,21 @@ public class SkyRendererMixin {
             if (mode == 8) {
                 RenderType user = gg.aurora.render.SkyFx.userType(mc);
                 if (user != null) {
-                    gg.aurora.render.SkyFx.sphereTex(buffers.getBuffer(user), 10f, Math.round(255 * alpha));
-                    buffers.endBatch(user);
+                    var bb = aurora$begin(user);
+                    gg.aurora.render.SkyFx.sphereTex(bb, 10f, Math.round(255 * alpha));
+                    aurora$end(user, bb);
                 }
             } else if (gg.aurora.render.SkyFx.useTexture()) {
                 // pack de shaders : ciel précalculé en texture, dessiné comme un « ciel texturé »
                 RenderType type = gg.aurora.render.SkyFx.texType();
-                gg.aurora.render.SkyFx.sphereTex(buffers.getBuffer(type), 10f, Math.round(255 * alpha));
-                buffers.endBatch(type);
+                var bb = aurora$begin(type);
+                gg.aurora.render.SkyFx.sphereTex(bb, 10f, Math.round(255 * alpha));
+                aurora$end(type, bb);
             } else {
                 RenderType type = gg.aurora.render.SkyFx.type();
-                gg.aurora.render.SkyFx.sphere(buffers.getBuffer(type), 10f, secs, mode, Math.round(255 * alpha));
-                buffers.endBatch(type);
+                var bb = aurora$begin(type);
+                gg.aurora.render.SkyFx.sphere(bb, 10f, secs, mode, Math.round(255 * alpha));
+                aurora$end(type, bb);
             }
         } catch (RuntimeException e) {
             // moteur de rendu incompatible (shader refusé) : ciel vanilla plutôt qu'un crash
@@ -84,6 +86,27 @@ public class SkyRendererMixin {
 
     @Unique
     private static boolean aurora$skyFailed;
+
+    //? if <26.2 {
+    // Tampon à nous : la source de tampons du jeu (enveloppée par ImmediatelyFast) recréait un ensemble
+    // interne à chaque getBuffer du ciel, des centaines de Mo/s sous VulkanMod.
+    @Unique
+    private static com.mojang.blaze3d.vertex.ByteBufferBuilder aurora$skyBytes;
+    @Unique
+    private static final org.joml.Quaternionf aurora$rot = new org.joml.Quaternionf();
+
+    @Unique
+    private static com.mojang.blaze3d.vertex.BufferBuilder aurora$begin(RenderType type) {
+        if (aurora$skyBytes == null) aurora$skyBytes = new com.mojang.blaze3d.vertex.ByteBufferBuilder(type.bufferSize());
+        return new com.mojang.blaze3d.vertex.BufferBuilder(aurora$skyBytes, type.mode(), type.format());
+    }
+
+    @Unique
+    private static void aurora$end(RenderType type, com.mojang.blaze3d.vertex.BufferBuilder bb) {
+        var mesh = bb.build();
+        if (mesh != null) type.draw(mesh);
+    }
+    //?}
 
     @Unique
     private static void aurora$vertex(VertexConsumer vc, float x, float y, float z, float u, float v, int a) {
