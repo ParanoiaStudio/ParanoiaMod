@@ -121,6 +121,8 @@ public final class Settings {
     public static boolean skinMojang = true;
     /** Dernier skin mis sur le compte Minecraft : « nom|modèle|date du fichier », vide = jamais. */
     public static String skinMojangApplied = "";
+    /** Empreinte de sa texture sur textures.minecraft.net (partagée aux joueurs du mod), vide = inconnue. */
+    public static String skinMojangHash = "";
     /** Skins Paranoia des autres joueurs : 0 tous, 1 amis seulement, 2 personne. */
     public static int otherSkins = 0;
     /** Mini skin (familier) : pseudo Minecraft dont on affiche le skin. */

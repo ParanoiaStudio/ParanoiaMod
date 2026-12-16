@@ -33,7 +33,8 @@ import java.util.concurrent.Executors;
 public final class Live {
     private Live() {}
 
-    private record State(boolean typing) {}
+    /** until: the server keeps "typing" 4 s after the last key, pushes or polls refresh it. */
+    private record State(boolean typing, long until) {}
 
     private static final Map<UUID, State> STATES = new ConcurrentHashMap<>();
     private static final ExecutorService EXEC = Executors.newSingleThreadExecutor(r -> {
@@ -66,7 +67,9 @@ public final class Live {
             return;
         }
         long now = System.currentTimeMillis();
-        if (now < nextPoll || polling) return;
+        STATES.values().removeIf(s -> s.until() < now);
+        // pushed by LiveSync while the socket is up
+        if (gg.aurora.nametag.LiveSync.connected() || now < nextPoll || polling) return;
         nextPoll = now + 1500;
         List<UUID> ids = new ArrayList<>();
         for (Player p : mc.level.players()) {
@@ -86,24 +89,32 @@ public final class Live {
                 JsonObject live = o.has("live") ? o.getAsJsonObject("live") : new JsonObject();
                 for (UUID id : ids) {
                     String key = id.toString().replace("-", "");
-                    if (!live.has(key)) {
-                        STATES.remove(id);
-                        continue;
-                    }
-                    JsonObject s = live.getAsJsonObject(key);
-                    boolean typing = s.has("typing") && s.get("typing").getAsBoolean();
-                    STATES.put(id, new State(typing));
-                    if (s.has("ping") && s.get("ping").isJsonObject()) {
-                        JsonObject pg = s.getAsJsonObject("ping");
-                        long at = pg.has("at") ? pg.get("at").getAsLong() : serverNow;
-                        gg.aurora.waypoint.Pings.received(id, pg, Math.max(0, serverNow - at));
-                    }
+                    if (live.get(key) instanceof JsonObject s) apply(id, s, serverNow);
+                    else STATES.remove(id);
                 }
             } catch (Exception ignored) {
             } finally {
                 polling = false;
             }
         });
+    }
+
+    /** State pushed by the server (game thread); same reach as the polling: players within 160 blocks. */
+    public static void received(UUID id, JsonObject s, long serverNow) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
+        Player p = mc.level.getPlayerByUUID(id);
+        if (p == null || p == mc.player || p.distanceToSqr(mc.player) > 160 * 160) return;
+        apply(id, s, serverNow);
+    }
+
+    private static void apply(UUID id, JsonObject s, long serverNow) {
+        if (s.has("typing") && s.get("typing").getAsBoolean()) STATES.put(id, new State(true, System.currentTimeMillis() + 4000));
+        else STATES.remove(id);
+        if (s.get("ping") instanceof JsonObject pg) {
+            long at = pg.has("at") ? pg.get("at").getAsLong() : serverNow;
+            gg.aurora.waypoint.Pings.received(id, pg, Math.max(0, serverNow - at));
+        }
     }
 
     private static final Identifier WHITE = Identifier.fromNamespaceAndPath("aurora", "textures/cosmetic/white.png");

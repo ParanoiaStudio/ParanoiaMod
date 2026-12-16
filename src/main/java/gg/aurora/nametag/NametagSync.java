@@ -91,14 +91,14 @@ public final class NametagSync {
         return profile(id) != null;
     }
 
-    private static String base() {
+    static String base() {
         String u = Settings.apiUrl.trim();
         if (u.isEmpty()) u = DEFAULT_API;
         while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
         return u;
     }
 
-    /** À appeler quand le profil local change : publication 2 s après la dernière modification. */
+    /** À appeler quand le profil local change : publication 300 ms après la dernière modification. */
     public static void markDirty() {
         dirtyAt = System.currentTimeMillis();
     }
@@ -108,11 +108,12 @@ public final class NametagSync {
             startupPublished = true;
             publish();
         }
-        if (dirtyAt > 0 && System.currentTimeMillis() - dirtyAt > 2000) {
+        if (dirtyAt > 0 && System.currentTimeMillis() - dirtyAt > 300) {
             dirtyAt = -1;
             publish();
         }
-        if (++ticks % 40 != 0 || mc.getConnection() == null) return;
+        // pushed live while the socket is up: polling is only the fallback
+        if (LiveSync.connected() || ++ticks % 40 != 0 || mc.getConnection() == null) return;
         long now = System.currentTimeMillis();
         List<UUID> wanted = new ArrayList<>();
         List<UUID> known = new ArrayList<>();
@@ -222,18 +223,7 @@ public final class NametagSync {
                     for (UUID id : ids) {
                         String key = id.toString().replace("-", "");
                         if (since > 0 && (profiles == null || !profiles.has(key))) continue;
-                        Profile p = null;
-                        if (profiles != null && profiles.has(key)) {
-                            JsonObject o = profiles.getAsJsonObject(key);
-                            NametagStyle st = o.has("style") ? NametagStyle.fromJson(o.getAsJsonObject("style")) : null;
-                            String discord = o.has("discord") && o.get("discord").isJsonObject() ? str(o.getAsJsonObject("discord"), "name") : "";
-                            gg.aurora.DiscordRanks.put(id, o.has("discord") && o.get("discord").isJsonObject() ? o.getAsJsonObject("discord") : null);
-                            p = new Profile(st, str(o, "cape"), str(o, "wings"), str(o, "aura"), str(o, "halo"), str(o, "pet"),
-                                    str(o, "shield"), str(o, "trail"), discord, str(o, "back"),
-                                    Mini.from(o.has("mini") && o.get("mini").isJsonObject() ? o.getAsJsonObject("mini") : null),
-                                    str(o, "skin"), str(o, "skinModel"));
-                        }
-                        CACHE.put(id, new Entry(p, now));
+                        store(id, profiles != null && profiles.get(key) instanceof JsonObject o ? o : null, now);
                     }
                 }
             } catch (Exception e) {
@@ -242,6 +232,21 @@ public final class NametagSync {
                 busy.set(false);
             }
         });
+    }
+
+    /** Profil reçu (recherche ou {@link LiveSync}) ; o null = ce joueur n'a pas le mod. */
+    static void store(UUID id, JsonObject o, long now) {
+        Profile p = null;
+        if (o != null) {
+            NametagStyle st = o.has("style") ? NametagStyle.fromJson(o.getAsJsonObject("style")) : null;
+            String discord = o.has("discord") && o.get("discord").isJsonObject() ? str(o.getAsJsonObject("discord"), "name") : "";
+            gg.aurora.DiscordRanks.put(id, o.has("discord") && o.get("discord").isJsonObject() ? o.getAsJsonObject("discord") : null);
+            p = new Profile(st, str(o, "cape"), str(o, "wings"), str(o, "aura"), str(o, "halo"), str(o, "pet"),
+                    str(o, "shield"), str(o, "trail"), discord, str(o, "back"),
+                    Mini.from(o.has("mini") && o.get("mini").isJsonObject() ? o.getAsJsonObject("mini") : null),
+                    str(o, "skin"), str(o, "skinModel"));
+        }
+        CACHE.put(id, new Entry(p, now));
     }
 
     /** Vide le cache (changement de serveur, d'URL…). */
