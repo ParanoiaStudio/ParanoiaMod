@@ -413,13 +413,13 @@ public final class Media {
             if (REMOTE.size() > 256) return null;
             c = new RemoteCape();
             REMOTE.put(key, c);
-            downloadShield(owner, key, c);
+            downloadShield(owner, code.substring(2), key, c);
             return null;
         }
         if (c.failed) {
             if (System.currentTimeMillis() > c.retryAt) {
                 c.failed = false;
-                downloadShield(owner, key, c);
+                downloadShield(owner, code.substring(2), key, c);
             }
             return null;
         }
@@ -428,13 +428,15 @@ public final class Media {
         return c.id;
     }
 
-    private static void downloadShield(UUID owner, String key, RemoteCape c) {
+    /** The exact shield the profile names (hash), never "the current one", which may be another or a late KV copy. */
+    private static void downloadShield(UUID owner, String hash, String key, RemoteCape c) {
         EXEC.execute(() -> {
             try {
                 String raw = owner.toString().replace("-", "");
-                HttpResponse<byte[]> r = HTTP.send(req("/v2/shield/" + raw).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+                HttpResponse<byte[]> r = HTTP.send(req("/v2/shield/" + raw + "?h=" + hash).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
                 byte[] b = r.body();
                 if (r.statusCode() != 200 || b.length > SHIELD_MAX || b.length < 8) throw new java.io.IOException("status " + r.statusCode());
+                if (!hash.equals(r.headers().firstValue("x-shield-hash").orElse(""))) throw new java.io.IOException("not this shield yet");
                 CapeImport.Frames face;
                 if (b[0] == 'G' && b[1] == 'I' && b[2] == 'F') {
                     face = CapeImport.decodeGif(b);
@@ -462,8 +464,9 @@ public final class Media {
                     show(raw, key, c, first, frames, ends);
                 }
             } catch (Exception e) {
+                c.tries++;
+                c.retryAt = System.currentTimeMillis() + Math.min(60_000, 3_000L << Math.min(5, c.tries - 1));
                 c.failed = true;
-                c.retryAt = System.currentTimeMillis() + 120_000;
             }
         });
     }
@@ -480,6 +483,8 @@ public final class Media {
      */
     public static String sharedSkinCode() {
         if (Settings.skin.isEmpty() || !Settings.shareSkin) return "";
+        // already on the Mojang account: share its texture, immutable on textures.minecraft.net
+        if (Settings.skinMojang && Skins.onAccount() && !Settings.skinMojangHash.isEmpty()) return lastSharedSkin = "m_" + Settings.skinMojangHash;
         Path file = Skins.file(Settings.skin);
         if (file == null) return "";
         long stamp;
@@ -525,7 +530,7 @@ public final class Media {
     private record Shown(String code, String key) {}
 
     private static final Map<UUID, Shown> SKIN_OF = new ConcurrentHashMap<>();
-    private static final java.util.regex.Pattern SKIN_CODE = java.util.regex.Pattern.compile("u_[0-9a-f]{16,64}");
+    private static final java.util.regex.Pattern SKIN_CODE = java.util.regex.Pattern.compile("u_[0-9a-f]{16,64}|m_[0-9a-f]{32,64}");
 
     /**
      * Skin Paranoia d'un autre joueur (code « u_… » de son profil), ou null (réglage, téléchargement en cours,
@@ -547,13 +552,13 @@ public final class Media {
             if (old != null && !old.key().equals(key)) forget(old.key());
             c = new RemoteCape();
             REMOTE.put(key, c);
-            downloadSkin(owner, code.substring(2), key, c);
+            downloadSkin(owner, code, key, c);
             return null;
         }
         if (c.failed) {
             if (System.currentTimeMillis() > c.retryAt) {
                 c.failed = false;
-                downloadSkin(owner, code.substring(2), key, c);
+                downloadSkin(owner, code, key, c);
             }
             return null;
         }
@@ -571,17 +576,23 @@ public final class Media {
     }
 
     /**
-     * Le skin exact que le profil annonce (empreinte hash), jamais « le skin actuel » : juste après un changement,
-     * le serveur peut encore donner l'ancien, qui serait sinon gardé sous le nouveau code. Sinon, nouvel essai
-     * 3 s plus tard, puis de plus en plus espacé (1 min au plus).
+     * Le skin exact que le profil annonce, jamais « le skin actuel » : m_ = texture du compte Mojang (adresse
+     * immuable sur textures.minecraft.net, comme Essential), u_ = fichier du serveur Paranoia par empreinte. Sinon,
+     * nouvel essai 3 s plus tard, puis de plus en plus espacé (1 min au plus).
      */
-    private static void downloadSkin(UUID owner, String hash, String key, RemoteCape c) {
+    private static void downloadSkin(UUID owner, String code, String key, RemoteCape c) {
         EXEC.execute(() -> {
             try {
                 String raw = owner.toString().replace("-", "");
-                HttpResponse<byte[]> r = HTTP.send(req("/v2/skin/" + raw + "?h=" + hash).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+                boolean mojang = code.startsWith("m_");
+                String hash = code.substring(2);
+                // Mojang's CDN gets no Paranoia session token
+                HttpRequest rq = mojang
+                        ? HttpRequest.newBuilder(URI.create("https://textures.minecraft.net/texture/" + hash)).timeout(Duration.ofSeconds(30)).GET().build()
+                        : req("/v2/skin/" + raw + "?h=" + hash).GET().build();
+                HttpResponse<byte[]> r = HTTP.send(rq, HttpResponse.BodyHandlers.ofByteArray());
                 if (r.statusCode() != 200 || r.body().length > SKIN_MAX) throw new java.io.IOException("status " + r.statusCode());
-                if (!hash.equals(r.headers().firstValue("x-skin-hash").orElse(""))) throw new java.io.IOException("not this skin yet");
+                if (!mojang && !hash.equals(r.headers().firstValue("x-skin-hash").orElse(""))) throw new java.io.IOException("not this skin yet");
                 NativeImage img = NativeImage.read(r.body());
                 if (img.getWidth() != 64 || img.getHeight() != 64) {
                     img.close();

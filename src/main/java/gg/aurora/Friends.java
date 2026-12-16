@@ -416,14 +416,20 @@ public final class Friends {
             }
             offlineMessages.clear();
         }
-        int fast = mc.screen instanceof gg.aurora.ui.FriendsScreen ? 30 : 80;
-        if (ticks % fast == 0) inbox();
+        // while the live socket is up the server nudges us; polling once a minute is only the safety net
+        boolean live = gg.aurora.nametag.LiveSync.connected();
+        int fast = live ? 1200 : mc.screen instanceof gg.aurora.ui.FriendsScreen ? 30 : 80;
+        if ((ticks % fast == 0 || inboxNudged) && !inboxBusy) {
+            inboxNudged = false;
+            inbox();
+        }
         String server = currentServer(mc);
         boolean serverChanged = !server.equals(lastServer);
-        int every = System.getProperty("aurora.devauth") != null ? 40 : 200;
-        if (!serverChanged && ticks % every != 0 && ticks != 40) return;
+        int every = System.getProperty("aurora.devauth") != null ? 40 : live ? 1200 : 200;
+        if (!serverChanged && !(socialNudged && !busy) && ticks % every != 0 && ticks != 40) return;
+        socialNudged = false;
         lastServer = server;
-        sync(serverChanged || syncCount % 6 == 0);
+        sync(serverChanged || live || syncCount % 6 == 0);
     }
 
     private static String currentServer(Minecraft mc) {
@@ -503,7 +509,13 @@ public final class Friends {
         });
     }
 
-    private static volatile boolean inboxBusy;
+    private static volatile boolean inboxBusy, inboxNudged, socialNudged;
+
+    /** The server says something changed for us (see LiveSync): "inbox" = new message, "social" = friends, requests, invites. */
+    public static void nudged(String what) {
+        if (what.equals("inbox")) inboxNudged = true;
+        else if (what.equals("social")) socialNudged = true;
+    }
 
     private static void inbox() {
         if (inboxBusy || firstSync || Settings.socialToken.isEmpty()) return;

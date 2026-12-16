@@ -14,6 +14,8 @@ import { social } from "./social.js";
 import { fairplay } from "./fairplay.js";
 import { json } from "./http.js";
 
+export { Hub } from "./hub.js";
+
 const MODES = ["static", "scroll", "pulse", "wave"];
 const HEX = /^[0-9a-fA-F]{6}$/;
 const UUID = /^[0-9a-f]{32}$/;

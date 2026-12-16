@@ -1,4 +1,4 @@
-import { json, fail } from "./http.js";
+import { json, fail, hub } from "./http.js";
 
 /**
  * Player images, stored in KV.
@@ -14,7 +14,7 @@ import { json, fail } from "./http.js";
  * Imported shields (front of the plate, 12:22, built into the shield texture by the player who sees it):
  *   POST /v2/shield               PNG or GIF as body, up to 1 MB
  *   POST /v2/shield/delete        removes it
- *   GET  /v2/shield/:uuid         the image, as sent
+ *   GET  /v2/shield/:uuid         the image, as sent, with x-shield-hash; ?h=<hash> asks for that exact shield
  *   POST /v2/shield/:uuid/report  hidden after REPORT_LIMIT different accounts report it
  *
  * Skins (64x64 PNG, worn by the player in the eyes of the other mod players):
@@ -145,6 +145,28 @@ async function capeReport(env, user, uuid) {
 }
 
 const SHIELD_MAX = 1024 * 1024;
+/** Days a skin or shield stays readable under its hash. */
+const SKIN_KEEP_DAYS = 30;
+
+/**
+ * Keeps a file under its hash, so a profile naming that hash always gets that file. In the hub (one location: a
+ * player who sees the new profile a second later reads it, never a stale KV copy), else in KV (no hub binding).
+ */
+async function keep(env, key, bytes, meta) {
+  const h = hub(env);
+  if (h) await h.fetch("https://hub/blob?k=" + encodeURIComponent(key), { method: "PUT", body: bytes, headers: { "x-meta": JSON.stringify(meta) } });
+  else await env.PROFILES.put(key, bytes, { metadata: meta, expirationTtl: SKIN_KEEP_DAYS * 86400 });
+}
+
+/** A file kept by keep(), or its KV copy from before the hub. */
+async function kept(env, key) {
+  const h = hub(env);
+  if (h) {
+    const r = await h.fetch("https://hub/blob?k=" + encodeURIComponent(key));
+    if (r.status === 200) return { value: await r.arrayBuffer(), metadata: JSON.parse(r.headers.get("x-meta") || "{}") };
+  }
+  return env.PROFILES.getWithMetadata(key, "arrayBuffer");
+}
 
 async function shieldUpload(req, env, user) {
   if (Number(req.headers.get("content-length") || 0) > SHIELD_MAX) return fail("too_big", "Shields are limited to 1 MB", 413);
@@ -157,24 +179,28 @@ async function shieldUpload(req, env, user) {
   // the front of the plate: 12:22, 12 to 256 wide
   if (!size || size.w < 12 || size.w > 256 || Math.abs(size.h - (size.w * 22) / 12) > Math.max(2, size.w * 0.1)) return fail("bad_shield", "This is not a shield front");
   const hash = await sha(bytes);
-  await env.PROFILES.put(`shield:${user.uuid}`, bytes, { metadata: { hash, type: png ? "png" : "gif", at: Date.now() } });
+  const meta = { hash, type: png ? "png" : "gif", at: Date.now() };
+  await env.PROFILES.put(`shield:${user.uuid}`, bytes, { metadata: meta });
+  // same file under its hash, like skins: switching back to an older shield never shows the last one sent
+  await keep(env, `shield:${user.uuid}:${hash}`, bytes, meta);
   await env.PROFILES.delete(`shieldreports:${user.uuid}`);
   return json({ ok: true, hash });
 }
 
-async function shieldGet(env, uuid) {
+async function shieldGet(env, uuid, wanted) {
   if (!UUID.test(uuid)) return fail("bad_request", "Invalid player");
   const reports = await env.PROFILES.get(`shieldreports:${uuid}`, "json");
   if (Array.isArray(reports) && reports.length >= REPORT_LIMIT) return fail("hidden", "This shield was reported", 404);
-  const { value, metadata } = await env.PROFILES.getWithMetadata(`shield:${uuid}`, "arrayBuffer");
+  const hash = /^[0-9a-f]{16,64}$/.test(wanted || "") ? wanted : null;
+  let { value, metadata } = hash ? await kept(env, `shield:${uuid}:${hash}`) : { value: null };
+  if (!value) ({ value, metadata } = await env.PROFILES.getWithMetadata(`shield:${uuid}`, "arrayBuffer"));
   if (!value || !metadata) return fail("not_found", "No shield", 404);
+  if (hash && metadata.hash !== hash) return fail("not_ready", "This shield is not available yet", 404);
   const ct = metadata.type === "gif" ? "image/gif" : "image/png";
   return new Response(value, { headers: { "content-type": ct, "cache-control": "no-store", "x-shield-hash": metadata.hash || "" } });
 }
 
 const SKIN_MAX = 64 * 1024;
-
-const SKIN_KEEP_DAYS = 30;
 
 async function skinUpload(req, env, user) {
   if (Number(req.headers.get("content-length") || 0) > SKIN_MAX) return fail("too_big", "Skins are limited to 64 KB", 413);
@@ -187,7 +213,7 @@ async function skinUpload(req, env, user) {
   const hash = await sha(bytes);
   await env.PROFILES.put(`skin:${user.uuid}`, bytes, { metadata: { hash, at: Date.now() } });
   // the same file under its hash: the profile names this exact skin, whatever the player wears later
-  await env.PROFILES.put(`skin:${user.uuid}:${hash}`, bytes, { metadata: { hash, at: Date.now() }, expirationTtl: SKIN_KEEP_DAYS * 86400 });
+  await keep(env, `skin:${user.uuid}:${hash}`, bytes, { hash, at: Date.now() });
   await env.PROFILES.delete(`skinreports:${user.uuid}`);
   return json({ ok: true, hash });
 }
@@ -197,7 +223,7 @@ async function skinGet(env, uuid, wanted) {
   const reports = await env.PROFILES.get(`skinreports:${uuid}`, "json");
   if (Array.isArray(reports) && reports.length >= REPORT_LIMIT) return fail("hidden", "This skin was reported", 404);
   const hash = /^[0-9a-f]{16,64}$/.test(wanted || "") ? wanted : null;
-  let { value, metadata } = hash ? await env.PROFILES.getWithMetadata(`skin:${uuid}:${hash}`, "arrayBuffer") : { value: null };
+  let { value, metadata } = hash ? await kept(env, `skin:${uuid}:${hash}`) : { value: null };
   if (!value) ({ value, metadata } = await env.PROFILES.getWithMetadata(`skin:${uuid}`, "arrayBuffer"));
   if (!value || !metadata) return fail("not_found", "No skin", 404);
   // never another skin than the one asked for: the client tries again a bit later
@@ -305,7 +331,7 @@ export async function media(request, env, user, pathname) {
   }
   const sh = pathname.match(/^\/v2\/shield\/([0-9a-f]{32})(\/report)?$/);
   if (sh) {
-    if (m === "GET" && !sh[2]) return shieldGet(env, sh[1]);
+    if (m === "GET" && !sh[2]) return shieldGet(env, sh[1], new URL(request.url).searchParams.get("h"));
     if (m === "POST" && sh[2]) return report(env, user, `shieldreports:${sh[1]}`, sh[1]);
   }
   if (m === "POST" && pathname === "/v2/skin") return skinUpload(request, env, user);

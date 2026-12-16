@@ -13,6 +13,15 @@ binding = "DB"
 database_name = "paranoia-social"
 database_id = "943b5683-9396-4b8d-b34d-43e16f622314"
 
+# Hub en direct (src/hub.js) : WebSocket des joueurs, profils poussés aux abonnés, fichiers par empreinte.
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "hub-v1"
+new_sqlite_classes = ["Hub"]
+
 # Rôles du serveur Discord (src/discord_roles.js) : badge et couleur de pseudo pour les boosters et les rôles listés.
 # Le token du bot reste un secret, jamais ici : npx wrangler secret put DISCORD_BOT_TOKEN
 # Décommenter et remplir (rôles du plus important au moins important) :

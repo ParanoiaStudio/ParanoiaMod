@@ -256,7 +256,7 @@ public final class Skins {
         if (s == null) return null;
         if (p == Minecraft.getInstance().player) return mine(s);
         var prof = NametagSync.profile(p.getUUID());
-        if (prof == null || prof.skin() == null || !prof.skin().startsWith("u_")) return s;
+        if (prof == null || prof.skin() == null || prof.skin().isEmpty()) return s;
         ClientAsset.Texture body = Media.remoteSkin(p.getUUID(), prof.skin());
         return body == null ? s : with(s, body, model("slim".equals(prof.skinModel())));
     }
@@ -305,7 +305,7 @@ public final class Skins {
         Media.sharedSkinCode();
         NametagSync.markDirty();
         if (Settings.skinMojang && !Settings.skin.isEmpty() && onRemoteServer(Minecraft.getInstance())) {
-            Toasts.push(Icons.INFO, "Skin", "Mod players see it now, everyone else after you leave this server", false);
+            Toasts.push(Icons.INFO, "Skin", "Mod players see it now, everyone else after you rejoin this server", false);
         }
     }
 
@@ -333,14 +333,19 @@ public final class Skins {
     }
 
     /**
-     * Comme Essential : le skin choisi est mis sur le compte Minecraft (API officielle de Mojang), mais seulement
-     * hors d'un serveur multijoueur, donc à la déconnexion si on joue en ligne. Les joueurs sans le mod le voient
-     * à la connexion suivante. Le jeton du jeu ne part que vers Mojang.
+     * Comme Essential : le skin choisi est mis tout de suite sur le compte Minecraft (API officielle de Mojang), même
+     * en jeu. Les joueurs du mod reçoivent l'empreinte de la texture (m_…) et la lisent sur textures.minecraft.net ;
+     * les autres le voient à la connexion suivante. Le jeton du jeu ne part que vers Mojang.
      */
     public static void tick(Minecraft mc) {
-        if (++mojangTicks % 20 != 0 || !Settings.skinMojang || mojangBusy || System.currentTimeMillis() < mojangRetryAt) return;
+        if (++mojangTicks % 5 != 0 || !Settings.skinMojang || mojangBusy || System.currentTimeMillis() < mojangRetryAt) return;
         String want = wanted();
-        if (want == null || want.equals(Settings.skinMojangApplied) || onRemoteServer(mc) || mc.getUser() == null) return;
+        if (want != null && want.equals(Settings.skinMojangApplied) && Settings.skinMojangHash.isEmpty() && !hashAsked && mc.getUser() != null) {
+            hashAsked = true;
+            readAccountHash(mc, mc.getUser().getAccessToken());
+            return;
+        }
+        if (want == null || want.equals(Settings.skinMojangApplied) || mc.getUser() == null) return;
         String token = mc.getUser().getAccessToken();
         if (token == null || token.length() < 20) {
             mojangRetryAt = Long.MAX_VALUE;
@@ -352,12 +357,15 @@ public final class Skins {
         Thread t = new Thread(() -> {
             try {
                 if (first) keepAccountSkin(token);
-                int code = uploadToMojang(token, Files.readAllBytes(f), slim);
+                HttpResponse<String> res = uploadToMojang(token, Files.readAllBytes(f), slim);
+                int code = res.statusCode();
                 if (code == 200) {
+                    String hash = activeTextureHash(res.body());
                     mc.execute(() -> {
                         Settings.skinMojangApplied = want;
+                        Settings.skinMojangHash = hash;
                         Config.save();
-                        Toasts.push(Icons.CHECK, "Skin", "Now on your Minecraft account: everyone sees it on your next join", false);
+                        NametagSync.markDirty();
                     });
                 } else if (code == 401) {
                     mojangRetryAt = System.currentTimeMillis() + 10 * 60_000;
@@ -377,8 +385,47 @@ public final class Skins {
         t.start();
     }
 
-    /** POST multipart du PNG et du modèle sur le compte. Renvoie le code HTTP. */
-    private static int uploadToMojang(String token, byte[] png, boolean slim) throws Exception {
+    private static boolean hashAsked;
+
+    /** Skin appliqué avant que son empreinte soit gardée : relue une fois sur le profil du compte. */
+    private static void readAccountHash(Minecraft mc, String token) {
+        if (token == null || token.length() < 20) return;
+        Thread t = new Thread(() -> {
+            try {
+                HttpResponse<String> r = HTTP.send(HttpRequest.newBuilder(URI.create(SERVICES)).timeout(Duration.ofSeconds(10))
+                        .header("authorization", "Bearer " + token).GET().build(), HttpResponse.BodyHandlers.ofString());
+                String hash = r.statusCode() == 200 ? activeTextureHash(r.body()) : "";
+                if (!hash.isEmpty()) mc.execute(() -> {
+                    Settings.skinMojangHash = hash;
+                    Config.save();
+                    NametagSync.markDirty();
+                });
+            } catch (Exception e) {
+                Aurora.LOGGER.debug("Skin hash not read: {}", e.toString());
+            }
+        }, "Paranoia skin hash");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** Empreinte de la texture active dans la réponse de Mojang (url …/texture/<hash>), vide si absente. */
+    static String activeTextureHash(String profileJson) {
+        try {
+            JsonObject prof = GSON.fromJson(profileJson, JsonObject.class);
+            for (var e : prof.getAsJsonArray("skins")) {
+                JsonObject sk = e.getAsJsonObject();
+                if (!"ACTIVE".equals(sk.get("state").getAsString())) continue;
+                String u = sk.get("url").getAsString();
+                String hash = u.substring(u.lastIndexOf('/') + 1);
+                return hash.matches("[0-9a-f]{32,64}") ? hash : "";
+            }
+        } catch (RuntimeException ignored) {
+        }
+        return "";
+    }
+
+    /** POST multipart du PNG et du modèle sur le compte. Renvoie la réponse (profil avec la nouvelle texture). */
+    private static HttpResponse<String> uploadToMojang(String token, byte[] png, boolean slim) throws Exception {
         String b = "----ParanoiaSkin" + Long.toHexString(System.nanoTime());
         var out = new java.io.ByteArrayOutputStream();
         out.write(("--" + b + "\r\nContent-Disposition: form-data; name=\"variant\"\r\n\r\n" + (slim ? "slim" : "classic") + "\r\n"
@@ -389,7 +436,7 @@ public final class Skins {
         HttpResponse<String> r = HTTP.send(HttpRequest.newBuilder(URI.create(SERVICES + "/skins")).timeout(Duration.ofSeconds(20))
                 .header("authorization", "Bearer " + token).header("content-type", "multipart/form-data; boundary=" + b)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray())).build(), HttpResponse.BodyHandlers.ofString());
-        return r.statusCode();
+        return r;
     }
 
     /**
