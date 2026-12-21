@@ -93,8 +93,8 @@ final class AccountPopup {
         px = (w - pw) / 2;
         py = (h - ph) / 2 + (1 - a) * 8;
         Draw.glow(g, px, py + 4, pw, ph, 16, Draw.withAlpha(0x000000, 0.7f * a));
-        Draw.rrect(g, px, py, pw, ph, 12, Draw.withAlpha(Theme.PANEL, 0.98f * a));
-        Draw.ring(g, px, py, pw, ph, 12, Draw.withAlpha(0xFFFFFF, 0.1f * a));
+        Draw.rrect(g, px, py, pw, ph, 14, Draw.withAlpha(Theme.TILE, 0.98f * a));
+        Draw.ring(g, px, py, pw, ph, 14, Draw.withAlpha(0xFFFFFF, 0.08f * a));
 
         boolean pointer = loginView ? renderLogin(g, mx, my, dt, a) : renderList(g, list, mx, my, dt, a);
         for (Hit hit : hits) pointer |= in(mx, my, hit.x(), hit.y(), hit.w(), hit.h());
@@ -203,13 +203,12 @@ final class AccountPopup {
     private void button(GuiGraphics g, String key, String label, float x, float y, float w, boolean primary, int mx, int my, float dt, float a, Runnable action) {
         float h = 22, e = hv(key, in(mx, my, x, y, w, h), dt);
         if (primary) {
-            int c = Draw.lerpColor(Theme.accent(), 0xFFFFFF, 0.12f * e);
-            Draw.rrect(g, x, y, w, h, 6, Draw.withAlpha(c, a));
-            Draw.centered(g, label, x + w / 2, y + 7.5f, 1f, Draw.withAlpha(Theme.onAccent(), a));
+            Draw.rrect(g, x, y, w, h, h / 2, Draw.withAlpha(Draw.lerpColor(0xFFFFFF, 0xDADADA, e), a));
         } else {
-            Draw.rrect(g, x, y, w, h, 6, Draw.withAlpha(Draw.lerpColor(Theme.ROW, Theme.ROW_HOVER, e), a));
-            Draw.centered(g, label, x + w / 2, y + 7.5f, 1f, Draw.withAlpha(Theme.TEXT, a));
+            Draw.rrect(g, x, y, w, h, h / 2, Draw.withAlpha(Theme.ROW_HOVER, (0.55f + 0.45f * e) * a));
+            Draw.ring(g, x, y, w, h, h / 2, Draw.withAlpha(0xFFFFFF, (0.14f + 0.16f * e) * a));
         }
+        Draw.centered(g, label, x + w / 2, y + 7.5f, 1f, Draw.withAlpha(primary ? 0x000000 : Theme.TEXT, a));
         hits.add(new Hit(x, y, w, h, action));
     }
 
