@@ -386,8 +386,7 @@ public class ParanoiaTitleScreen extends Screen {
         float a0 = reveal(0);
         if (ghostK() >= 1) Draw.image(g, LOGO, m, topY, 14, 14, 256, 256, 0, 0, 256, 256, Draw.withAlpha(0xFFFFFF, fadeIn));
         title(g, "PARANOIA", m + 18, topY + 3.5f, 0.32f, Draw.withAlpha(Theme.TEXT, a0));
-        float dockX = dock(g, w - m, topY - 6, mx, my, a0);
-        accountButton(g, dockX - 6, topY - 6, mx, my, a0);
+        dock(g, w - m, topY - 6, mx, my, a0);
 
         float a1 = reveal(1);
         float botH = Math.max(112, Math.min(h * 0.30f, 150));
@@ -605,21 +604,22 @@ public class ParanoiaTitleScreen extends Screen {
 
     /**
      * Barre du haut : profil, mods, options, quitter dans une surface pleine comme les cartes. Chaque entrée
-     * porte une icône ; au survol elle devient une pilule blanche. right = bord droit. Renvoie le bord gauche.
+     * porte une icône ; au survol elle devient une pilule blanche. right = bord droit.
      */
-    private float dock(GuiGraphics g, float right, float y, int mx, int my, float a) {
+    private void dock(GuiGraphics g, float right, float y, int mx, int my, float a) {
         String nick = minecraft.getGameProfile().name();
         boolean host = gg.aurora.Host.available();
-        String[] keys = host ? new String[]{"profile", "host", "mods", "options", "quit"} : new String[]{"profile", "mods", "options", "quit"};
-        String[] labels = host ? new String[]{nick, "Host world", "Mods", "Options", "Quit"} : new String[]{nick, "Mods", "Options", "Quit"};
-        String[] icons = host ? new String[]{null, Icons.GLOBE, Icons.LAYERS, Icons.GEAR, null} : new String[]{null, Icons.LAYERS, Icons.GEAR, null};
+        String[] keys = host ? new String[]{"profile", "account", "host", "mods", "options", "quit"} : new String[]{"profile", "account", "mods", "options", "quit"};
+        String[] labels = host ? new String[]{nick, "Account", "Host world", "Mods", "Options", "Quit"} : new String[]{nick, "Account", "Mods", "Options", "Quit"};
+        String[] icons = host ? new String[]{null, Icons.FRIENDS, Icons.GLOBE, Icons.LAYERS, Icons.GEAR, null} : new String[]{null, Icons.FRIENDS, Icons.LAYERS, Icons.GEAR, null};
         Runnable profile = () -> minecraft.setScreen(new ProfileScreen(this)), mods = () -> minecraft.setScreen(new ModsScreen(this)),
                 options = () -> minecraft.setScreen(new OptionsScreen(this, minecraft.options)), stop = () -> minecraft.stop(),
                 hostWorld = () -> {
                     gg.aurora.Host.hostNextWorld();
                     openSingleplayer();
                 };
-        Runnable[] acts = host ? new Runnable[]{profile, hostWorld, mods, options, stop} : new Runnable[]{profile, mods, options, stop};
+        Runnable account = accounts::show;
+        Runnable[] acts = host ? new Runnable[]{profile, account, hostWorld, mods, options, stop} : new Runnable[]{profile, account, mods, options, stop};
         int n = keys.length;
         float h = 26, pad = 3, sc = 1f;
         float[] ws = new float[n];
@@ -652,23 +652,6 @@ public class ParanoiaTitleScreen extends Screen {
             addHit(keys[i], ix, iy, iw, ih, acts[i]);
             ix += iw;
         }
-        return x;
-    }
-
-    /** « Account » à gauche de la barre du haut, tête du compte en cours à droite : ouvre la liste des comptes. */
-    private void accountButton(GuiGraphics g, float right, float y, int mx, int my, float a) {
-        String label = "Account";
-        float h = 26, pad = 3, w = Draw.width(label, 1f) + 20 + 15 + 2 * pad, x = right - w;
-        float ix = x + pad, iy = y + pad, iw = w - 2 * pad, ih = h - 2 * pad;
-        Draw.rrect(g, x, y, w, h, h / 2, Draw.withAlpha(Theme.TILE, a));
-        boolean on = entered && enterT >= 1 && mx >= ix && mx <= ix + iw && my >= iy && my <= iy + ih;
-        float e = hv("account", on);
-        if (e > 0.01f) Draw.rrect(g, ix, iy, iw, ih, ih / 2, Draw.withAlpha(0xFFFFFF, e * a));
-        int fg = Draw.lerpColor(Theme.TEXT, 0x000000, e);
-        Draw.text(g, label, ix + 10, iy + ih / 2 - 3.5f, 1f, Draw.withAlpha(fg, a));
-        if (skin != null) PlayerFaceRenderer.draw(g, gg.aurora.Skins.mine(skin.get()), Math.round(ix + iw - 21), Math.round(iy + ih / 2 - 5.5f), 11);
-        focusRing(g, "account", ix, iy, iw, ih, ih / 2, a);
-        addHit("account", ix, iy, iw, ih, accounts::show);
     }
 
     /** Carte « Récents » : les derniers mondes et serveurs, empilés ; état vide ou chargement à la place. */
