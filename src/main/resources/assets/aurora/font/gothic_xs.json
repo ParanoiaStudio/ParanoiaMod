@@ -1,0 +1,6 @@
+{
+  "providers": [
+    {"type": "ttf", "file": "aurora:unifraktur.ttf", "size": 32.0, "oversample": 1.0, "shift": [0.0, 0.0]},
+    {"type": "reference", "id": "minecraft:default"}
+  ]
+}

@@ -35,6 +35,7 @@ public final class PlayerPages {
 
     public static final String[] POSES = {"stand", "walk", "sneak", "swing", "fly"};
     public static final String[] POSE_NAMES = {"Standing", "Walking", "Sneaking", "Swinging", "Flying"};
+    public static final String[] GALLERY = {"visual", "visual2", "visual3", "visual4", "visual5", "visual6"};
     public static final int IMAGE_MAX = 512 * 1024, GIF_FRAMES = 24;
 
     public record Discord(String name, String username, String avatar, String banner, int accent, String decoration, List<String> badges) {}
@@ -55,8 +56,8 @@ public final class PlayerPages {
     /** Apparence de la page : fond, cadre d'avatar, titre, statut, liens, vitrine, confidentialité. */
     public record Look(String bgType, int bg1, int bg2, String background, String frame, String title, String status,
                        Map<String, String> links, boolean privateMode, int showcase, int accent, int cardStyle, int cardAlpha, int radius,
-                       int nameColor, int layout) {
-        /** layout : 0 skin à gauche, 1 skin à droite. */
+                       int nameColor, int layout, int font) {
+        /** layout : 0 identité à gauche, 1 à droite. font : 0 normale, 1 gothique (pseudo et bio). */
         public static final String[] CARD_STYLES = {"Glass", "Solid", "Outline", "Clear"};
         public static final String[] RADII = {"Square", "Soft", "Round"};
         public static final int SHOW_COSMETICS = 1, SHOW_STATS = 2, SHOW_BADGES = 4, SHOW_SKINS = 8;
@@ -91,9 +92,15 @@ public final class PlayerPages {
     public record Page(UUID uuid, String name, String bio, String pose, String caption, boolean showDiscord, String banner, String visual,
                        int views, int likes, boolean liked, Discord discord, List<Skin> skins, String error,
                        Look look, Stats stats, List<Badge> badges, long created, boolean online, long lastSeen,
-                       Map<String, String> cosmetics, boolean hidden, Squad squad) {
+                       Map<String, String> cosmetics, boolean hidden, Squad squad, int friends, List<String> more) {
         public boolean failed() {
             return error != null;
+        }
+
+        /** Identifiant de la photo d'une case de la galerie (« visual », « visual2 »…), ou null. */
+        public String picture(String kind) {
+            int i = java.util.Arrays.asList(GALLERY).indexOf(kind);
+            return i == 0 ? visual : i > 0 && i - 1 < more.size() ? more.get(i - 1) : null;
         }
 
         public int poseIndex() {
@@ -137,14 +144,14 @@ public final class PlayerPages {
                 new Discord(Minecraft.getInstance().getUser().getName(), "paranoia.player", null, null, 0x3D96DF, null, List.of("Nitro", "HypeSquad Bravery", "Quest completed")),
                 List.of(),
                 null, new Look("gradient", -1, -1, null, "ring", "early", "Grinding crystal PvP", Map.of("youtube", "paranoia", "twitch", "paranoia"),
-                false, 15, -1, 0, 55, 1, -1, 0),
+                false, 15, -1, 0, 55, 0, -1, 0, 0),
                 new Stats(7425, 1840, 612, 37),
                 List.of(new Badge("early", "Early supporter", 3, "Joined during the beta"), new Badge("pvp", "Duelist", 2, "100 wins in duels"),
                         new Badge("friendly", "Friendly", 1, "10 friends"), new Badge("builder", "Builder", 0, "Placed 10k blocks")),
                 now - 240 * day, true, now, cos, false,
                 new Squad("demo", "Night Shift", "NS", 0xE2A04A, null, List.of(new Member(me(), Minecraft.getInstance().getUser().getName(), true),
                         new Member(UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5"), "Notch", false),
-                        new Member(UUID.fromString("853c80ef-3c37-49fd-aa49-938b674adae6"), "jeb_", true))));
+                        new Member(UUID.fromString("853c80ef-3c37-49fd-aa49-938b674adae6"), "jeb_", true))), 29, List.of());
     }
 
     /** Page d'un joueur (UUID ou pseudo), null tant qu'elle se charge. */
@@ -192,11 +199,11 @@ public final class PlayerPages {
 
     private static Page error(String msg) {
         return new Page(null, "", "", "stand", "", false, null, null, 0, 0, false, null, List.of(), msg == null ? "Unavailable" : msg,
-                defaultLook(), new Stats(0, 0, 0, 0), List.of(), 0, false, 0, Map.of(), false, null);
+                defaultLook(), new Stats(0, 0, 0, 0), List.of(), 0, false, 0, Map.of(), false, null, -1, List.of());
     }
 
     public static Look defaultLook() {
-        return new Look("gradient", -1, -1, null, "ring", null, "", Map.of(), false, 15, -1, 0, 55, 1, -1, 0);
+        return new Look("gradient", -1, -1, null, "ring", null, "", Map.of(), false, 15, -1, 0, 55, 0, -1, 0, 0);
     }
 
     /** Groupe du joueur, s'il en a un (champ « squad » : id, name, tag, color, banner, members[uuid, name, online]). */
@@ -231,7 +238,7 @@ public final class PlayerPages {
         UUID id = UUID.fromString(o.get("uuid").getAsString().replaceFirst("(\\w{8})(\\w{4})(\\w{4})(\\w{4})(\\w{12})", "$1-$2-$3-$4-$5"));
         if (o.has("private") && o.get("private").getAsBoolean() && !o.has("views")) {
             return new Page(id, str(o, "name"), "", "stand", "", false, null, null, 0, 0, false, null, List.of(), null,
-                    defaultLook(), new Stats(0, 0, 0, 0), List.of(), 0, false, 0, Map.of(), true, null);
+                    defaultLook(), new Stats(0, 0, 0, 0), List.of(), 0, false, 0, Map.of(), true, null, -1, List.of());
         }
         Discord d = null;
         if (o.has("discord") && o.get("discord").isJsonObject()) {
@@ -263,7 +270,7 @@ public final class PlayerPages {
                 o.has("frame") ? str(o, "frame") : "ring", str(o, "title"), o.has("status") ? str(o, "status") : "", links,
                 o.has("private") && o.get("private").getAsBoolean(), intOr(o, "showcase", 15),
                 intOr(o, "accent", -1), intOr(o, "card_style", 0), intOr(o, "card_alpha", 55), intOr(o, "radius", 1),
-                intOr(o, "name_color", -1), intOr(o, "layout", 0));
+                intOr(o, "name_color", -1), intOr(o, "layout", 0), intOr(o, "font", 0));
         Stats stats = new Stats(0, 0, 0, 0);
         if (o.has("stats") && o.get("stats").isJsonObject()) {
             JsonObject s = o.getAsJsonObject("stats");
@@ -278,10 +285,12 @@ public final class PlayerPages {
         }
         java.util.LinkedHashMap<String, String> cos = new java.util.LinkedHashMap<>();
         if (o.has("cosmetics") && o.get("cosmetics").isJsonObject()) for (var e : o.getAsJsonObject("cosmetics").entrySet()) cos.put(e.getKey(), e.getValue().getAsString());
+        List<String> more = new ArrayList<>();
+        for (int i = 1; i < GALLERY.length; i++) more.add(str(o, GALLERY[i]));
         return new Page(id, str(o, "name"), str(o, "bio"), str(o, "pose"), str(o, "caption"), o.has("show_discord") && o.get("show_discord").getAsBoolean(),
                 str(o, "banner"), str(o, "visual"), o.get("views").getAsInt(), o.get("likes").getAsInt(), o.get("liked").getAsBoolean(), d, skins, null,
                 look, stats, badges, o.has("created") ? o.get("created").getAsLong() : 0, o.has("online") && o.get("online").getAsBoolean(),
-                o.has("last_seen") ? o.get("last_seen").getAsLong() : 0, cos, false, squad(o));
+                o.has("last_seen") ? o.get("last_seen").getAsLong() : 0, cos, false, squad(o), intOr(o, "friends", -1), more);
     }
 
     public static void save(String bio, String pose, String caption, boolean showDiscord, Look look, Consumer<String> done) {
@@ -307,6 +316,7 @@ public final class PlayerPages {
         b.addProperty("radius", look.radius());
         if (look.nameColor() >= 0) b.addProperty("name_color", look.nameColor());
         b.addProperty("layout", look.layout());
+        b.addProperty("font", look.font());
         post("/v2/page", b, err -> {
             if (err == null) refresh(me().toString());
             done.accept(err);
@@ -468,12 +478,12 @@ public final class PlayerPages {
         return pageImage(p, visual ? "visual" : "banner");
     }
 
-    /** Image d'une page : « banner », « visual » ou « background ». */
+    /** Image d'une page : « banner », « background » ou une case de la galerie. */
     public static Anim pageImage(Page p, String kind) {
         String id = switch (kind) {
-            case "visual" -> p.visual();
+            case "banner" -> p.banner();
             case "background" -> p.look() == null ? null : p.look().background();
-            default -> p.banner();
+            default -> p.picture(kind);
         };
         if (id == null || p.uuid() == null) return FAILED_IMG;
         String key = "page:" + kind + ":" + p.uuid().toString().replace("-", "") + ":" + id;
