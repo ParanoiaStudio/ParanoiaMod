@@ -22,6 +22,15 @@ public final class HudKit {
     public static void background(GuiGraphics g, float x, float y, float w, float h, float r) {
         if (current != null && !current.showBg) return;
         float op = Settings.hudOpacity;
+        Draw.freeRadius++;
+        try {
+            backgroundStyled(g, x, y, w, h, r, op);
+        } finally {
+            Draw.freeRadius--;
+        }
+    }
+
+    private static void backgroundStyled(GuiGraphics g, float x, float y, float w, float h, float r, float op) {
         switch (Settings.hudStyle) {
             case GLASS -> {
                 if (Settings.hudShadow) Draw.glow(g, x, y + 2, w, h, 8, Draw.withAlpha(0x000000, 0.45f * op));
