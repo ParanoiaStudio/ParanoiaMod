@@ -148,11 +148,11 @@ export async function discordStart(req, env, user) {
 }
 
 function page(title, text, ok) {
-  const color = ok ? "#9d7cff" : "#ff5a6a";
+  const color = ok ? "#9d5cff" : "#ff5a6a";
   const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title}</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d0b16;color:#f3f1fb;font:16px system-ui,sans-serif}
-main{max-width:420px;padding:32px;border-radius:16px;background:#17142a;border:1px solid #2c2645;text-align:center}
-h1{margin:0 0 8px;font-size:22px;color:${color}}p{margin:0;color:#b8b2d6;line-height:1.5}</style></head>
+<title>${title}</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b0d;color:#f4f4f6;font:16px system-ui,sans-serif}
+main{max-width:420px;margin:16px;padding:32px;border-radius:6px;background:#17171b;border:1px solid #2a2a31;border-top:2px solid ${color};text-align:center}
+h1{margin:0 0 8px;font-size:22px}p{margin:0;color:#a4a4ae;line-height:1.5}</style></head>
 <body><main><h1>${title}</h1><p>${text}</p></main></body></html>`;
   return new Response(html, { status: ok ? 200 : 400, headers: { "content-type": "text/html; charset=utf-8" } });
 }
