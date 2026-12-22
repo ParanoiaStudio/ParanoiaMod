@@ -147,10 +147,16 @@ public final class Draw {
     }
 
     /**
-     * Arrondis de la DA Paranoia : grands rayons sur les panneaux et cartes (comme le launcher), les formes
-     * en pilule (interrupteurs, puces) gardent leur forme.
+     * Arrondis de la DA Paranoia : deux rayons seulement. Contrôles (boutons, lignes, champs, onglets) : 4 ;
+     * cartes et panneaux : 6. Les pilules plus hautes que 12 deviennent des rectangles à ce rayon. Restent
+     * ronds : les cercles (avatars, pastilles, boutons ronds) et les petites formes (interrupteurs, poignées,
+     * barres fines), où l'arrondi dit la forme.
      */
     public static float radiusScale = 0.75f;
+    public static final float R_CONTROL = 4, R_SURFACE = 6;
+
+    /** Tant que > 0, l'ancienne règle s'applique, sans plafond (HUD : rayon choisi par le joueur dans les réglages). */
+    public static int freeRadius;
 
     /**
      * Square mode (Minecraft look): while above 0, rounded shapes are drawn with sharp corners and
@@ -170,10 +176,21 @@ public final class Draw {
         nine(g, tex, size, corner, x, y, w, h, r, argb, false);
     }
 
+    /** Rayon réellement dessiné pour une forme w × h demandée avec le rayon r (voir {@link #R_CONTROL}). */
+    static float radius(float w, float h, float r) {
+        float min = Math.min(w, h);
+        boolean pill = r >= min / 2 - 0.75f;
+        if (pill && (min <= 12 || Math.abs(w - h) < 0.5f)) return r;
+        if (!pill) r = Math.max(1f, r * radiusScale);
+        return min <= 12 ? r : Math.min(r, min < 40 ? R_CONTROL : R_SURFACE);
+    }
+
     private static void nine(GuiGraphics g, Identifier tex, int size, int corner, float x, float y, float w, float h, float r, int argb, boolean cornersOnly) {
         if ((argb >>> 24) == 0 || w <= 0 || h <= 0) return;
         if (square > 0 && tex != GLOW) r = 0.01f;
-        else if (tex != GLOW && r < Math.min(w, h) / 2 - 0.75f) r = Math.max(1f, r * radiusScale);
+        else if (tex != GLOW && freeRadius > 0) {
+            if (r < Math.min(w, h) / 2 - 0.75f) r = Math.max(1f, r * radiusScale);
+        } else if (tex != GLOW) r = radius(w, h, r);
         push(g);
         float s = gs();
         int X = Math.round(x * s), Y = Math.round(y * s);
