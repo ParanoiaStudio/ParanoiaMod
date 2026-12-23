@@ -58,6 +58,12 @@ public final class SelfTest {
         ItemPacks.set("cat:swords", null);
         check("item packs: removing an entry", !ItemPacks.mapping().containsKey("cat:swords"));
         Settings.itemPacks = saved;
+        String h = "4f2a" + "0".repeat(60);
+        check("skin hash: active texture of the Mojang answer", h.equals(Skins.activeTextureHash(
+                "{\"skins\":[{\"state\":\"INACTIVE\",\"url\":\"http://textures.minecraft.net/texture/ab12ab12ab12ab12ab12ab12ab12ab12\"},"
+                        + "{\"state\":\"ACTIVE\",\"url\":\"http://textures.minecraft.net/texture/" + h + "\"}]}")));
+        check("skin hash: no skin, no hash", Skins.activeTextureHash("{\"skins\":[]}").isEmpty() && Skins.activeTextureHash("oops").isEmpty());
+        check("skin hash: odd url refused", Skins.activeTextureHash("{\"skins\":[{\"state\":\"ACTIVE\",\"url\":\"http://x/texture/../evil\"}]}").isEmpty());
         check("item packs: catalog tiles all point to real items", tilesValid());
         check("item packs: mode tiles all exist", modesValid());
         check("pets: every family member exists", petsValid());

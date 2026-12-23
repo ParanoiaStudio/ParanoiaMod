@@ -14,7 +14,7 @@
  */
 
 import { decorate, refreshRoles } from "./discord_roles.js";
-import { json } from "./http.js";
+import { json, hub } from "./http.js";
 
 const UUID = /^[0-9a-f]{32}$/;
 const EMOTES = ["wave", "dance", "point", "clap", "salute", "facepalm"];
@@ -73,6 +73,7 @@ export async function live(req, env, user) {
       `INSERT INTO live (uuid, typing, ping, ping_at) VALUES (?1, 0, ?2, ?3)
        ON CONFLICT(uuid) DO UPDATE SET ping = ?2, ping_at = ?3`
     ).bind(user.uuid, JSON.stringify(ping), now).run();
+    await pushLive(env, user.uuid);
     return json({ ok: true, now });
   }
   const typing = b.typing === true ? now : 0;
@@ -87,7 +88,34 @@ export async function live(req, env, user) {
       `INSERT INTO live (uuid, typing) VALUES (?1, ?2) ON CONFLICT(uuid) DO UPDATE SET typing = ?2`
     ).bind(user.uuid, typing).run();
   }
+  await pushLive(env, user.uuid);
   return json({ ok: true, now });
+}
+
+/** What viewers show for one live row, null when nothing is going on. */
+function stateOf(r, now) {
+  const typing = now - r.typing < 4000;
+  const emote = r.emote && now - r.emote_at < 8000 ? { id: r.emote, at: r.emote_at } : null;
+  let ping = null;
+  if (r.ping && now - r.ping_at < PING_MS) {
+    try {
+      ping = { ...JSON.parse(r.ping), at: r.ping_at };
+    } catch {}
+  }
+  if (!typing && !emote && !ping) return null;
+  return ping ? { typing, emote, ping } : { typing, emote };
+}
+
+/** Sends the new state to the players subscribed to this one (hub.js); never fails the caller. */
+async function pushLive(env, uuid) {
+  const h = hub(env);
+  if (!h) return;
+  try {
+    const now = Date.now();
+    const r = await env.DB.prepare("SELECT typing, emote, emote_at, ping, ping_at FROM live WHERE uuid = ?1").bind(uuid).first();
+    const live = (r && stateOf(r, now)) || {};
+    await h.fetch("https://hub/push", { method: "POST", body: JSON.stringify({ t: "live", uuid, now, live }) });
+  } catch {}
 }
 
 export async function liveWho(req, env) {
@@ -101,15 +129,8 @@ export async function liveWho(req, env) {
   const rows = await env.DB.prepare(`SELECT uuid, typing, emote, emote_at, ping, ping_at FROM live WHERE uuid IN (${marks})`).bind(...wanted).all();
   const out = {};
   for (const r of rows.results) {
-    const typing = now - r.typing < 4000;
-    const emote = r.emote && now - r.emote_at < 8000 ? { id: r.emote, at: r.emote_at } : null;
-    let ping = null;
-    if (r.ping && now - r.ping_at < PING_MS) {
-      try {
-        ping = { ...JSON.parse(r.ping), at: r.ping_at };
-      } catch {}
-    }
-    if (typing || emote || ping) out[r.uuid] = ping ? { typing, emote, ping } : { typing, emote };
+    const s = stateOf(r, now);
+    if (s) out[r.uuid] = s;
   }
   return json({ now, live: out });
 }

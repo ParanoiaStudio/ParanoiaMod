@@ -143,11 +143,20 @@ check("limite horaire", limited > 0 && sent <= 30, { limited, sent });
 check("route inconnue -> null", (await media(req("GET", "/v2/cape"), env, A, "/v2/cape")) === null, "");
 
 // ---- boucliers importés (face avant 12:22)
+let r1;
 await expect("bouclier pas au bon format", A, "POST", "/v2/shield", png(64, 64), {}, 400);
 await expect("bouclier envoyé", A, "POST", "/v2/shield", png(96, 176), {}, 200);
 const sr = await expect("bouclier lu", B, "GET", "/v2/shield/" + A.uuid, undefined, {}, 200);
 check("bouclier en PNG", sr.headers.get("content-type") === "image/png", sr.headers.get("content-type"));
 await expect("pas de bouclier", A, "GET", "/v2/shield/" + C.uuid, undefined, {}, 404);
+const sh1 = sr.headers.get("x-shield-hash");
+const shield2 = png(96, 176);
+shield2[shield2.length - 20] ^= 1;
+const sh2 = (await (await expect("deuxième bouclier envoyé", A, "POST", "/v2/shield", shield2, {}, 200)).json()).hash;
+check("deux boucliers, deux empreintes", sh1 && sh1 !== sh2, { sh1, sh2 });
+r1 = await expect("ancien bouclier par empreinte", B, "GET", "/v2/shield/" + A.uuid + "?h=" + sh1, undefined, {}, 200);
+check("ancien bouclier : bonne empreinte", r1.headers.get("x-shield-hash") === sh1, r1.headers.get("x-shield-hash"));
+await expect("empreinte inconnue : jamais un autre bouclier", B, "GET", "/v2/shield/" + A.uuid + "?h=" + "0".repeat(16), undefined, {}, 404);
 for (const u of [B, C, D]) await expect("signalement bouclier", u, "POST", "/v2/shield/" + A.uuid + "/report", undefined, {}, 200);
 await expect("bouclier masqué après 3 signalements", B, "GET", "/v2/shield/" + A.uuid, undefined, {}, 404);
 await expect("bouclier supprimé", A, "POST", "/v2/shield/delete", undefined, {}, 200);
@@ -163,7 +172,7 @@ other[other.length - 20] ^= 1; // autre contenu, même format
 const up2 = await expect("deuxième skin envoyé", A, "POST", "/v2/skin", other, {}, 200);
 const h2 = (await up2.json()).hash;
 if (h1 === h2) throw new Error("les deux skins ont la même empreinte");
-let r1 = await expect("ancien skin par empreinte", B, "GET", "/v2/skin/" + A.uuid + "?h=" + h1, undefined, {}, 200);
+r1 = await expect("ancien skin par empreinte", B, "GET", "/v2/skin/" + A.uuid + "?h=" + h1, undefined, {}, 200);
 if (r1.headers.get("x-skin-hash") !== h1) bad++, console.log("ECHEC ancien skin : mauvaise empreinte");
 r1 = await expect("nouveau skin par empreinte", B, "GET", "/v2/skin/" + A.uuid + "?h=" + h2, undefined, {}, 200);
 if (r1.headers.get("x-skin-hash") !== h2) bad++, console.log("ECHEC nouveau skin : mauvaise empreinte");
@@ -172,6 +181,30 @@ await expect("sans empreinte : le skin actuel", B, "GET", "/v2/skin/" + A.uuid, 
 for (const u of [B, C, D]) await expect("signalement skin", u, "POST", "/v2/skin/" + A.uuid + "/report", undefined, {}, 200);
 await expect("skin masqué après 3 signalements", B, "GET", "/v2/skin/" + A.uuid, undefined, {}, 404);
 await expect("skin supprimé", A, "POST", "/v2/skin/delete", undefined, {}, 200);
+
+// ---- avec le hub : le fichier par empreinte va au hub (relu tout de suite), plus dans KV
+const blobs = new Map();
+env.HUB = {
+  idFromName: () => "hub",
+  get: () => ({
+    async fetch(url, init = {}) {
+      const k = new URL(url).searchParams.get("k");
+      if (init.method === "PUT") {
+        blobs.set(k, { v: new Uint8Array(await new Response(init.body).arrayBuffer()), m: init.headers["x-meta"] });
+        return new Response(null, { status: 204 });
+      }
+      const b = blobs.get(k);
+      return b ? new Response(b.v, { headers: { "x-meta": b.m } }) : new Response("", { status: 404 });
+    },
+  }),
+};
+const skin3 = png(64, 64);
+skin3[skin3.length - 30] ^= 1;
+const h3 = (await (await expect("skin envoyé (hub)", D, "POST", "/v2/skin", skin3, {}, 200)).json()).hash;
+check("empreinte gardée par le hub, pas par KV", blobs.has(`skin:${D.uuid}:${h3}`) && !store.has(`skin:${D.uuid}:${h3}`), [...blobs.keys()]);
+store.delete(`skin:${D.uuid}`); // copie KV « actuelle » pas encore arrivée : le hub suffit
+const r3 = await expect("skin par empreinte (hub)", B, "GET", "/v2/skin/" + D.uuid + "?h=" + h3, undefined, {}, 200);
+check("bonne empreinte (hub)", r3.headers.get("x-skin-hash") === h3, r3.headers.get("x-skin-hash"));
 
 console.log(`${ok} réussis, ${bad} échecs`);
 process.exit(bad ? 1 : 0);

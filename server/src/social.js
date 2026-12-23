@@ -4,7 +4,7 @@ import { packs } from "./packs.js";
 import { media, MEDIA_PREFIXES } from "./media.js";
 import { pages } from "./pages.js";
 import { host, invitesFor } from "./host.js";
-import { json, fail } from "./http.js";
+import { json, fail, hub, nudge } from "./http.js";
 
 /**
  * API sociale Paranoia (Cloudflare D1) : comptes vérifiés par Mojang, demandes d'ami,
@@ -177,6 +177,9 @@ const COSMETIC_ID = /^[a-z0-9_]{1,24}$/;
 const cosmetic = (v) => (typeof v === "string" && COSMETIC_ID.test(v) ? v : "");
 const ITEM_ID = /^[a-z0-9_:]{0,48}$/;
 const item = (v) => (typeof v === "string" && ITEM_ID.test(v) ? v : "");
+// u_<hash>: file on this server; m_<hash>: texture on textures.minecraft.net (skin put on the Mojang account)
+const SKIN_CODE = /^(u_[0-9a-f]{16,64}|m_[0-9a-f]{32,64})$/;
+const skinCode = (v) => (typeof v === "string" && SKIN_CODE.test(v) ? v : "");
 const num = (v, lo, hi, def) => (typeof v === "number" && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def);
 /** Réglages du familier « mini skin » (taille, tête, équipement, cosmétiques), visibles par les autres. */
 function mini(m) {
@@ -204,7 +207,7 @@ async function profile(req, env, user) {
     elytra: cosmetic(b.elytra),
     shield: cosmetic(b.shield),
     trail: cosmetic(b.trail),
-    skin: cosmetic(b.skin),
+    skin: skinCode(b.skin),
     skinModel: b.skinModel === "slim" ? "slim" : "wide",
     mini: mini(b.mini),
   };
@@ -212,7 +215,18 @@ async function profile(req, env, user) {
     `INSERT INTO profiles (uuid, data, updated) VALUES (?1, ?2, ?3)
      ON CONFLICT(uuid) DO UPDATE SET data = ?2, updated = ?3`
   ).bind(user.uuid, JSON.stringify(data), Date.now()).run();
+  await pushProfile(env, user.uuid);
   return json({ ok: true });
+}
+
+/** Sends the new profile to the players subscribed to it (hub.js). A hub failure never fails the publication. */
+async function pushProfile(env, uuid) {
+  const h = hub(env);
+  if (!h) return;
+  try {
+    const profile = (await profilesFor(env, [uuid]))[uuid];
+    if (profile) await h.fetch("https://hub/push", { method: "POST", body: JSON.stringify({ uuid, profile }) });
+  } catch {}
 }
 
 /** Profils publics des joueurs demandés qui ont le mod (sans session). */
@@ -227,19 +241,25 @@ export async function lookupProfiles(req, env) {
   const wanted = [...new Set(list.map((u) => String(u).toLowerCase().replace(/-/g, "")))].filter((u) => UUID.test(u)).slice(0, 100);
   if (!wanted.length) return json({ profiles: {}, now });
   const since = Number.isFinite(b.since) && b.since > 0 ? b.since : 0;
+  return json({ profiles: await profilesFor(env, wanted, since), now });
+}
+
+/** Public profiles of these players (at most 100 valid uuids), only those changed after since when it is set. */
+export async function profilesFor(env, wanted, since = 0) {
+  if (!wanted.length) return {};
   const marks = wanted.map((_, i) => `?${i + 1}`).join(",");
   const rows = since
     ? await env.DB.prepare(`SELECT uuid, data, updated FROM profiles WHERE uuid IN (${marks}) AND updated > ?${wanted.length + 1}`).bind(...wanted, since).all()
     : await env.DB.prepare(`SELECT uuid, data, updated FROM profiles WHERE uuid IN (${marks})`).bind(...wanted).all();
   const profiles = {};
-  if (!rows.results.length) return json({ profiles, now });
+  if (!rows.results.length) return profiles;
   const discord = await discordInfo(env, rows.results.map((r) => r.uuid)).catch(() => ({}));
   for (const r of rows.results) {
     try {
       profiles[r.uuid] = { ...JSON.parse(r.data), updated: r.updated, discord: discord[r.uuid] || null };
     } catch {}
   }
-  return json({ profiles, now });
+  return profiles;
 }
 
 const MODES = ["static", "scroll", "pulse", "wave"];
@@ -269,7 +289,7 @@ async function me(request, env) {
   const t = h.startsWith("Bearer ") ? h.slice(7) : "";
   if (!/^[0-9a-f]{64}$/.test(t)) return null;
   const row = await env.DB.prepare(
-    "SELECT s.uuid, u.name FROM sessions s JOIN users u ON u.uuid = s.uuid WHERE s.token = ?1 AND s.expires > ?2"
+    "SELECT s.uuid, u.name, u.last_seen, u.server FROM sessions s JOIN users u ON u.uuid = s.uuid WHERE s.token = ?1 AND s.expires > ?2"
   ).bind(t, Date.now()).first();
   return row || null;
 }
@@ -302,6 +322,11 @@ async function sync(request, env, user) {
        ORDER BY id LIMIT 100`
     ).bind(user.uuid, since, now - HISTORY_DAYS * DAY),
   ]);
+  if (url.searchParams.get("presence") === "1") {
+    // just came online or changed server: friends' lists update now instead of on their next poll
+    const server = (url.searchParams.get("server") || "").slice(0, 80) || null;
+    if (now - (user.last_seen || 0) >= ONLINE_MS || (user.server ?? null) !== server) await nudge(env, friends.results.map((f) => f.uuid), "social");
+  }
   const ids = [user.uuid, ...friends.results.map((f) => f.uuid)];
   const discord = await discordInfo(env, ids).catch(() => ({}));
   const invites = await invitesFor(env, user.uuid, now - ONLINE_MS).catch(() => []);
@@ -337,11 +362,13 @@ async function request(req, env, user) {
       env.DB.prepare("DELETE FROM requests WHERE (from_uuid = ?1 AND to_uuid = ?2) OR (from_uuid = ?2 AND to_uuid = ?1)").bind(user.uuid, target.uuid),
       env.DB.prepare("INSERT OR IGNORE INTO friendships (a, b, since) VALUES (?1, ?2, ?3), (?2, ?1, ?3)").bind(user.uuid, target.uuid, now),
     ]);
+    await nudge(env, [target.uuid], "social");
     return json({ status: "accepted", uuid: target.uuid, name: target.name });
   }
   const pending = await env.DB.prepare("SELECT COUNT(*) AS n FROM requests WHERE from_uuid = ?1").bind(user.uuid).first();
   if (pending.n >= 50) return fail("limit", "Trop de demandes en attente");
   await env.DB.prepare("INSERT OR IGNORE INTO requests (from_uuid, to_uuid, created) VALUES (?1, ?2, ?3)").bind(user.uuid, target.uuid, now).run();
+  await nudge(env, [target.uuid], "social");
   return json({ status: "sent", uuid: target.uuid, name: target.name });
 }
 
@@ -356,6 +383,7 @@ async function respond(req, env, user) {
     stmts.push(env.DB.prepare("INSERT OR IGNORE INTO friendships (a, b, since) VALUES (?1, ?2, ?3), (?2, ?1, ?3)").bind(user.uuid, from, Date.now()));
   }
   await env.DB.batch(stmts);
+  await nudge(env, [from], "social");
   return json({ ok: true, accepted: b.accept === true });
 }
 
@@ -367,6 +395,7 @@ async function remove(req, env, user) {
     env.DB.prepare("DELETE FROM friendships WHERE (a = ?1 AND b = ?2) OR (a = ?2 AND b = ?1)").bind(user.uuid, other),
     env.DB.prepare("DELETE FROM requests WHERE (from_uuid = ?1 AND to_uuid = ?2) OR (from_uuid = ?2 AND to_uuid = ?1)").bind(user.uuid, other),
   ]);
+  await nudge(env, [other], "social");
   return json({ ok: true });
 }
 
@@ -380,6 +409,7 @@ async function message(req, env, user) {
   const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM messages WHERE from_uuid = ?1 AND created > ?2").bind(user.uuid, now - 10000).first();
   if (recent.n >= 5) return fail("rate", "Doucement, attends quelques secondes", 429);
   const res = await env.DB.prepare("INSERT INTO messages (from_uuid, to_uuid, text, created) VALUES (?1, ?2, ?3, ?4)").bind(user.uuid, to, text, now).run();
+  await nudge(env, [to], "inbox");
   if (Math.random() < 0.02) {
     await env.DB.prepare("DELETE FROM messages WHERE created < ?1").bind(now - HISTORY_DAYS * DAY).run();
   }
@@ -420,6 +450,13 @@ export async function social(request, env, pathname) {
   if (request.method === "GET" && pathname === "/v2/discord/callback") return discordCallback(request, env);
   const user = await me(request, env);
   if (!user) return fail("session", "Session expirée", 401);
+  if (request.method === "GET" && pathname === "/v2/ws") {
+    const h = hub(env);
+    if (!h) return fail("unavailable", "Live hub not configured", 503);
+    const headers = new Headers(request.headers);
+    headers.set("x-uuid", user.uuid);
+    return h.fetch("https://hub/ws", { headers });
+  }
   if (pathname.startsWith("/v2/packs")) return packs(request, env, user, pathname);
   if (pathname.startsWith("/v2/page")) {
     const res = await pages(request, env, user, pathname);
