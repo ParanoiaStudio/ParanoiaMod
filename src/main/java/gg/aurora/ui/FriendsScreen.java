@@ -628,7 +628,7 @@ public class FriendsScreen extends SubScreen {
 
         if (menuOpen) {
             boolean confirm = System.currentTimeMillis() < confirmRemoveUntil;
-            String[] items = {"Profile", confirm ? "Confirm remove?" : "Remove friend"};
+            String[] items = {confirm ? "Confirm remove?" : "Remove friend"};
             float mw = 0;
             for (String s : items) mw = Math.max(mw, Draw.width(s, 0.82f));
             mw += 16;
@@ -641,11 +641,9 @@ public class FriendsScreen extends SubScreen {
                 float iyy = myp + 2 + i * ihh;
                 boolean hv = inside(mx, my, mxp + 2, iyy, mw - 4, ihh);
                 pointer |= hv;
-                boolean danger = i == 1;
-                if (hv || danger && confirm) Draw.rrect(g, mxp + 2, iyy, mw - 4, ihh, 4, Draw.withAlpha(danger ? 0xF2545B : Theme.ROW_HOVER, (danger ? 0.85f : 0.95f) * a));
-                Draw.text(g, items[i], mxp + 8, iyy + 4.5f, 0.82f, Draw.withAlpha(danger && !(hv || confirm) ? 0xF2545B : Theme.TEXT, a));
-                if (i == 0) hit(mxp + 2, iyy, mw - 4, ihh, () -> minecraft.setScreen(ProfileScreen.open(host(), f.id())));
-                else hit(mxp + 2, iyy, mw - 4, ihh, () -> {
+                if (hv || confirm) Draw.rrect(g, mxp + 2, iyy, mw - 4, ihh, 4, Draw.withAlpha(0xF2545B, 0.85f * a));
+                Draw.text(g, items[i], mxp + 8, iyy + 4.5f, 0.82f, Draw.withAlpha(hv || confirm ? Theme.TEXT : 0xF2545B, a));
+                hit(mxp + 2, iyy, mw - 4, ihh, () -> {
                     if (System.currentTimeMillis() < confirmRemoveUntil) {
                         Friends.remove(f.id());
                         flash(f.name() + " removed from your friends", false);

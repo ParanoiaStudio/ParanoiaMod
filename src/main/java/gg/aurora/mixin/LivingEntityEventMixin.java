@@ -14,9 +14,6 @@ public class LivingEntityEventMixin {
     private void aurora$totem(byte id, CallbackInfo ci) {
         LivingEntity self = (LivingEntity) (Object) this;
         if (id == 35 && self.level().isClientSide()) ExtraModules.onTotemPop(self);
-        if (id == 3 && self.level().isClientSide()) {
-            gg.aurora.PlayerStats.onDeath(self);
-            gg.aurora.module.Modules.onDeath(self);
-        }
+        if (id == 3 && self.level().isClientSide()) gg.aurora.module.Modules.onDeath(self);
     }
 }

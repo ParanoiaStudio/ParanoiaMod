@@ -32,7 +32,7 @@ import java.util.Set;
 public class ClickGuiScreen extends Screen {
     enum Tab {
         COMBAT("Combat", Icons.SWORD), COSMETIQUES("Visuals", Icons.SPARKLES), HUD("HUD", Icons.HUD), OPTIMISATION("Performance", Icons.BOLT), CONFORT("Utility", Icons.SLIDERS),
-        GARDE_ROBE("Wardrobe", Icons.CAPE), AMIS("Friends", Icons.FRIENDS), PICTURES("Pictures", Icons.IMAGE), MODS("Mods", Icons.LAYERS), PROFIL("Profile", Icons.PERSON), REGLAGES("Settings", Icons.GEAR);
+        GARDE_ROBE("Wardrobe", Icons.CAPE), AMIS("Friends", Icons.FRIENDS), PICTURES("Pictures", Icons.IMAGE), MODS("Mods", Icons.LAYERS), REGLAGES("Settings", Icons.GEAR);
 
         final String label, icon;
 
@@ -531,7 +531,7 @@ public class ClickGuiScreen extends Screen {
         for (Tab t : Tab.values()) {
             if (t == Tab.GARDE_ROBE) out.add(null);
             Runnable r = switch (t) {
-                case GARDE_ROBE, AMIS, PICTURES, MODS, PROFIL -> () -> openFull(t);
+                case GARDE_ROBE, AMIS, PICTURES, MODS -> () -> openFull(t);
                 case REGLAGES -> () -> {
                     closePage();
                     settingsView = true;
@@ -605,7 +605,6 @@ public class ClickGuiScreen extends Screen {
             case GARDE_ROBE -> new WardrobeScreen(this);
             case AMIS -> new FriendsScreen(this);
             case MODS -> new ModsScreen(this);
-            case PROFIL -> new ProfileScreen(this);
             default -> new PicturesScreen(this);
         });
     }
@@ -619,7 +618,6 @@ public class ClickGuiScreen extends Screen {
             case GARDE_ROBE -> new WardrobeScreen(this);
             case AMIS -> new FriendsScreen(this);
             case MODS -> new ModsScreen(this);
-            case PROFIL -> new ProfileScreen(this);
             default -> new PicturesScreen(this);
         };
         page.embed(this, minecraft, width, height);
@@ -692,7 +690,7 @@ public class ClickGuiScreen extends Screen {
 
     public void debugTab(int i) {
         Tab t = Tab.values()[i];
-        if (t == Tab.GARDE_ROBE || t == Tab.AMIS || t == Tab.PICTURES || t == Tab.MODS || t == Tab.PROFIL) {
+        if (t == Tab.GARDE_ROBE || t == Tab.AMIS || t == Tab.PICTURES || t == Tab.MODS) {
             openPage(t);
             return;
         }

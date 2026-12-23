@@ -142,7 +142,6 @@ public class AuroraClient implements ClientModInitializer {
             Prof.stop(Prof.TICK, tickT);
         });
 
-        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> PlayerStats.flush());
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             var server = client.getCurrentServer();
             if (server == null || server.isLan()) return;

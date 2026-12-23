@@ -463,6 +463,12 @@ def grid_large(p):
     _grid(p, 2)
 
 
+def replay(p):
+    p.line((8, 6), (9.5, 3), (14.5, 3), (16, 6))
+    p.rrect(2, 6, 20, 14, 2.5)
+    p.line((10, 10), (15, 13), (10, 16), closed=True)
+
+
 def grid_medium(p):
     _grid(p, 3)
 
@@ -482,7 +488,7 @@ ICONS = {
     "gift": gift, "bag": bag, "sparkles": sparkles, "eye_logo": eye_logo, "bolt": bolt, "star": star, "star_fill": star_fill,
     "image": image, "copy": copy_, "download": download, "share": share, "pencil": pencil, "crop": crop, "undo": undo,
     "redo": redo, "trash": trash, "heart_fill": heart_fill, "folder": folder, "grid_large": grid_large,
-    "grid_medium": grid_medium, "grid_small": grid_small,
+    "grid_medium": grid_medium, "grid_small": grid_small, "replay": replay,
 }
 
 

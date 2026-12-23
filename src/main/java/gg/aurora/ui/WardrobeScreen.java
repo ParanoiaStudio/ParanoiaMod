@@ -40,7 +40,7 @@ public class WardrobeScreen extends SubScreen {
 
     int category;
     private float catTop, catX, catW, catRow = 21;
-    private final float[] profileCard = new float[4], backRect = new float[4];
+    private final float[] backRect = new float[4];
     private final float[][] extraRects = new float[3][4];
 
     int tab;
@@ -325,21 +325,13 @@ public class WardrobeScreen extends SubScreen {
         }
 
         float profH = 20, profY = y + h - profH - 2;
-        boolean ph = inside(mx, my, x, profY, w, profH);
-        float pe = rowHv("profile", ph);
-        pointer |= ph;
-        if (pe > 0.01f) Draw.rrect(g, x + 2, profY, w - 4, profH, 4, Draw.withAlpha(Theme.ROW, pe * a));
         if (minecraft.player != null) PlayerFaceRenderer.draw(g, minecraft.player.getSkin(), (int) (ic - 5), (int) (profY + 5), 10);
         else Draw.icon(g, Icons.PERSON, ic, profY + profH / 2, 9, Draw.withAlpha(Theme.TEXT_DIM, a));
         if (labelA > 0.01f) {
             String name = minecraft.getUser().getName();
             float ns = Math.min(0.85f, (RAIL_OPEN - RAIL - 8) / Math.max(1, Draw.width(name, 1f)));
-            Draw.text(g, name, x + RAIL + 2, profY + 6.5f, ns, Draw.withAlpha(ph ? Theme.TEXT : Theme.TEXT_DIM, labelA));
+            Draw.text(g, name, x + RAIL + 2, profY + 6.5f, ns, Draw.withAlpha(Theme.TEXT_DIM, labelA));
         }
-        profileCard[0] = x;
-        profileCard[1] = profY;
-        profileCard[2] = w;
-        profileCard[3] = profH;
         g.disableScissor();
     }
 
@@ -809,11 +801,6 @@ public class WardrobeScreen extends SubScreen {
         if (category != 1 || tab != 0) tagEditor.hexDraft = null;
         if (backRect[2] > 0 && inside(mx, my, backRect[0], backRect[1], backRect[2], backRect[3])) {
             leave();
-            return true;
-        }
-        if (inside(mx, my, profileCard[0], profileCard[1], profileCard[2], profileCard[3])) {
-            click(1.1f);
-            minecraft.setScreen(new ProfileScreen(host()));
             return true;
         }
         for (int i = 0; i < CATEGORIES.length; i++) {

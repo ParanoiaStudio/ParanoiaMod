@@ -366,18 +366,6 @@ public final class DevWorld {
                 String api = System.getProperty("aurora.api", ""); if (!api.isEmpty()) Settings.apiUrl = api;
                 mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); gg.aurora.Friends.sync(true); }
             if (tick == 30) cmd(mc, "execute as @p at @s run tp @s ~ ~ ~ 0 10");
-            if (tick == 80) mc.setScreen(new gg.aurora.ui.ProfileScreen(null));
-            if (tick == 150) shot(mc, "p_mine");
-            if (tick == 152 && mc.screen instanceof gg.aurora.ui.ProfileScreen ps) ps.debugEdit();
-            if (tick == 190) shot(mc, "p_edit");
-            if (tick == 192 && mc.screen instanceof gg.aurora.ui.ProfileScreen ps) { ps.debugPose(1); ps.debugSetBio("Bob here. Testing the page editor."); ps.debugSave(); }
-            if (tick == 240) shot(mc, "p_mine_saved");
-            if (tick == 242) mc.setScreen(new gg.aurora.ui.ProfileScreen(null));
-            if (tick == 300) shot(mc, "p_mine_reopened");
-            if (tick == 302) { String other = System.getProperty("aurora.devother", ""); if (!other.isEmpty()) mc.setScreen(new gg.aurora.ui.ProfileScreen(null, other)); }
-            if (tick == 370) shot(mc, "p_other");
-            if (tick == 372 && mc.screen instanceof gg.aurora.ui.ProfileScreen ps) ps.debugTab(1);
-            if (tick == 400) shot(mc, "p_discord");
             if (tick == 402) { var gui = new gg.aurora.ui.ClickGuiScreen(); gui.debugSelect("ground_mirror"); mc.setScreen(gui); }
             if (tick == 440) shot(mc, "p_preview_row");
             if (tick == 442) mc.setScreen(new gg.aurora.ui.KeyboardScreen(null));

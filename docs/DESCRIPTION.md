@@ -20,7 +20,7 @@ Chiffres : 178 fichiers Java (~31 800 lignes), 81 mixins, 110 modules, 43 cosmé
 - Modules en cartes compactes sur 3 colonnes, groupés par section ; filtres segmentés (All / Enabled / Favorites / Heavy) ; recherche en tapant n'importe où ; favoris (étoile) ; un module ouvert fait glisser un tiroir de réglages depuis la droite.
 - Préréglage de performance dans l'en-tête : Quality / Balanced / High FPS (Boost + cosmétiques légers).
 - Échap remonte d'un niveau (menu de preset, recherche, tiroir, vue réglages, puis ferme).
-- Écran titre « Paranoia » qui remplace le menu principal de Minecraft (désactivable), bouton « Paranoia Client » vanilla dans la grille du menu pause (à la place de « Give Feedback »), toasts de notification.
+- Écran titre « Paranoia » qui remplace le menu principal de Minecraft (désactivable), bouton « Paranoia Client » vanilla dans la grille du menu pause (à la place de « Give Feedback »), toasts de notification. Le bouton tête + pseudo de la barre du haut ouvre la fenêtre des comptes ; un bouton « Replays » ouvre la liste de Flashback quand ce mod est installé.
 - Modules Visuals : un aperçu capturé et animé de l'effet (27 bandes de 6 images, 320×180) en haut du tiroir de réglages ; fixe par rapport aux réglages du module.
 
 ## 3. Modules (110)
@@ -79,7 +79,7 @@ Petite copie (taille réglable 25–70 %, tête agrandie 100–180 %) du skin d'
 - **Messages privés** : pas de notification quand la conversation est déjà ouverte ; GIF animés (fichier, lien, recherche KLIPY intégrée via le serveur, clé `KLIPY_API_KEY`) ; texte, images (capture collée Ctrl+V, fichier, lien Tenor / Klipy / direct) conservées 7 jours, historique.
 - Commandes : `/paranoia friends`, `/paranoia add <pseudo>`, `/paranoia accept`, `/paranoia ignore`, `/paranoia msg <pseudo> <texte>`.
 - Lien Discord du compte (OAuth dans le navigateur) : statut affiché dans Settings › Account.
-- **Pages de joueur** (style Steam : fond couleur / dégradé / image, cadre d'avatar (8 styles), titre choisi parmi ses badges, statut, liens YouTube/Twitch/TikTok/X/Instagram/GitHub, vitrine réglable, statistiques comptées par le mod (temps de jeu, kills, morts, K/D, meilleure série), badges calculés par le serveur avec rareté, mode public / amis, édition dans un tiroir avec aperçu en direct, images filtrées en linéaire ; `/paranoia profile [joueur]`, bouton Profile dans une conversation, carte profil de la Wardrobe) : bannière image ou GIF (512 Ko, 24 images), skin 3D avec 5 poses, bio, visuel + légende, compteur de vues et likes, historique des skins (enregistré par le serveur à partir de la première connexion avec cette version), onglet Discord optionnel (nom, avatar, décoration d'avatar, badges publics, bannière, couleur d'accent ; le statut et la bio Discord ne sont pas accessibles par OAuth). Édition sur place de sa propre page.
+- Historique des skins Mojang, enregistré par le serveur et affiché dans l'écran Skins.
 - **Pictures** : galerie des captures du dossier `screenshots` groupées par date (ce mois-ci, mois de l'année, mois des années passées), taille des miniatures et filtre favoris dans un rail à droite, visionneuse (copier dans le presse-papiers, partager à un ami en MP réduit à 1024 px, favori, télécharger, supprimer), éditeur (dessin 8 couleurs / 4 tailles, recadrage, annuler / rétablir, enregistrement d'une copie `_edit.png`).
 - Notifications en jeu (ami en ligne, demande, message).
 

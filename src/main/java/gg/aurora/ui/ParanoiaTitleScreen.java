@@ -5,9 +5,11 @@ import gg.aurora.Friends;
 import gg.aurora.Settings;
 import gg.aurora.cosmetic.CosmeticsLayer;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.AlertScreen;
 import net.minecraft.client.gui.screens.FaviconTexture;
 import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -602,39 +604,66 @@ public class ParanoiaTitleScreen extends Screen {
         addHit(key, x, y, s, s, action);
     }
 
+    private static final boolean FLASHBACK = FabricLoader.getInstance().isModLoaded("flashback");
+
     /**
-     * Barre du haut : profil, mods, options, quitter dans une surface pleine comme les cartes. Chaque entrée
+     * Liste des replays de Flashback, comme son bouton du menu vanilla : si un mod empêche la lecture, son message
+     * s'affiche à la place (Maj passe outre). Par réflexion : Flashback n'est pas une dépendance.
+     */
+    private void openReplays() {
+        try {
+            List<?> blocking = minecraft.hasShiftDown() ? List.of()
+                    : (List<?>) Class.forName("com.moulberry.flashback.Flashback").getMethod("getReplayIncompatibleMods").invoke(null);
+            if (blocking.isEmpty()) {
+                minecraft.setScreen((Screen) Class.forName("com.moulberry.flashback.screen.select_replay.SelectReplayScreen")
+                        .getConstructor(Screen.class).newInstance(this));
+                return;
+            }
+            String mods = String.join(", ", blocking.stream().map(String::valueOf).toList());
+            minecraft.setScreen(new AlertScreen(() -> minecraft.setScreen(this), Component.translatable("flashback.incompatible_with_viewing"),
+                    Component.translatable("flashback.incompatible_with_viewing_description").append(Component.literal(mods).withStyle(ChatFormatting.RED))));
+        } catch (ReflectiveOperationException | LinkageError e) {
+            gg.aurora.Aurora.LOGGER.warn("Couldn't open the Flashback replay list", e);
+            minecraft.setScreen(new AlertScreen(() -> minecraft.setScreen(this), Component.literal("Couldn't open replays"),
+                    Component.literal("This version of Flashback isn't supported yet.")));
+        }
+    }
+
+    /** Une entrée de la barre du haut ; icon null : tête du joueur (première entrée) ou texte seul. */
+    private record DockItem(String key, String label, String icon, Runnable action) {}
+
+    /**
+     * Barre du haut : compte (tête et pseudo, ouvre « Your Accounts »), mods, options, quitter dans une surface pleine comme les cartes. Chaque entrée
      * porte une icône ; au survol elle devient une pilule blanche. right = bord droit.
      */
     private void dock(GuiGraphics g, float right, float y, int mx, int my, float a) {
         String nick = minecraft.getGameProfile().name();
-        boolean host = gg.aurora.Host.available();
-        String[] keys = host ? new String[]{"profile", "account", "host", "mods", "options", "quit"} : new String[]{"profile", "account", "mods", "options", "quit"};
-        String[] labels = host ? new String[]{nick, "Account", "Host world", "Mods", "Options", "Quit"} : new String[]{nick, "Account", "Mods", "Options", "Quit"};
-        String[] icons = host ? new String[]{null, Icons.FRIENDS, Icons.GLOBE, Icons.LAYERS, Icons.GEAR, null} : new String[]{null, Icons.FRIENDS, Icons.LAYERS, Icons.GEAR, null};
-        Runnable profile = () -> minecraft.setScreen(new ProfileScreen(this)), mods = () -> minecraft.setScreen(new ModsScreen(this)),
-                options = () -> minecraft.setScreen(new OptionsScreen(this, minecraft.options)), stop = () -> minecraft.stop(),
-                hostWorld = () -> {
-                    gg.aurora.Host.hostNextWorld();
-                    openSingleplayer();
-                };
-        Runnable account = accounts::show;
-        Runnable[] acts = host ? new Runnable[]{profile, account, hostWorld, mods, options, stop} : new Runnable[]{profile, account, mods, options, stop};
-        int n = keys.length;
+        List<DockItem> items = new ArrayList<>();
+        items.add(new DockItem("account", nick, null, accounts::show));
+        if (gg.aurora.Host.available()) items.add(new DockItem("host", "Host world", Icons.GLOBE, () -> {
+            gg.aurora.Host.hostNextWorld();
+            openSingleplayer();
+        }));
+        if (FLASHBACK) items.add(new DockItem("replays", "Replays", Icons.REPLAY, this::openReplays));
+        items.add(new DockItem("mods", "Mods", Icons.LAYERS, () -> minecraft.setScreen(new ModsScreen(this))));
+        items.add(new DockItem("options", "Options", Icons.GEAR, () -> minecraft.setScreen(new OptionsScreen(this, minecraft.options))));
+        items.add(new DockItem("quit", "Quit", null, minecraft::stop));
+        int n = items.size();
         float h = 26, pad = 3, sc = 1f;
         float[] ws = new float[n];
         float total = pad * 2;
         for (int i = 0; i < n; i++) {
-            ws[i] = Draw.width(labels[i], sc) + 20 + (i < n - 1 ? 15 : 0);
+            ws[i] = Draw.width(items.get(i).label(), sc) + 20 + (i < n - 1 ? 15 : 0);
             total += ws[i];
         }
         float x = right - total;
         Draw.rrect(g, x, y, total, h, h / 2, Draw.withAlpha(Theme.TILE, a));
         float ix = x + pad;
         for (int i = 0; i < n; i++) {
+            DockItem it = items.get(i);
             float iw = ws[i], iy = y + pad, ih = h - 2 * pad;
             boolean on = entered && enterT >= 1 && mx >= ix && mx <= ix + iw && my >= iy && my <= iy + ih;
-            float e = hv(keys[i], on);
+            float e = hv(it.key(), on);
             boolean quit = i == n - 1;
             if (e > 0.01f) Draw.rrect(g, ix, iy, iw, ih, ih / 2, Draw.withAlpha(quit ? 0xE5484D : 0xFFFFFF, e * a));
             int fg = Draw.lerpColor(Theme.TEXT, quit ? 0xFFFFFF : 0x000000, e);
@@ -642,14 +671,14 @@ public class ParanoiaTitleScreen extends Screen {
             if (i == 0 && skin != null) {
                 PlayerFaceRenderer.draw(g, gg.aurora.Skins.mine(skin.get()), Math.round(tx), Math.round(iy + ih / 2 - 5.5f), 11);
                 tx += 15;
-            } else if (icons[i] != null) {
-                Draw.icon(g, icons[i], tx + 5, iy + ih / 2, 10, Draw.withAlpha(fg, a));
+            } else if (it.icon() != null) {
+                Draw.icon(g, it.icon(), tx + 5, iy + ih / 2, 10, Draw.withAlpha(fg, a));
                 tx += 15;
             }
-            Draw.text(g, labels[i], tx, iy + ih / 2 - 4 * sc + 0.5f, sc, Draw.withAlpha(quit && e < 0.5f ? Theme.TEXT_DIM : fg, a));
+            Draw.text(g, it.label(), tx, iy + ih / 2 - 4 * sc + 0.5f, sc, Draw.withAlpha(quit && e < 0.5f ? Theme.TEXT_DIM : fg, a));
             if (i == n - 2) Draw.rect(g, ix + iw + 0.5f, y + 8, 0.6f, h - 16, Draw.withAlpha(0xFFFFFF, 0.12f * a));
-            focusRing(g, keys[i], ix, iy, iw, ih, ih / 2, a);
-            addHit(keys[i], ix, iy, iw, ih, acts[i]);
+            focusRing(g, it.key(), ix, iy, iw, ih, ih / 2, a);
+            addHit(it.key(), ix, iy, iw, ih, it.action());
             ix += iw;
         }
     }
