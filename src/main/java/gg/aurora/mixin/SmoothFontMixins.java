@@ -35,7 +35,7 @@ public final class SmoothFontMixins {
         @Inject(method = "<init>(Ljava/util/function/Supplier;Lnet/minecraft/client/gui/font/GlyphRenderTypes;Z)V", at = @At("TAIL"), require = 0)
         private void aurora$mark(Supplier<String> name, GlyphRenderTypes types, boolean colored, CallbackInfo ci) {
             String n = name.get();
-            if (n.startsWith("aurora:ui") || n.startsWith("aurora:title") || n.startsWith("aurora:gothic"))
+            if (n.startsWith("aurora:ui") || n.startsWith("aurora:title"))
                 SmoothFonts.VIEWS.add(((AbstractTexture) (Object) this).getTextureView());
         }
     }

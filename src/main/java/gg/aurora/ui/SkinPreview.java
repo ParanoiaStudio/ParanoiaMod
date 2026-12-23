@@ -12,7 +12,7 @@ import net.minecraft.world.entity.player.PlayerSkin;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** A player model drawn in a GUI box (in a world or from the title screen), with a chosen skin and a frozen pose. Used by {@link ProfileScreen}. */
+/** A player model drawn in a GUI box (in a world or from the title screen), with a chosen skin and a frozen pose.. */
 final class SkinPreview {
     private Poser poser;
 
@@ -42,7 +42,7 @@ final class SkinPreview {
 
     private final AvatarRenderState offline = new AvatarRenderState();
 
-    /** Draws {@code skin} in the box, turned by {@code yaw} degrees, in pose {@code pose} (PlayerPages.POSE_NAMES), at time {@code t} in ticks. */
+    /** Draws {@code skin} in the box, turned by {@code yaw} degrees, in pose {@code pose} (0 standing, 1 walking, 2 sneaking, 3 swinging, 4 flying), at time {@code t} in ticks. */
     void draw(GuiGraphics g, PlayerSkin skin, float yaw, int pose, float t, float x0, float y0, float x1, float y1) {
         if (skin == null) return;
         Minecraft minecraft = Minecraft.getInstance();

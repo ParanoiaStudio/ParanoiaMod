@@ -65,7 +65,7 @@ public class SkinScreen extends SubScreen {
         super(parent, "Skins");
         Skins.scan();
         PlayerPages.reportSkin();
-        PlayerPages.refresh("me");
+        PlayerPages.refresh();
         userPanel = panel();
         userField = new Rows.TextField("Username", "Minecraft name", 16, () -> username, v -> {
             String n = v.replaceAll("[^A-Za-z0-9_]", "");
@@ -238,7 +238,7 @@ public class SkinScreen extends SubScreen {
             }
             return cy + ((list.size() + cols - 1) / cols) * rowStep;
         }
-        PlayerPages.Page page = PlayerPages.get("me");
+        PlayerPages.History page = PlayerPages.history();
         List<PlayerPages.Skin> history = new ArrayList<>(page == null ? List.of() : page.skins());
         history.sort(Comparator.comparingLong(PlayerPages.Skin::seen).reversed());
         boolean labLoading = lab != null && lab.state == SkinLookup.State.LOADING;

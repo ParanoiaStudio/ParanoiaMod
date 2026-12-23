@@ -34,16 +34,6 @@ final class Commands {
                     Bench.start(com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "secondes"));
                     return 1;
                 })))
-                .then(literal("profile").executes(c -> {
-                    Minecraft mc = Minecraft.getInstance();
-                    mc.execute(() -> mc.execute(() -> mc.setScreen(new gg.aurora.ui.ProfileScreen(null))));
-                    return 1;
-                }).then(argument("player", StringArgumentType.word()).executes(c -> {
-                    String who = StringArgumentType.getString(c, "player");
-                    Minecraft mc = Minecraft.getInstance();
-                    mc.execute(() -> mc.execute(() -> mc.setScreen(new gg.aurora.ui.ProfileScreen(null, who))));
-                    return 1;
-                })))
                 .then(literal("friends").executes(c -> {
                     Minecraft mc = Minecraft.getInstance();
                     mc.execute(() -> mc.execute(() -> {

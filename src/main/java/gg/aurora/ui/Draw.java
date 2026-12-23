@@ -34,8 +34,6 @@ public final class Draw {
     private static final FontDescription TITLE_SMALL_FONT = font("title_s"), TITLE_TINY_FONT = font("title_xs");
     /** Inter à 2 et 1 de suréchantillonnage (ui_m, ui_s) : sans mipmaps, un atlas trop réduit perd ses traits fins. */
     private static final FontDescription UI_MEDIUM_FONT = font("ui_m"), UI_SMALL_FONT = font("ui_s");
-    /** Police gothique des profils (UnifrakturMaguntia), mêmes paliers d'atlas que la police titre. */
-    private static final FontDescription GOTHIC_FONT = font("gothic"), GOTHIC_SMALL_FONT = font("gothic_s"), GOTHIC_TINY_FONT = font("gothic_xs");
     /** Suréchantillonnage des atlas titre (title.json, title_s.json). */
     private static final float TITLE_OVERSAMPLE = 6f;
 
@@ -49,7 +47,6 @@ public final class Draw {
      */
     private static FontDescription variant(FontDescription f, float ratio) {
         if (TITLE_FONT.equals(f)) return ratio >= 3 ? f : ratio >= 1 ? TITLE_SMALL_FONT : TITLE_TINY_FONT;
-        if (GOTHIC_FONT.equals(f)) return ratio >= 3 ? f : ratio >= 1 ? GOTHIC_SMALL_FONT : GOTHIC_TINY_FONT;
         if (UI_FONT.equals(f)) return ratio >= 2 ? f : ratio >= 1 ? UI_MEDIUM_FONT : UI_SMALL_FONT;
         return f;
     }
@@ -286,10 +283,6 @@ public final class Draw {
 
     public static Component title(String s) {
         return Component.literal(s).withStyle(st -> st.withFont(TITLE_FONT));
-    }
-
-    public static Component gothic(String s) {
-        return Component.literal(s).withStyle(st -> st.withFont(GOTHIC_FONT));
     }
 
     private static Font font() {

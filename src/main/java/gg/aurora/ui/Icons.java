@@ -15,5 +15,5 @@ public final class Icons {
             IMAGE = "image", COPY = "copy", DOWNLOAD = "download", SHARE = "share", PENCIL = "pencil", CROP = "crop", UNDO = "undo",
             REDO = "redo", TRASH = "trash", HEART_FILL = "heart_fill", FOLDER = "folder", GRID_L = "grid_large", GRID_M = "grid_medium", GRID_S = "grid_small", LOCK = "lock", PALETTE = "palette", MONITOR = "monitor", INFO = "info",
             ARROW_LEFT = "arrow_left", CHECK = "check", CAPE = "cape", GEM = "gem", GIFT = "gift", BAG = "bag",
-            SPARKLES = "sparkles", GHOST = "ghost", BOLT = "bolt";
+            SPARKLES = "sparkles", GHOST = "ghost", BOLT = "bolt", REPLAY = "replay";
 }

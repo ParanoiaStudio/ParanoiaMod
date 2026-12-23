@@ -337,7 +337,6 @@ public final class Modules {
         ExtraModules.tick(mc);
         LightOverlay.tick(mc);
         gg.aurora.FairPlay.tick(mc);
-        gg.aurora.PlayerStats.tick(mc);
         CombatModules.tick(mc);
         VisualModules.tick(mc);
         MusicModule.tick(mc);
@@ -366,7 +365,6 @@ public final class Modules {
 
     public static void onAttack(LocalPlayer p, net.minecraft.world.entity.Entity e) {
         VisualModules.onAttack(e);
-        gg.aurora.PlayerStats.onAttack(e);
         ClarityModules.onHit(e);
         lastReach = Math.sqrt(e.getBoundingBox().distanceToSqr(p.getEyePosition()));
         long now = System.currentTimeMillis();
